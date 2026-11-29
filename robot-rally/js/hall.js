@@ -161,7 +161,7 @@ function stand(rows, trim) {
   let base = floorY
   for (let i = 0; i < tiers.length; i++) {
     const [r0, r1, y] = tiers[i]
-    strip(rows, r0, r1, y, base, i % 2 ? '#a6afa3' : '#b2b8aa', i % 2 ? '#77847a' : '#869187')
+    strip(rows, r0, r1, y, base, i % 2 ? '#535f70' : '#586372', i % 2 ? '#344153' : '#394355')
     base = y
     if (i === 4) continue
     const radius = (r0 + r1) / 2 + 0.025
@@ -171,21 +171,21 @@ function stand(rows, trim) {
     for (const s of [-1, 1]) {
       const width = end - 0.37,
         x = s * (0.37 + width / 2)
-      rows.box(x, y + 0.112, radius, width, 0.069, 0.245, '#725d47')
+      rows.box(x, y + 0.112, radius, width, 0.069, 0.245, '#414957')
       trim.quad(
         [x - width / 2, y + 0.149, radius + 0.123],
         [x + width / 2, y + 0.149, radius + 0.123],
         [x + width / 2, y + 0.149, radius - 0.123],
         [x - width / 2, y + 0.149, radius - 0.123],
-        '#e0d2b4',
+        '#8793a0',
         tile.oak
       )
       for (const at of [x - width * 0.36, x + width * 0.36]) {
         rows.box(at, y + 0.063, radius, 0.052, 0.13, 0.18, deep)
         rows.box(at, y + 0.19, radius + 0.13, 0.038, 0.37, 0.042, steel)
       }
-      rows.box(x, y + 0.268, radius + 0.145, width, 0.17, 0.052, i === 2 ? '#987657' : '#637c70')
-      rows.box(x, y + 0.356, radius + 0.145, width, 0.012, 0.053, '#a3a791')
+      rows.box(x, y + 0.268, radius + 0.145, width, 0.17, 0.052, i === 2 ? '#5a4551' : '#3f5163')
+      rows.box(x, y + 0.356, radius + 0.145, width, 0.012, 0.053, '#7b8996')
       // Expansion joint between the bentwood positions.
       const count = Math.max(3, Math.round(width / 0.49))
       for (let j = 1; j < count; j++)
@@ -640,7 +640,7 @@ function sign(fittings, signs, i) {
         right = x + w * (v - 0.5)
       const dz = (q) => -0.045 * Math.sin(q * Math.PI * 3)
       const bottom = (q) => top - 1.03 + 0.13 * (1 - Math.abs(2 * q - 1))
-      const cloth = side < 0 ? '#ae7740' : '#326860'
+      const cloth = side < 0 ? '#a75737' : '#3c617f'
       fittings.quad(
         p(right, bottom(v), z + dz(v)),
         p(left, bottom(u), z + dz(u)),
@@ -691,9 +691,9 @@ function helmet(batch, x, y, z, w, h, d, edge, colour, visor = false) {
 
 function supporter(cameraHead) {
   const f = new Batch()
-  const shell = cameraHead ? '#d4c4a0' : '#ddd4b7'
+  const shell = cameraHead ? '#66778c' : '#4a576a'
   // The seat board carries the hips; little shoes hang over its front lip.
-  f.box(0, 0.115, 0, 0.29, 0.23, 0.19, cameraHead ? '#bd9473' : '#87a59a')
+  f.box(0, 0.115, 0, 0.29, 0.23, 0.19, cameraHead ? '#76503e' : '#3b4c5e')
   for (const side of [-1, 1]) {
     f.box(side * 0.078, 0.021, -0.107, 0.092, 0.073, 0.16, ironColor)
     const handY = cameraHead && side > 0 ? 0.277 : 0.092
@@ -701,7 +701,7 @@ function supporter(cameraHead) {
     f.box(side * 0.204, handY, -0.053, 0.063, 0.061, 0.058, shell)
   }
   f.box(0, 0.241, -0.006, 0.13, 0.039, 0.12, deep)
-  helmet(f, 0, 0.376, -0.015, 0.438, 0.27, 0.229, 0.021, shell)
+  helmet(f, 0, 0.376, -0.015, 0.329, 0.209, 0.208, 0.021, shell)
   if (cameraHead) {
     const core = [0, 0.375, -0.132],
       front = [0, 0.375, -0.176]
@@ -722,9 +722,8 @@ function supporter(cameraHead) {
     f.box(-0.024, 0.403, -0.2, 0.036, 0.024, 0.005, '#d2e3cc')
     f.beam([0.157, 0.476, 0.001], [0.221, 0.596, 0.021], 0.012, '#69796c', 6)
   } else {
-    helmet(f, 0, 0.379, -0.134, 0.343, 0.153, 0.035, 0.007, '#344d4e', true)
-    for (const side of [-1, 1]) f.panel(side * 0.073, 0.388, -0.156, 0.041, 0.05, null, '#abd0b7')
-    f.panel(0, 0.338, -0.156, 0.049, 0.008, null, '#8aa99a')
+    helmet(f, 0, 0.379, -0.134, 0.289, 0.109, 0.035, 0.007, '#344d4e', true)
+    f.panel(0, 0.389, -0.156, 0.155, 0.012, null, '#adc5df')
   }
   return f.finish()
 }
@@ -940,8 +939,8 @@ export function* assembleHall() {
     bulbs = new Batch()
   // House lights are down behind the floodlit ring. These material tints
   // affect only the spectator banks, leaving the contestants' light rig intact.
-  const solid = cutaway(new T.MeshLambertMaterial({ color: '#92a4ad', vertexColors: true }))
-  const painted = cutaway(new T.MeshLambertMaterial({ color: '#8496a5', vertexColors: true, map: atlas }))
+  const solid = cutaway(new T.MeshLambertMaterial({ color: '#8294ad', vertexColors: true }))
+  const painted = cutaway(new T.MeshLambertMaterial({ color: '#748ba8', vertexColors: true, map: atlas }))
   const glazing = cutaway(new T.MeshBasicMaterial({ vertexColors: true, map: atlas, toneMapped: false }))
   const glow = cutaway(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: T.DoubleSide }))
   function mount(name, batch, material, repeat) {
@@ -965,7 +964,7 @@ export function* assembleHall() {
   mount('Planked benches, wall panels and acoustic roof', trim, painted, true)
   mount('Clerestory glass', glass, glazing, true)
   mount('Roof lights and crown skylight', bulbs, glow, true)
-  const fanPaint = cutaway(new T.MeshStandardMaterial({ color: '#8096a2', vertexColors: true, roughness: 0.64, metalness: 0.12, envMapIntensity: .52 }))
+  const fanPaint = cutaway(new T.MeshStandardMaterial({ color: '#8298b4', vertexColors: true, roughness: 0.64, metalness: 0.12, envMapIntensity: .52 }))
   yield
   yield* fillSeats(group, fanPaint)
   const entry = new Batch(),
@@ -980,7 +979,7 @@ export function* assembleHall() {
 
   const floorMaterial = new T.MeshStandardMaterial({
     map: texture('hall-floor.webp'),
-    color: '#6a7b84',
+    color: '#566a83',
     envMapIntensity: .51,
     roughness: 0.73,
     metalness: 0.09

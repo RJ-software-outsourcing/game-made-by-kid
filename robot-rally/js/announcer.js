@@ -1,6 +1,11 @@
 import { broadcastLines, broadcastTracks } from './broadcast-lines.js'
+import { fightPace } from './match.js'
 import { PlayByPlay, speakerFor } from './play-by-play.js'
 import { duelKey, duelKinds, duelWords } from './duel-calls.js'
+import { boothLines } from './booth-lines.js'
+import { matchupClips, matchupTracks } from './matchup-recordings.js'
+import { matchupTraits, matchupWords } from './matchup-words.js'
+import { boothClips, boothTrack } from './booth-recordings.js'
 import { duelClips, duelTracks, duelRate } from './duel-recordings.js'
 
 const presenters = {
@@ -11,7 +16,6 @@ const presenters = {
     voices: /Samantha|Ava|Allison|Susan|Serena|Karen|Moira|Tessa/i
   }
 }
-const portraitSheet = new URL('../art/broadcast/presenters.webp', import.meta.url).href
 const captionTime = (line) => Math.max(1.6, line.duration + 0.38)
 
 function rosterName(name) {
@@ -32,6 +36,25 @@ function pairTrack(names) {
 // complete line; the recording never splices a name onto a different voice.
 export function lineFor(cue) {
   if (!cue) return null
+  const trait = /^reply(?:Home|Away)?((?:Build)?.+)$/.exec(cue.kind)?.[1]
+  if (trait && matchupTraits.includes(trait) && cue.names && [0, 1].includes(cue.side)) {
+    const forward = pairTrack(cue.names)
+    const id = forward || duelKey(cue.names[1], cue.names[0])
+    const recordedSide = forward ? cue.side : 1 - cue.side
+    const take = matchupClips[id]?.[matchupTraits.indexOf(trait) * 2 + recordedSide]
+    if (take) return {
+      id: id + '-traits', offset: take[0], duration: take[1], custom: id.startsWith('yourbot-'),
+      player: cue.names[0], words: matchupWords(trait, cue.side, cue.names).join(' '), speaker: 'analyst'
+    }
+  }
+  if (Object.hasOwn(boothClips, cue.kind)) {
+    const variant = cue.variant ?? 0
+    const [offset, duration] = boothClips[cue.kind][variant]
+    return {
+      id: 'ringside', offset, duration, speaker: speakerFor(cue.kind),
+      words: boothLines[cue.kind][variant]
+    }
+  }
   const index = duelKinds.indexOf(cue.kind)
   if (index >= 0 && (cue.side === 0 || cue.side === 1)) {
     const id = pairTrack(cue.names)
@@ -79,23 +102,23 @@ export class Announcer {
     this.words = caption.querySelector('span')
     const copy = document.createElement('div')
     this.label = document.createElement('small')
-    this.label.style.cssText =
-      'display:block;font:700 10px/1.45 system-ui,sans-serif;letter-spacing:.045em;color:#f3c883'
+    this.label.className = 'booth-host'
     copy.append(this.label, this.words)
-    this.portrait = document.createElement('canvas')
-    this.portrait.width = this.portrait.height = 96
-    this.portrait.style.cssText =
-      'display:block;width:clamp(32px,4.5vw,44px);height:auto;flex:none;align-self:center'
-    this.portrait.setAttribute('aria-hidden', 'true')
-    caption.replaceChildren(this.portrait, copy)
-    this.brush = this.portrait.getContext('2d')
+    this.meter = document.createElement('canvas')
+    this.meter.width = 32
+    this.meter.height = 38
+    this.meter.setAttribute('aria-hidden', 'true')
+    this.meter.className = 'booth-meter'
+    caption.replaceChildren(this.meter, copy)
+    this.brush = this.meter.getContext('2d')
+    this.bouts = 0
     this.tracks = new Map()
     this.serial = 0
   }
 
   track(subject) {
     const ctx = this.audio.context
-    const url = Object.hasOwn(broadcastTracks, subject) ? broadcastTracks[subject] : duelTracks[subject]
+    const url = subject === 'ringside' ? boothTrack : Object.hasOwn(broadcastTracks, subject) ? broadcastTracks[subject] : matchupTracks[subject] ?? duelTracks[subject]
     if (!ctx || typeof url !== 'string') return Promise.resolve(null)
     if (!this.tracks.has(subject)) {
       const promise = fetch(url)
@@ -121,62 +144,57 @@ export class Announcer {
     if (this.openingTrack && this.openingTrack !== line.id) this.tracks.delete(this.openingTrack)
     this.openingTrack = line.id
     this.track(line.id)
+    this.track('ringside')
   }
 
   reset(enabled, names, time = 0, { archetype } = {}) {
     this.stop()
     this.active = enabled
     const player = String(names?.[0] || archetype || 'Your bot').trim() || 'Your bot'
-    this.desk = enabled ? new PlayByPlay([player, names[1]], time) : null
+    this.desk = enabled ? new PlayByPlay([player, names[1]], time, this.bouts++) : null
+    this.reconstructing = false
     this.resultDelay = 1.05
     const playerTrack = enabled && rosterName(player)
-    const subjects = enabled ? [playerTrack || 'yourBot', names[1], 'neutral'] : []
+    const subjects = enabled ? [playerTrack || 'yourBot', names[1], 'neutral', 'ringside'] : []
     const pair = enabled && pairTrack([player, names[1]])
-    if (pair) subjects.push(pair)
+    if (pair) subjects.push(pair, pair + '-traits')
     if (enabled && !broadcastLines[playerTrack]?.['vs' + names[1]] && !subjects.includes('yourBot'))
       subjects.push('yourBot')
     for (const id of this.tracks.keys()) if (!subjects.includes(id)) this.tracks.delete(id)
     if (enabled) {
-      if (!this.sheet) {
-        this.sheet = new Image()
-        this.sheet.onload = () => this.paint(this.face || 'caller', this.pose || 0, true)
-        this.sheet.src = portraitSheet
-      }
       if (!this.audio.muted) for (const id of subjects) this.track(id)
       if (!playerTrack) globalThis.speechSynthesis?.getVoices()
     }
   }
 
-  paint(speaker, pose, force = false) {
-    if (!force && this.face === speaker && this.pose === pose) return
+  paint(speaker, level) {
+    if (!this.brush || (this.face === speaker && this.level === level)) return
     this.face = speaker
-    this.pose = pose
-    if (!this.sheet?.naturalWidth || !this.brush) return
-    const size = this.sheet.naturalWidth / 6
-    this.brush.clearRect(0, 0, 96, 96)
-    this.brush.drawImage(this.sheet, pose * size, speaker === 'analyst' ? size : 0, size, size, 0, 0, 96, 96)
+    this.level = level
+    const ctx = this.brush
+    const color = speaker === 'caller' ? '#ffa65b' : '#7edff4'
+    ctx.clearRect(0, 0, 32, 38)
+    for (let row = 0; row < 7; row++) {
+      ctx.fillStyle = row <= level ? color : '#37444c'
+      ctx.fillRect(3, 31 - row * 4.5, 26, 2.5)
+    }
   }
 
   animate(line, buffer = null) {
-    this.paint(line.speaker, 0)
-    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    this.paint(line.speaker, 2)
+    if (!buffer || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const started = performance.now()
-    const channel = buffer?.getChannelData(0)
-    let beat = 0
-    this.mouthTimer = setInterval(() => {
-      let pose = [1, 3, 2, 1, 0, 3][beat % 6]
-      if (channel) {
-        const first = Math.floor((line.offset + (performance.now() - started) / 1000) * buffer.sampleRate)
-        let energy = 0
-        for (let k = 0; k < 72; k++) energy += (channel[first + k * 5] || 0) ** 2
-        pose = energy < 0.035 ? 0 : energy < 0.3 ? 1 : energy < 0.9 ? 3 : 2
-      }
-      this.paint(line.speaker, beat++ % 23 === 14 ? 5 : pose)
-    }, 92)
+    const channel = buffer.getChannelData(0)
+    this.meterTimer = setInterval(() => {
+      const sample = Math.floor((line.offset + (performance.now() - started) / 1000) * buffer.sampleRate)
+      let energy = 0
+      for (let k = 0; k < 72; k++) energy += (channel[sample + k * 5] || 0) ** 2
+      this.paint(line.speaker, Math.min(6, Math.round(7 * Math.sqrt(energy))))
+    }, 90)
   }
 
   releaseVoice() {
-    clearInterval(this.mouthTimer)
+    clearInterval(this.meterTimer)
     this.paint(this.face || 'caller', 0)
     this.audio.narration(false)
   }
@@ -309,7 +327,7 @@ export class Announcer {
     const serial = this.serial,
       person = presenters[line.speaker]
     this.words.textContent = line.words
-    this.label.textContent = person.name + ' · ' + person.role
+    this.label.textContent = person.name + ' · ' + (line.id === 'ringside' && !cue.replyTo ? cue.subject : person.role)
     this.caption.hidden = false
     this.caption.dataset.subject = cue.subject
     this.caption.dataset.kind = cue.kind
@@ -336,11 +354,18 @@ export class Announcer {
 
   update(match, silent = false) {
     if (!this.active || !this.desk) return
+    if (this.reconstructing && !silent) {
+      // The player did not hear the question while restoring a saved bout.
+      this.desk.exchange = this.desk.play = null
+      this.desk.scoreFollow = false
+      this.desk.next = match.time
+    }
+    this.reconstructing = silent
     const cue = this.desk.nextCall(match)
     if (!cue) return
     const line = silent && lineFor(cue)
     const duration = silent ? (line ? captionTime(line) : 0) : this.speak(cue)
-    if (duration) this.desk.next = Math.max(this.desk.next, match.time + duration)
+    if (duration) this.desk.next = Math.max(this.desk.next, match.time + (duration + 0.15) * fightPace(match.rules))
   }
 
   finish(match) {

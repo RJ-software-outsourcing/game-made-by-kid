@@ -423,7 +423,193 @@ export const carriers = [
   cometCarrier
 ]
 
+// Each frame has a different load-bearing outer shape. These pieces belong
+// to the chassis itself, so a fighter still reads clearly with six empty slots.
+export function arenaFrame(p, chassis) {
+  if (chassis === 0) {
+    // The right shoulder is a single excavator-style box press, with its
+    // exposed pistons protected by a projecting brow.
+    armorCowl(
+      p,
+      'press knuckle guard',
+      [0.416, 0.473, -0.032],
+      0.339,
+      0.406,
+      -0.065,
+      0.028,
+      0.106,
+      0.081,
+      p.paint,
+      porcelain
+    )
+    for (const x of [0.35, 0.48]) p.rod([x, 0.51, 0.133], [x, 0.628, -0.18], 0.021, copper, metal, 7)
+    shield(
+      p,
+      'press cheek',
+      [
+        [-0.13, 0.11],
+        [0.09, 0.065],
+        [0.14, -0.025],
+        [0.04, -0.11],
+        [-0.12, -0.062]
+      ],
+      [-0.235, 0.304, 0.094],
+      0.179,
+      [-0.034, 0.012, 0.06],
+      gun,
+      metal
+    )
+  } else if (chassis === 1) {
+    // Twin plow cheeks leave an open socket for the ram on the centre line.
+    for (const s of [-1, 1]) {
+      const edge = [
+        [-0.089, 0.058],
+        [0.121, 0.112],
+        [0.167, 0.063],
+        [0.172, -0.092],
+        [-0.123, -0.09]
+      ]
+      shield(
+        p,
+        'skid blade ' + s,
+        reflect(edge, s),
+        [s * 0.266, 0.012, 0.521],
+        0.237,
+        [s * 0.092, -0.063, 0.091],
+        p.paint,
+        porcelain
+      )
+      p.block([s * 0.326, -0.068, 0.574], [0.238, 0.027, 0.091], 0.004, bright, metal, [-0.26, -s * 0.22, 0])
+      p.rod([s * 0.419, 0.081, 0.39], [s * 0.435, 0.158, -0.33], 0.028, gun, metal, 8)
+    }
+  } else if (chassis === 2) {
+    // Low cage with six bright tungsten shoes around the rotating bearing.
+    for (let i = 0; i < 6; i++) {
+      const a = (i * tau) / 6
+      ringSection(p, 'impact shoe', 0.594, 0.471, 0.019, 0.102, a - 0.16, a + 0.16, gun, metal)
+      ringSection(p, 'wear face', 0.599, 0.567, 0.064, 0.108, a - 0.124, a + 0.122, bright, metal)
+      const x = Math.sin(a),
+        z = Math.cos(a)
+      p.rod([x * 0.495, 0.111, z * 0.495], [x * 0.37, 0.212, z * 0.37], 0.024, copper, metal, 8)
+    }
+  } else if (chassis === 3) {
+    // Two broad shoulder caps frame a low head above a heavy, vented sternum.
+    for (const s of [-1, 1]) {
+      shield(
+        p,
+        'boxer collar ' + s,
+        reflect(
+          [
+            [-0.142, 0.047],
+            [0.009, 0.158],
+            [0.212, 0.095],
+            [0.238, -0.035],
+            [0.084, -0.102],
+            [-0.094, -0.064]
+          ],
+          s
+        ),
+        [s * 0.388, 0.442, -0.012],
+        0.236,
+        [s * 0.092, 0.057, 0.09],
+        p.paint,
+        porcelain
+      )
+      p.block([s * 0.515, 0.506, 0.053], [0.127, 0.032, 0.103], 0.007, bright, metal, [0, s * 0.24, -s * 0.34])
+    }
+    shield(
+      p,
+      'chest keel',
+      [
+        [-0.107, 0.082],
+        [0.107, 0.082],
+        [0.104, -0.026],
+        [0, -0.153],
+        [-0.104, -0.026]
+      ],
+      [0, 0.271, 0.123],
+      0.098,
+      [0, 0.014, 0.061],
+      gun,
+      metal
+    )
+    for (let i = 0; i < 3; i++)
+      p.block([0, 0.307 - i * 0.032, 0.187 - i * 0.01], [0.125 - i * 0.021, 0.012, 0.016], 0.002, copper, metal)
+  } else if (chassis === 4) {
+    // Back-swept shoulder shields; the diagonal lower braces leave the long
+    // wheel legs and their cut-outs visible from across the ring.
+    for (const s of [-1, 1]) {
+      shield(
+        p,
+        'interceptor wing ' + s,
+        reflect(
+          [
+            [-0.101, -0.064],
+            [-0.082, 0.053],
+            [0.193, 0.231],
+            [0.207, 0.118],
+            [0.121, -0.046]
+          ],
+          s
+        ),
+        [s * 0.403, 0.39, -0.102],
+        0.198,
+        [s * 0.078, 0.06, 0.032],
+        p.paint,
+        porcelain
+      )
+      p.rod([s * 0.565, 0.566, -0.156], [s * 0.363, 0.201, -0.218], 0.025, alloy, metal, 8)
+      p.block([s * 0.507, 0.503, -0.056], [0.105, 0.017, 0.036], 0.003, copper, metal, [0, 0, s * 0.56])
+    }
+  } else {
+    // Twin tail stabilisers stand well apart behind the low, split prow.
+    for (const s of [-1, 1]) {
+      facePlate(
+        p,
+        'tailplane ' + s,
+        [
+          [-0.169, -0.056],
+          [0.171, -0.061],
+          [0.133, 0.263],
+          [0.054, 0.206],
+          [-0.059, 0.043]
+        ],
+        [s * 0.237, 0.192, -0.528],
+        0.047,
+        p.paint,
+        porcelain,
+        [0, s * 1.3, -s * 0.071]
+      )
+      p.block([s * 0.228, 0.319, -0.591], [0.076, 0.043, 0.2], 0.005, bright, metal, [-0.56, 0, 0])
+      p.rod([s * 0.296, 0.026, 0.282], [s * 0.163, 0.065, 0.556], 0.034, gun, metal, 8)
+    }
+  }
+}
 export function sensorBridge(p, c) {
+  const nose = c === 2 ? 0.12 : 0
+  for (const s of [-1, 1]) {
+    const at = [s * 0.163, 0.083, 0.3 + nose]
+    shield(
+      p,
+      'helmet brow ' + s,
+      reflect(
+        [
+          [-0.15, 0.015],
+          [-0.121, 0.06],
+          [0.145, 0.121],
+          [0.202, 0.075],
+          [0.145, 0.019],
+          [-0.123, -0.035]
+        ],
+        s
+      ),
+      at,
+      0.151,
+      [s * 0.006, 0.034, 0.045],
+      gun,
+      metal
+    )
+  }
   if (c === 3) {
     knuckleBridge(p)
     return
@@ -582,6 +768,7 @@ export function integratedOptic(p, c, t) {
     gun,
     metal
   )
+  p.block([off - .23,y + .043,.37],[.048,.016,.025],.002,'#fa983a',lit)
   if (t === 0) {
     facePlate(
       p,
@@ -649,7 +836,7 @@ export function integratedOptic(p, c, t) {
   }
 }
 export function sensorLight(p, c, t, victory) {
-  const glow = victory ? '#ffd087' : '#a2e4d7',
+  const glow = victory ? '#ffcd58' : '#a5ebff',
     [off, y] = opticProfiles[c]
   if (t < 0) {
     const z = c === 3 ? 0.363 : 0.338
@@ -678,6 +865,8 @@ export function sensorLight(p, c, t, victory) {
 export function serviceBrain(p, c, t) {
   const w = [0.42, 0.46, 0.3, 0.4, 0.44, 0.39][c],
     d = [0.26, 0.31, 0.21, 0.27, 0.27, 0.3][c]
+  for (let j=0; j<=t; j++)
+    p.block([-.12+j*.061,.068,d*.45],[.032,.021,.018],.003,'#ffa94c',lit)
   armorCowl(p, 'bus receiver ' + c, [0, 0.013, -0.012], w, d, -0.03, 0.047, 0.064, 0.05, gun, metal)
   for (const s of [-1, 1])
     p.rod([s * w * 0.413, 0.066, -d * 0.381], [s * w * 0.415, 0.054, d * 0.396], 0.018, alloy, metal, 9)
@@ -746,11 +935,11 @@ export const armPlans = [
   { palm: [0.088, -0.102, 0.303], elbow: [0.073, -0.024, 0.121], radius: 0.066, shoulder: 0.58 },
   { palm: [0.071, -0.143, 0.329], elbow: [0.123, -0.077, 0.097], radius: 0.061, shoulder: 0.68 },
   { palm: knucklePalm },
-  { palm: [0.095, -0.139, 0.343], elbow: [0.191, -0.054, 0.096], radius: 0.091, shoulder: 1.01 },
+  { palm: [.25,-.64,.077], elbow: [.218,-.264,-.043], radius: .042, shoulder: 1.01 },
   { palm: [0.054, -0.218, 0.425], elbow: [0.091, -0.037, 0.091], radius: 0.079, shoulder: 0.72 }
 ]
 const rivetCounterArm = {
-  palm: [0.057, -0.223, 0.23],
+  palm: [.135,-.48,.15],
   elbow: [0.032, -0.065, 0.063],
   radius: 0.052,
   shoulder: 0.57
@@ -785,7 +974,7 @@ export function machineArm(p, c, s) {
       p.paint.coat
     )
     p.rod([s * 0.064, 0.005, -0.038], elbow, 0.021, alloy, metal, 8)
-  } else if (c === 0 || c === 4) {
+  } else if (c === 0) {
     const shape =
       c === 4
         ? [
@@ -954,7 +1143,14 @@ export function machineArm(p, c, s) {
         p.paint.coat,
         porcelain
       )
-  } else palmShoe(p, s, wrist, c === 4 ? 1.16 : c === 1 ? 0.77 : 0.89)
+  } else if(c === 4 || (c === 0 && s < 0)) {
+    p.block(wrist,[.108,.08,.093],.012,gun,metal)
+    for (const k of [-1,1]) {
+      const tip=[wrist[0]+k*.08,wrist[1]-.091,wrist[2]+.028]
+      p.rod([wrist[0]+k*.031,wrist[1],wrist[2]],tip,.019,alloy)
+      p.rod(tip,[wrist[0]+k*.054,wrist[1]-.148,wrist[2]+.055],.013,bright)
+    }
+  } else palmShoe(p, s, wrist, c === 1 ? .77 : .89)
   const g = p.geometry(),
     pos = g.attributes.position,
     morph = new Float32Array(pos.count * 3),

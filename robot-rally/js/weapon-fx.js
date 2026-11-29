@@ -1,45 +1,86 @@
 import * as T from '../vendor/three.module.js'
 import { STEP } from './match.js'
 
-function bubbleFilm() {
-  const material = new T.MeshPhysicalMaterial({
-    color: 0xa3e6e0,
-    metalness: 0.08,
-    roughness: 0.065,
-    iridescence: 1,
-    iridescenceIOR: 1.36,
-    iridescenceThicknessRange: [160, 540],
-    clearcoat: 1,
-    clearcoatRoughness: 0.06,
-    transparent: true,
-    depthWrite: false,
-    side: T.FrontSide
-  })
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      float facing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-      float rim = pow(1.0-facing, 1.7);
-      vec3 sheen = 0.55 + 0.45*cos(6.283*(facing*1.27 + normal.y*0.22 + vec3(0.02,0.34,0.67)));
-      outgoingLight += sheen * (0.09 + rim*0.42);
-      diffuseColor.a = 0.18 + rim*0.80;
-      #include <opaque_fragment>
-    `
-    )
+function visualBatch(scene, geometry, material, capacity) {
+  const batch = new T.InstancedMesh(geometry, material, capacity)
+  batch.frustumCulled = false
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(batch)
+  return batch
+}
+
+// One stamped mesh keeps fins, white-hot nozzle and body on the same flight.
+function rocketGeometry() {
+  const positions = [],
+    normals = [],
+    colors = []
+  function piece(shape, tint) {
+    const geo = shape.index ? shape.toNonIndexed() : shape
+    const color = new T.Color(tint)
+    for (let i = 0; i < geo.attributes.position.count; i++) colors.push(color.r, color.g, color.b)
+    positions.push(...geo.attributes.position.array)
+    normals.push(...geo.attributes.normal.array)
+    geo.dispose()
+    if (geo !== shape) shape.dispose()
   }
-  return material
+  piece(new T.CylinderGeometry(0.049, 0.058, 0.19, 8).rotateX(Math.PI / 2), '#e3eaf0')
+  piece(new T.ConeGeometry(0.051, 0.106, 8).rotateX(Math.PI / 2).translate(0, 0, 0.142), '#fe7239')
+  piece(new T.CylinderGeometry(0.04, 0.044, 0.03, 8).rotateX(Math.PI / 2).translate(0, 0, -0.109), '#ffbf56')
+  for (let i = 0; i < 3; i++)
+    piece(
+      new T.BoxGeometry(0.012, 0.078, 0.079).translate(0, 0.061, -0.081).rotateZ((i * 2 * Math.PI) / 3),
+      '#506778'
+    )
+  const result = new T.BufferGeometry()
+  result.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  result.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  result.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  return result
 }
 const tau = Math.PI * 2
 
 // The simulation supplies launch, interception and miss coordinates. Visuals
-// share its clock. Camera cuts and pauses never move a bubble past its hit.
+// share its clock. Camera cuts and pauses never move a rocket past its hit.
 export class WeaponEffects {
   constructor(scene) {
     this.dummy = new T.Object3D()
     this.origins = new Map()
     this.ray = new T.Vector3()
-    this.bubbles = new T.InstancedMesh(new T.SphereGeometry(0.158, 18, 12), bubbleFilm(), 48)
+    this.rockets = visualBatch(
+      scene,
+      rocketGeometry(),
+      new T.MeshStandardMaterial({
+        vertexColors: true,
+        metalness: 0.36,
+        roughness: 0.45
+      }),
+      24
+    )
+    this.plumes = visualBatch(
+      scene,
+      new T.IcosahedronGeometry(1),
+      new T.MeshBasicMaterial({
+        color: 0xffffff,
+        toneMapped: false
+      }),
+      96
+    )
+    this.lasers = visualBatch(
+      scene,
+      new T.CylinderGeometry(1, 1, 1, 8),
+      new T.MeshBasicMaterial({
+        color: 0xffffff,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0.94,
+        toneMapped: false
+      }),
+      12
+    )
+    this.zAxis = new T.Vector3(0, 0, 1)
+    this.yAxis = new T.Vector3(0, 1, 0)
+    this.vector = new T.Vector3()
+    this.color = new T.Color()
     this.waveMesh = new T.InstancedMesh(
       new T.TorusGeometry(1, 0.014, 5, 72),
       new T.MeshBasicMaterial({
@@ -50,8 +91,8 @@ export class WeaponEffects {
       }),
       8
     )
-    this.bubbles.frustumCulled = this.waveMesh.frustumCulled = false
-    scene.add(this.bubbles, this.waveMesh)
+    this.waveMesh.frustumCulled = false
+    scene.add(this.waveMesh)
     this.clear()
   }
   clear() {
@@ -59,11 +100,14 @@ export class WeaponEffects {
     this.waves = []
     this.pops = []
     this.origins.clear()
-    this.bubbles.count = this.waveMesh.count = 0
-    this.bubbles.visible = this.waveMesh.visible = false
+    this.flashes = []
+    for (const batch of [this.rockets, this.plumes, this.lasers, this.waveMesh]) {
+      batch.count = 0
+      batch.visible = false
+    }
   }
   resume(match, models) {
-    // A restored bubble is already in flight. Reconstruct it from its fixed
+    // A restored rocket is already in flight. Reconstruct it from its fixed
     // launch mark, not the current position of the robot that fired it.
     for (const shot of match.shots) {
       const rig = models[shot.side],
@@ -87,7 +131,7 @@ export class WeaponEffects {
   flightPoint(shot, muzzle, time) {
     const t = T.MathUtils.clamp((time - shot.start) / (shot.end - shot.start), 0, 1)
     // Leave the individual chassis socket, then join the line used by the
-    // collision detector. A wide shoulder cannot pull the bubble off course.
+    // collision detector. A wide shoulder cannot pull the rocket off course.
     const fromMuzzle = 1 - T.MathUtils.smoothstep(t, 0, 0.32)
     const targetY = shot.height ?? 0.86
     return this.dummy.position.set(
@@ -106,28 +150,68 @@ export class WeaponEffects {
     }
     const d = this.dummy
     const duration = shot.end - shot.start
-    for (let bead = 0; bead < 2; bead++) {
-      const at = time - bead * .09 * duration
-      if (at < shot.start) continue
+    d.quaternion.setFromUnitVectors(
+      this.zAxis,
+      this.vector.set(shot.tx - shot.x, 0, shot.tz - shot.z).normalize()
+    )
+    for (let bead = 0; bead < 5; bead++) {
+      const at = time - bead * Math.min(0.022, duration * 0.075)
+      if (at < shot.start) break
       if (arrival && at >= arrival.begin) {
         this.flightPoint(shot, origin, arrival.begin)
-        const t = T.MathUtils.clamp((at - arrival.begin) / Math.max(.00001, arrival.end - arrival.begin), 0, 1)
+        const t = T.MathUtils.clamp((at - arrival.begin) / Math.max(0.00001, arrival.end - arrival.begin), 0, 1)
         d.position.x = T.MathUtils.lerp(d.position.x, arrival.x, t)
         d.position.y = T.MathUtils.lerp(d.position.y, arrival.y, t)
         d.position.z = T.MathUtils.lerp(d.position.z, arrival.z, t)
       } else this.flightPoint(shot, origin, at)
-      d.position.y -= bead * .042
-      const progress = (time - shot.start) / duration
-      const size = bead ? .27 : .84 + .2 * Math.sin(progress * Math.PI)
-      d.scale.set(size, size * (1 + .05 * Math.sin(progress * 10)), size)
-      d.updateMatrix()
-      this.bubbles.setMatrixAt(this.bubbles.count++, d.matrix)
+      if (!bead) {
+        d.scale.setScalar(1)
+        d.updateMatrix()
+        this.rockets.setMatrixAt(this.rockets.count++, d.matrix)
+      } else {
+        d.position.addScaledVector(this.vector, -0.124)
+        const radius = 0.052 * (1 - bead * 0.12)
+        d.scale.set(radius, radius, 0.09)
+        this.mark(this.plumes, bead === 1 ? '#fff5ca' : bead === 2 ? '#ffc04a' : '#ee6633')
+      }
     }
   }
+  mark(batch, tint) {
+    if (batch.count >= batch.instanceMatrix.count) return
+    this.dummy.updateMatrix()
+    batch.setColorAt(batch.count, this.color.set(tint))
+    batch.setMatrixAt(batch.count++, this.dummy.matrix)
+  }
+  fire(beam, time, contact) {
+    const flash = { ...beam, fired: time }
+    if (contact && contact.kind !== 'miss') Object.assign(flash, { tx: contact.x, tz: contact.z, height: contact.y })
+    this.flashes.push(flash)
+  }
+  beamSegment(x, y, z, tx, ty, tz, width, tint) {
+    const d = this.dummy
+    this.vector.set(tx - x, ty - y, tz - z)
+    const length = this.vector.length()
+    if (length < 0.005) return
+    this.vector.divideScalar(length)
+    d.position.set(x, y, z).addScaledVector(this.vector, length * 0.5)
+    d.quaternion.setFromUnitVectors(this.yAxis, this.vector)
+    d.scale.set(width, length, width)
+    this.mark(this.lasers, tint)
+  }
+  beamLine(beam, models, width, tint) {
+    let muzzle = beam.origin
+    if (!muzzle) {
+      muzzle = this.dummy.position
+      models[beam.side].getToolRay(muzzle, this.ray)
+      if (beam.fired !== undefined) beam.origin = muzzle.clone()
+    }
+    this.beamSegment(muzzle.x, muzzle.y, muzzle.z, beam.tx, beam.height ?? muzzle.y, beam.tz, width, tint)
+  }
   update(match, time, player, enemy) {
-    const d = this.dummy, models = [player, enemy]
+    const d = this.dummy,
+      models = [player, enemy]
     d.rotation.set(0, 0, 0)
-    this.bubbles.count = 0
+    this.rockets.count = this.plumes.count = this.lasers.count = 0
     for (let i = this.arrivals.length - 1; i >= 0; i--) {
       const arrival = this.arrivals[i]
       if (time >= arrival.end) this.arrivals.splice(i, 1)
@@ -135,8 +219,9 @@ export class WeaponEffects {
     }
     for (const shot of match.shots) this.drawFlight(shot, time, models)
     for (const id of this.origins.keys())
-      if (!match.shots.some(s => s.id === id) && !this.arrivals.some(a => a.shot.id === id)) this.origins.delete(id)
-    let n = this.bubbles.count
+      if (!match.shots.some((s) => s.id === id) && !this.arrivals.some((a) => a.shot.id === id))
+        this.origins.delete(id)
+    d.quaternion.identity()
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const pop = this.pops[i],
         age = time - pop.time
@@ -145,22 +230,44 @@ export class WeaponEffects {
         continue
       }
       if (age < 0) continue
-      for (let j = 0; j < 5 && n < 48; j++) {
-        const angle = pop.angle + (j * tau) / 5,
-          reach = age * (0.8 + j * 0.12)
+      for (let j = 0; j < 7; j++) {
+        const angle = pop.angle + (j * tau) / 7,
+          reach = age * (1.2 + j * 0.17)
         d.position.set(
           pop.x + Math.sin(angle) * reach,
           pop.y + age * (0.64 + (j % 3) * 0.45) - age * age * 3.1,
           pop.z + Math.cos(angle) * reach
         )
-        d.scale.setScalar((0.23 + (j % 2) * 0.12) * Math.max(0.01, 1 - age / 0.32))
-        d.updateMatrix()
-        this.bubbles.setMatrixAt(n++, d.matrix)
+        const r = (0.046 + (j % 2) * 0.018) * Math.max(0.01, 1 - age / 0.32)
+        d.scale.set(r, r * ((j % 3) + 1), r)
+        this.mark(this.plumes, j % 2 ? '#ffa136' : '#ffdf8e')
       }
     }
-    this.bubbles.count = n
-    this.bubbles.visible = n > 0
-    if (n) this.bubbles.instanceMatrix.needsUpdate = true
+    for (const beam of match.beams ?? []) {
+      if (time < beam.start || time > beam.end) continue
+      const t = T.MathUtils.clamp((time - beam.start) / (beam.end - beam.start), 0, 1)
+      this.beamLine(beam, models, 0.009 + 0.015 * t, '#ff6651')
+    }
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const beam = this.flashes[i],
+        age = time - beam.fired
+      if (age >= 0.19) {
+        this.flashes.splice(i, 1)
+        continue
+      }
+      if (age < 0) {
+        this.beamLine(beam, models, 0.022, '#ff6651')
+      } else {
+        this.beamLine(beam, models, 0.069 * (1 - age / 0.19) + 0.006, age < 0.05 ? '#fff8d3' : '#59dcff')
+      }
+    }
+    for (const batch of [this.rockets, this.plumes, this.lasers]) {
+      batch.visible = batch.count > 0
+      if (batch.visible) {
+        batch.instanceMatrix.needsUpdate = true
+        if (batch.instanceColor) batch.instanceColor.needsUpdate = true
+      }
+    }
     let rings = 0
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const w = this.waves[i],

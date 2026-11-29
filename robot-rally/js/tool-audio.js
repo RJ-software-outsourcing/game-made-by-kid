@@ -1,5 +1,3 @@
-// Short mechanical sounds have different envelopes: an air bubble lifts in
-// pitch, a brush spins down, and a brass bell rings at two inharmonic pitches.
 export function toolSound(audio, event, pan, distance) {
   if (!audio.audible || !audio.inArena) return
   const ctx = audio.context,
@@ -7,9 +5,11 @@ export function toolSound(audio, event, pan, distance) {
   let tones
   if (event.kind === 'launch')
     tones = [
-      ['sine', 340, 760, 0.105, 0.16],
-      ['sine', 830, 1130, 0.061, 0.055]
+      ['sawtooth', 104, 38, 0.21, 0.12],
+      ['triangle', 970, 150, 0.15, 0.06]
     ]
+  else if (event.kind === 'beam') tones = [['triangle', 280, 1250, .19, .085]]
+  else if (event.kind === 'beamFire') tones = [['sawtooth', 1180, 78, .17, .085], ['sine', 185, 56, .21, .13]]
   else if (event.kind === 'wave')
     tones = [
       ['sine', 658, 648, 0.38, 0.12],
@@ -18,7 +18,7 @@ export function toolSound(audio, event, pan, distance) {
   else if(event.kind==='dash') tones=[['triangle',92,325,.22,.14],['sine',165,490,.14,.055]]
   else if(event.kind==='dodge') tones=[['triangle',465,215,.105,.080]]
   else if (event.weapon === 1 && event.kind === 'hit') tones = [['triangle', 149, 63, 0.11, 0.1]]
-  else if (event.weapon === 2 && event.kind === 'hit') tones = [['sine', 790, 360, 0.075, 0.13]]
+  else if (event.weapon === 2 && event.kind === 'hit') tones = [['triangle', 168, 41, .26, .20], ['sawtooth', 295, 53, .09, .075]]
   else return
   for (const [type, from, to, length, level] of tones) {
     if (audio.effects.size >= 14) audio.stop(audio.effects.values().next().value, true)

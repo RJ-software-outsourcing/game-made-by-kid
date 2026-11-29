@@ -1,32 +1,20 @@
-import {
-  carriers,
-  sensorBridge,
-  sensorLight,
-  integratedOptic,
-  serviceBrain,
-  serviceArmor,
-  machineDrive,
-  machineArm,
-  handPlan,
-  stockWheel,
-  wristStroke
-} from './competition-rigs.js'
-import { motorKit, powerKit, toolNose } from './robot-race-kit.js'
+import { forms, handPlan, wristStroke, foundryArm, assembleWeapon, slideTravel, foundryModule, roadWheel, undercarriage, toolReach } from './foundry-hardware.js'
 import * as THREE from '../vendor/three.module.js'
 import { coatFor } from './palette.js'
-import { tireWidths } from './wheel-motion.js'
 import { palmRest, restReach } from './bumper-contact.js'
-import { chassisMark } from './chassis-marks.js'
+import { foundryChest, foundryHead, externalArmor, legSections } from './foundry-rigs.js'
+import { walks, legHeight, hipWidth, kneePoint } from './footprint.js'
+import { weaponKind, parts } from './catalog.js'
 import { bakeSurfaces, paintSpans, acquireSurfaceMaterial, releaseSurfaceMaterial } from './surface-batch.js'
 
-import { colors, finishes, forms, mountParts, toolReach, slideTravel, playTool } from './robot-forms.js'
+import { colors, finishes, mountParts } from './metalwork.js'
 
 // The body, face and each moving joint use one indexed mesh each. Surface finish is
 // a vertex attribute, so a chrome screw and its enamel panel can share a draw call.
 const PI = Math.PI
 const TAU = 2 * PI
-const { ivory, trim, graphite, rubber, steel, darkSteel, cyan, amber } = colors
-const { porcelain, lacquer, metal, soft, lit } = finishes
+const { ivory, trim, graphite, steel, darkSteel, cyan, amber } = colors
+const { porcelain, lacquer, metal, lit } = finishes
 const yAxis = new THREE.Vector3(0, 1, 0)
 const toolStroke = [0, 0, -0.052, 0.025]
 // A single bevel keeps the small details legible at arena distance. The 24
@@ -115,65 +103,6 @@ function roundedBlock(w, h, d, r, steps) {
   return geometry
 }
 
-// The visor's plan-view corner radius is independent of its thickness. Cross
-// sections curve smoothly around the lip, as on a molded lens or rubber seal.
-function panelGeometry(w, h, d, radius, compact = false) {
-  const positions = []
-  const normals = []
-  const indices = []
-  const bevel = Math.min(d * 0.47, 0.035)
-  const steps = compact ? 5 : 7
-  const bevelSteps = compact ? 3 : 4
-  const perimeter = (steps + 1) * 4
-  const signs = [
-    [1, 1],
-    [-1, 1],
-    [-1, -1],
-    [1, -1]
-  ]
-  const rings = [
-    [0, -d / 2, 0],
-    [0, d / 2 - bevel, 0]
-  ]
-  for (let j = 1; j <= bevelSteps; j++) {
-    const phi = (j * PI) / (2 * bevelSteps)
-    rings.push([bevel * (1 - Math.cos(phi)), d / 2 - bevel + bevel * Math.sin(phi), phi])
-  }
-  for (const [inset, z, phi] of rings) {
-    for (let side = 0; side < 4; side++) {
-      const [sx, sy] = signs[side]
-      for (let i = 0; i <= steps; i++) {
-        const theta = (PI / 2) * (side + i / steps)
-        const nx = Math.cos(theta)
-        const ny = Math.sin(theta)
-        positions.push(
-          sx * (w / 2 - radius) + nx * (radius - inset),
-          sy * (h / 2 - radius) + ny * (radius - inset),
-          z
-        )
-        normals.push(nx * Math.cos(phi), ny * Math.cos(phi), Math.sin(phi))
-      }
-    }
-  }
-  for (let j = 1; j < rings.length; j++) {
-    for (let i = 0; i < perimeter; i++) {
-      const a = (j - 1) * perimeter + i
-      const b = (j - 1) * perimeter + ((i + 1) % perimeter)
-      indices.push(a, b, a + perimeter, b, b + perimeter, a + perimeter)
-    }
-  }
-  const capStart = (rings.length - 1) * perimeter
-  const center = positions.length / 3
-  positions.push(0, 0, d / 2)
-  normals.push(0, 0, 1)
-  for (let i = 0; i < perimeter; i++) indices.push(center, capStart + i, capStart + ((i + 1) % perimeter))
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
-  g.setIndex(indices)
-  return g
-}
-
 class Parts {
   constructor(cache, paint, compact) {
     this.cache = cache
@@ -225,15 +154,7 @@ class Parts {
     this.add(g, color, finish, at, [1, 1, 1], rotation)
   }
 
-  panel(at, size, radius, color, finish) {
-    const key = 'panel:' + [...size, radius].join(',')
-    this.add(
-      this.template(key, () => panelGeometry(...size, radius, this.compact)),
-      color,
-      finish,
-      at
-    )
-  }
+
 
   ball(at, size, color, finish = porcelain) {
     const fine = Math.max(...size) > 0.11
@@ -292,36 +213,23 @@ function joint(parent, name, x, y, z) {
   return group
 }
 
-function screw(parts, x, y, z, radius = 0.024) {
-  parts.cylinder([x, y, z], radius, 0.011, darkSteel, 'z', metal, 10)
-  parts.block([x, y, z + 0.0065], [radius * 1.04, radius * 0.23, 0.005], 0, graphite, soft, [0, 0, 0.65])
-}
-
 // These normally concealed faces are generated on the first inspection. Their
 // indices sit at the very end of the head batch, outside the closed draw range.
 function buildVisorBack(p) {
-  const cap = p.template('visor back', () => panelGeometry(1.026, 0.296, 0.024, 0.061))
-  p.add(cap, graphite, soft, [0, -0.006, 0.254], [1, 1, 1], [0, PI, 0])
-  p.block([0.12, 0.005, 0.235], [0.34, 0.115, 0.021], 0.009, trim, lacquer)
-  for (let j = 0; j < 6; j++) {
-    p.block([0.028 + 0.037 * j, 0.005, 0.222], [0.017, 0.079, 0.006], 0, amber, metal)
-  }
-  for (const x of [-0.4, 0.4]) {
-    p.cylinder([x, -0.02, 0.237], 0.023, 0.014, darkSteel, 'z', metal, 8)
-  }
+  p.block([0,.016,.23], [.234,.109,.028], .011, darkSteel, metal)
+  for(const x of [-.073,0,.073]) p.cylinder([x,.018,.209],.012,.017,amber,'z',metal,8)
 }
-
 function buildVisorSocket(p) {
-  p.block([0, -0.006, 0.433], [0.62, 0.253, 0.021], 0.01, trim, lacquer)
-  p.block([-0.145, 0.003, 0.451], [0.166, 0.132, 0.018], 0.008, graphite, soft)
-  for (let j = 0; j < 6; j++) {
-    p.block([0.028 + 0.037 * j, 0.005, 0.449], [0.017, 0.079, 0.01], 0, amber, metal)
-  }
-  for (const s of [-1, 1]) screw(p, s * 0.257, -0.073, 0.448, 0.012)
+  p.cylinder([0,.016,.218],.085,.029,graphite,'z',metal,12)
+  p.ring([0,.016,.232],.072,.009,steel,'z',metal)
 }
 
 function eyeGeometry(p, lens, chassis) {
-  const scan = (victory) => sensorLight(p, chassis, lens, victory)
+  const scan = victory => {
+    const y = chassis === 2 ? .06 : walks(chassis) ? .007 : .063
+    const z = chassis === 2 ? .142 : walks(chassis) ? .270 : .193 - (forms[chassis].faceZ || 0)
+    p.block([0,y,z],[walks(chassis) ? .31 : .083,.017,.012],.003,victory ? '#fff2a1' : '#ff9b28',lit)
+  }
   scan(false)
   // A warm alternate instrument display marks a win without changing the
   // number of meshes or rebuilding the lights.
@@ -347,8 +255,8 @@ const fitPanels = Symbol('fit compact panels')
 const slots = ['brain', 'motor', 'cell', 'shell', 'lens', 'weapon']
 const canonicalSlot = (slot) => (slot === 'cpu' || slot === 'logic' ? 'brain' : slot)
 const runningRadius = (motor) => (motor >= 0 ? radii[motor] : 0.178)
-const radii = [0.228, 0.241, 0.249, 0.253]
-const streams = ['position', 'normal', 'color', 'surface']
+const radii = [0.228, 0.241, 0.249, 0.253, 0.263]
+const streams = ['position', 'normal', 'color', 'surface', 'stamp']
 
 // Positions are local to the head or chest, with +Z toward the visor.
 const travel = {
@@ -528,16 +436,12 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   let chassis = chassisIndex(build.chassis),
     form = forms[chassis]
   function fixedFrame() {
-    carriers[chassis](p)
-    if (chassis !== 2) chassisMark(p, chassis)
+    foundryChest(p, chassis)
     const [x, y, z] = form.gauge
-    p.block([x + 0.118, y, z - 0.023], [0.267, 0.052, 0.046], 0.01, graphite, soft)
-    for (const dx of [0.03, 0.205])
-      p.rod([x + dx, y - 0.071, z - 0.114], [x + dx, y - 0.006, z - 0.022], 0.022, darkSteel, metal, 8)
+    p.block([x+.118,y,z-.011],[.251,.034,.023],.005,graphite,metal)
   }
   function fixedHead() {
-    sensorBridge(p, chassis)
-    if (chassis === 2) chassisMark(p, chassis)
+    foundryHead(p, chassis)
   }
   const chest = joint(group, 'Suspended chassis', 0, form.bodyY, 0)
   const head = joint(chest, 'Gimbal head', ...form.head)
@@ -556,9 +460,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     wheels.push(wheel)
     const rear = joint(group, 'Rear drive wheel', 0, 0, 0)
     rearWheels.push(rear)
-    rearRims.push(makeMesh(rear, 'Rear tire and rim', material, rim.geometry))
+    rearRims.push(makeMesh(rear, 'Rear tire and rim', material))
+    paintedMeshes.push(rearRims.at(-1))
     const arm = joint(chest, 'Shoulder joint', s * form.arm[0], form.arm[1], form.arm[2])
-    paintedMeshes.push(makeMesh(arm, 'Arm and padded gripper', material, machineArm(p, chassis, s)))
+    paintedMeshes.push(makeMesh(arm, 'Powered arm and knuckle', material, foundryArm(p, chassis, s)))
     arms.push(arm)
   }
   const drive = makeMesh(group, 'Drivetrain and caster', material)
@@ -574,7 +479,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
 
   const toolMount = joint(chest, 'Front tool socket', ...form.tool)
   const toolAction = joint(toolMount, 'Tool head', 0, 0, 0)
-  const toolMesh = makeMesh(toolAction, 'Workshop toy tool', material)
+  const toolMesh = makeMesh(toolAction, 'Competition tool', material)
   paintedMeshes.push(toolMesh)
   const surfaceMeshes = []
   group.traverse((node) => {
@@ -590,7 +495,6 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   let lastHand = 1
   let previousTime,
     wheelAngle = 0,
-    brushAngle = 0,
     toolExtension = 0,
     disposed = false
   let arenaSkin = null,
@@ -616,6 +520,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   }
 
   function positionDrive(spread = 0, wheelFit = 0) {
+    if (walks(chassis)) {
+      for (let i=0;i<2;i++) wheels[i].position.set((i ? 1 : -1)*(hipWidth(chassis)+spread*.38),legHeight(chassis),0)
+      return
+    }
     const radius = runningRadius(active.motor ?? -1) * form.wheelScale
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? -1 : 1
@@ -644,9 +552,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       const shoulder = form.shoulders?.[i] ?? form.arm
       arms[i].position.set(side * shoulder[0], shoulder[1], shoulder[2] + side * (form.armStagger || 0))
       arms[i].scale.setScalar(form.reach)
-      wheels[i].scale.setScalar(form.wheelScale)
-      rearWheels[i].scale.setScalar(form.wheelScale)
-      rearWheels[i].visible = form.rear !== undefined
+      wheels[i].scale.setScalar(walks(chassis) ? 1 : form.wheelScale)
+      rearWheels[i].scale.setScalar(walks(chassis) ? 1 : form.wheelScale)
+      rearWheels[i].visible = walks(chassis) || form.rear !== undefined
+      arms[i].visible = walks(chassis)
     }
     positionDrive()
   }
@@ -741,7 +650,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       {
         for (const [i, arm] of arms.entries()) {
           const mesh = arm.children[0]
-          replaceGeometry(mesh, machineArm(p, chassis, i === 0 ? -1 : 1))
+          replaceGeometry(mesh, foundryArm(p, chassis, i === 0 ? -1 : 1))
           mesh.updateMorphTargets()
         }
       }
@@ -760,7 +669,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     for (const slot of slots) {
       const selection = slot === 'brain' ? selectedBrain : next[slot]
       const tier =
-        selection === undefined ? (active[slot] ?? 0) : clamp(Math.trunc(Number(selection)) || 0, -1, 3)
+        selection === undefined ? (active[slot] ?? 0) : clamp(Math.trunc(Number(selection)) || 0, -1, parts[slot].length - 1)
       if (!changedFrame && tier === active[slot]) continue
       releaseArenaSkin()
       changed = true
@@ -769,26 +678,34 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       if (slot === 'motor') {
         const r = runningRadius(tier)
         for (let i = 0; i < wheels.length; i++) {
-          if (tier < 0) stockWheel(p, i === 0 ? -1 : 1, r)
-          else motorKit(p, chassis, tier, i === 0 ? -1 : 1, r, tireWidths[tier] ?? 0.112)
-          replaceGeometry(wheelMeshes[i], p.geometry())
-          // Both physical wheels on this side share one GPU geometry; their axles rotate independently.
-          rearRims[i].geometry = wheelMeshes[i].geometry
+          const side = i ? 1 : -1
+          const rim = rearRims[i]
+          // A wheeled frame shares both rims. Walkers have separate thigh and shin meshes.
+          if (rim.geometry !== wheelMeshes[i].geometry) rim.geometry.dispose()
+          if (walks(chassis)) {
+            const [upper, lower] = legSections(p, chassis, side, tier)
+            replaceGeometry(wheelMeshes[i], upper)
+            rim.geometry = lower
+          } else {
+            roadWheel(p, chassis, side, r, tier)
+            replaceGeometry(wheelMeshes[i], p.geometry())
+            rim.geometry = wheelMeshes[i].geometry
+          }
         }
         positionDrive(tier >= 0 ? lastSpread : 0, 0)
-        machineDrive(p, chassis, r * form.wheelScale)
+        if (!walks(chassis)) undercarriage(p, chassis, r * form.wheelScale)
+        else p.cylinder([0,legHeight(chassis),0],.091,hipWidth(chassis)*2,graphite,'x',metal,14)
         replaceGeometry(drive, p.geometry())
       } else if (slot === 'lens') {
-        if (tier >= 0) mountParts(p, [0, 0, form.faceZ || 0], () => integratedOptic(p, chassis, tier))
+        if (tier >= 0) mountParts(p, [0, 0, form.faceZ || 0], () => foundryModule(p, 'lens', chassis, tier))
         headBatch.set('lens', p.geometry())
         headDirty = true
         replaceGeometry(display, eyeGeometry(p, tier, chassis))
       } else if (slot === 'brain') {
-        if (tier >= 0) mountParts(p, form.cpu, () => serviceBrain(p, chassis, tier))
+        if (tier >= 0) mountParts(p, form.cpu, () => foundryModule(p, 'brain', chassis, tier))
         headBatch.set(slot, p.geometry())
         headDirty = true
       } else if (slot === 'weapon') {
-        brushAngle = 0
         toolExtension = 0
         toolAction.position.set(0, 0, 0)
         toolAction.rotation.set(0, 0, 0)
@@ -797,12 +714,12 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
         toolMount.visible = tier >= 0
         replaceGeometry(
           toolMesh,
-          tier >= 0 ? playTool(p, tier, () => toolNose(p, chassis, tier)) : p.geometry()
+          tier >= 0 ? assembleWeapon(p, tier) : p.geometry()
         )
         toolMesh.updateMorphTargets()
       } else {
-        if (slot === 'cell' && tier >= 0) mountParts(p, form.battery, () => powerKit(p, chassis, tier))
-        if (slot === 'shell' && tier >= 0) serviceArmor(p, chassis, tier)
+        if (slot === 'cell' && tier >= 0) mountParts(p, form.battery, () => foundryModule(p, 'cell', chassis, tier))
+        if (slot === 'shell' && tier >= 0) externalArmor(p, chassis, tier)
         bodyBatch.set(slot, p.geometry())
         bodyDirty = true
       }
@@ -879,20 +796,21 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     const idle = Math.sin(time * 2.2)
     const lift = Math.sin((clamp(attack, 0, 1) * PI) / 2)
     const sleepy = rest && !win ? clamp((0.75 - energy) * 1.8, 0, 1) : 0
-    const reach = palmTarget ? 0.115 * lift : 0
+    const bodyBump = !walks(chassis) && active.weapon < 0
+    const reach = palmTarget ? (bodyBump ? 0.29 : 0.115) * lift : 0
     chest.position.x = Math.sin(look) * reach
     chest.position.z = Math.cos(look) * reach
     chest.rotation.y = clamp(look, -0.76, 0.76) * lift
     chest.position.y =
       form.bodyY +
-      idle * 0.007 +
+      idle * (walks(chassis) ? .013 : .005) +
       move * Math.abs(stride) * 0.017 +
       win * Math.abs(cheer) * 0.07 -
-      guard * 0.095 -
+      guard * (walks(chassis) ? .095 : .018) -
       drawBack * 0.028 -
       dash * 0.065
     chest.rotation.x =
-      0.025 + dash * 0.14 + move * 0.085 + lift * 0.12 - hit * hitFront * 0.21 + guard * 0.13 - drawBack * 0.095
+      0.025 + dash * 0.14 + move * 0.085 + lift * 0.12 - hit * hitFront * 0.21 + guard * (walks(chassis) ? .13 : .04) - drawBack * 0.095
     chest.rotation.z =
       -bank * (active.shell === 2 ? 0.085 : 0.14) +
       move * stride * 0.025 +
@@ -907,20 +825,16 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       lift * hand * 0.09 +
       drawBack * windingHand * 0.05
     head.rotation.z = Math.sin(time * 1.1) * 0.018 + win * cheer * 0.075 + hit * hitSide * 0.085
-    const blink = (time + 0.5) % 4.73
-    eyes.scale.y =
-      (blink < 0.17 && !win ? 0.12 + 0.88 * Math.abs(blink / 0.085 - 1) : 1) *
-      (1 - 0.43 * hit) *
-      (1 - sleepy * 0.48)
+    eyes.scale.y = (1 - 0.33 * hit) * (1 - sleepy * 0.36)
     lightEyes(display.geometry, win > 0)
     if (arenaSkin) lightEyes(arenaSkin.eyes, win > 0)
     eyes.position.y = 0.027 - 0.025 * guard + offset.lens.y
     gauge.scale.x = Math.max(0.01, clamp(energy, 0, 1))
-    // The popper and bell pivot in their ball socket. Chassis steering and
+    // The rocket pod and laser pivot in their ball socket. Chassis steering and
     // gimbal steering share a local bearing. An optional world-space target
     // supplies pitch as well, for shots between different-height robots.
     const pulse = clamp(fire, 0, 1),
-      weapon = active.weapon
+      weapon = weaponKind(active.weapon)
     for (let i = 0; i < 2; i++) {
       const s = i === 0 ? -1 : 1
       const distance = i === 0 ? wheelLeft : wheelRight
@@ -928,10 +842,20 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
         distance === undefined ? wheelAngle : distance / (runningRadius(active.motor) * form.wheelScale)
       wheels[i].rotation.x = roll + s * wheelFit * 0.53
       rearWheels[i].rotation.x = wheels[i].rotation.x
+      if (walks(chassis)) {
+        const phase = (distance ?? time * move) * 5.3 + i * PI
+        const step = Math.sin(phase) * move
+        const pitch = -.40 * step
+        const k = kneePoint(chassis, s), hip = wheels[i].position
+        wheels[i].rotation.x = pitch
+        rearWheels[i].position.set(hip.x+k[0], hip.y+k[1]*Math.cos(pitch)-k[2]*Math.sin(pitch),
+          hip.z+k[1]*Math.sin(pitch)+k[2]*Math.cos(pitch))
+        rearWheels[i].rotation.x = .37*step + .24*Math.max(0,Math.cos(phase))*move
+      }
       let extension = 0
       {
         // Fists telegraph the installed equipment: one straight press, a
-        // sideways brush pass, a two-arm recoil brace, or an open bell stance.
+        // sideways disc sweep, a two-arm recoil brace, or a laser sighting stance.
         const stroke = Math.max(pulse, lift),
           leading = s === hand
         const swingPhase = Math.sin(stroke * PI)
@@ -1012,7 +936,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
         elevation *= follow
       }
     } else if (weapon >= 2) bearing = look - chest.rotation.y
-    if (weapon === 1) bearing += hand * 0.22 * Math.sin(pulse * PI)
+    if (weapon === 1 && !toolContact) {
+      elevation += .78 + drawBack * .35 - .77 * Math.sin(pulse * PI)
+      bearing += (form.toolHand || 1) * .48
+    }
     const loaded = melee && Boolean(toolContact)
     const yaw = loaded ? Math.PI : melee ? 1.24 : 1.43
     toolMount.rotation.set(
@@ -1025,9 +952,8 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       0,
       'YXZ'
     )
-    brushAngle = (brushAngle + dt * (move * 0.9 + pulse * 19)) % TAU
     toolAction.position.z = melee ? compression : (toolStroke[weapon] ?? 0) * pulse
-    toolAction.rotation.z = weapon === 1 ? brushAngle : 0
+    toolAction.rotation.z = weapon === 1 ? hand*.22*follow : 0
     toolAction.rotation.x = weapon === 3 ? Math.sin(time * 32) * pulse * 0.24 : 0
     if (melee) {
       const progress = toolExtension / slideTravel[weapon]
@@ -1070,7 +996,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       out.set(0.105, 0, 0)
     } else if (slot === 'weapon') {
       node = toolAction
-      out.set(0, 0, (toolReach[active.weapon] ?? 0) + toolExtension)
+      out.set(0, 0, (toolReach[weaponKind(active.weapon)] ?? 0) + toolExtension)
     } else if (slot === 'lens') {
       node = eyes
       out.set(0.18, 0.014, 0.464)
@@ -1119,7 +1045,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
         (gripper, i) => (gripper.morphTargetInfluences[0] = arms[i].children[0].morphTargetInfluences[0])
       )
       const tool = pairs.find((pair) => pair.original === toolMesh).mesh
-      if (active.weapon >= 0 && active.weapon < 2)
+      if (active.weapon >= 0 && weaponKind(active.weapon) < 2)
         tool.morphTargetInfluences[0] = toolMesh.morphTargetInfluences[0]
       arenaSkin = { source, pairs, eyes, grippers, tool, reduced: null }
     }
@@ -1158,6 +1084,13 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   // instant swivel, spring, firing recoil and the parent robot's transform.
   function getToolRay(origin, direction) {
     toolAction.updateWorldMatrix(true, false)
+    if (active.weapon < 0 && !walks(chassis)) {
+      chest.updateWorldMatrix(true, false)
+      const nose = chassis === 1 ? [0,0,.68] : chassis === 2 ? [0,.12,.66] : [0,-.14,.83]
+      origin.fromArray(nose).applyMatrix4(chest.matrixWorld)
+      direction.set(0,0,1).transformDirection(chest.matrixWorld)
+      return
+    }
     if (active.weapon < 0) {
       const arm = arms[lastHand === -1 ? 0 : 1]
       group.localToWorld(getPartPosition(lastHand === -1 ? 'leftHand' : 'rightHand', origin))
@@ -1165,7 +1098,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       direction.copy(handDirections[lastHand === -1 ? 0 : 1]).transformDirection(arm.matrixWorld)
       return
     }
-    origin.set(0, 0, (toolReach[active.weapon] ?? 0) + toolExtension).applyMatrix4(toolAction.matrixWorld)
+    origin.set(0, 0, (toolReach[weaponKind(active.weapon)] ?? 0) + toolExtension).applyMatrix4(toolAction.matrixWorld)
     direction.set(0, 0, 1).transformDirection(toolAction.matrixWorld)
   }
   function lensView(origin, target, subject) {

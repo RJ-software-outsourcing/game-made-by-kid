@@ -1,3 +1,4 @@
+import { weaponKind } from './catalog.js'
 import { bubbleContact } from './bubble-motion.js'
 
 // Pick a short, committed drive from what the bot can currently see. Once a
@@ -49,7 +50,7 @@ function bubbleThreat(p, m, i) {
 }
 
 export function driveManeuver(p, other, index, m, intent, stepSeconds) {
-  const { brain: logic, weapon } = p.build
+  const logic = p.mode, weapon = weaponKind(p.build.weapon)
   if (p.rest || m.time >= p.maneuverUntil) p.maneuver = ''
   if (!p.maneuver && !p.rest && p.charge <= 0 && m.time >= p.nextManeuver && m.winner === null) {
     let kind = '',
@@ -80,7 +81,7 @@ export function driveManeuver(p, other, index, m, intent, stepSeconds) {
         dz = intent.dashZ ?? intent.uz
       } else if (
         logic === 3 &&
-        other.build.weapon < 2 &&
+        weaponKind(other.build.weapon) < 2 &&
         other.charge > 0 &&
         intent.dist < other.s.tool.reach + 0.22 &&
         p.attack < 0.1

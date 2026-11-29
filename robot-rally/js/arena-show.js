@@ -18,7 +18,7 @@ function lightShafts() {
   for (let bay = 0; bay < sectors; bay++) {
     const start = world(bay, projector.x, projector.y, projector.z)
     const end = world(bay, projectorTarget.x, projectorTarget.y, projectorTarget.z)
-    const color = new T.Color(bay % 2 ? '#e1edec' : '#ffe1ac')
+    const color = new T.Color(bay % 2 ? '#a4cfff' : '#ffb079')
     const first = starts.length / 3
     for (const [across, along] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
       starts.push(...start)

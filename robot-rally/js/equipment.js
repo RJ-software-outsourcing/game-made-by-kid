@@ -1,7 +1,7 @@
-import { parts, slots, partFor, comparePart, partReading } from './catalog.js'
+import { parts, slots, partFor, comparePart, partReading, weaponRange } from './catalog.js'
 import { icon } from './icons.js'
 import { partArt } from './part-art.js'
-import { loadoutRadar } from './radar.js'
+import { rating, compareLine } from './radar.js'
 
 const coins = (n) => icon('coin', 19) + '<b>' + n + '</b>'
 export const wallet = (amount) =>
@@ -26,7 +26,7 @@ export function inventory(build, activeSlot) {
           '</b></span>' +
           (fitted
             ? '<button data-sell="' +
-              id +
+              id + '" data-fitted="' + build[id] +
               '" aria-label="Sell ' +
               item.name +
               ' for ' +
@@ -59,10 +59,15 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
         '</button>'
     )
     .join('')
-  const cards = parts[id]
+  const range = id === 'weapon' ? weaponRange(choice) : null
+  const ranges = range ? '<div class="weapon-ranges" role="group" aria-label="Weapon range">' +
+    [['close','Close range','Heavy hits'],['long','Long range','Fire on the move']].map(([key,title,hint]) =>
+      `<button data-range="${key}" aria-pressed="${key === range}"><b>${title}</b><small>${hint}</small></button>`).join('') + '</div>' : ''
+  const deltaLabel = (delta) => delta < 0 ? '−' + Math.abs(delta) : '+' + delta
+  const cards = parts[id].map((p, i) => ({ p, i })).filter(({i}) => !range || weaponRange(i) === range).sort((a, b) => a.p.price - b.p.price)
     .map(
-      (p, i) =>
-        '<button class="kit-card" data-choice="' +
+      ({ p, i }) =>
+        '<button class="kit-card" data-change="' + (i === fitted ? 'same' : comparePart(id,i,fitted).delta < 0 ? 'down' : 'up') + '" data-choice="' +
         i +
         '" aria-pressed="' +
         (i === choice) +
@@ -74,33 +79,28 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
         partArt(id, i, build.chassis, paintId) +
         '<b>' +
         p.name +
-        '</b><span>' +
+        '</b><small>' + (i === fitted ? '+0' : deltaLabel(comparePart(id, i, fitted).delta)) + '</small><span>' +
         coins(p.price) +
         '</span></button>'
     )
     .join('')
-  const reason =
-    choice === fitted
-      ? 'Equipped'
-      : fitted >= 0
-        ? 'Sell ' + partFor(id, fitted).name + ' first'
-        : bank < item.price
-          ? 'Not enough coins'
-          : ''
-  const { stat, gain, from, to, delta } = comparePart(id, choice, fitted)
+  const net = item.price - partFor(id, fitted).price
+  const reason = choice === fitted ? 'Equipped' : bank < net ? 'Need ' + (net - bank) + ' more coins' : ''
+  const buyLabel = fitted < 0 ? 'Buy ' + coins(item.price) :
+    net > 0 ? 'Swap for ' + coins(net) : 'Swap · get ' + coins(-net)
+  const { stat, from, to, delta } = comparePart(id, choice, fitted, build.chassis)
   const installed = choice === fitted
-  const amount = installed ? gain : delta
-  const change = amount > 0 ? '+' + amount : amount < 0 ? '−' + Math.abs(amount) : 'Same'
-  const forecast = installed ? to + ' on your bot' : from + ' → ' + to
+  const change = deltaLabel(delta)
+  const forecast = installed ? 'Already equipped' : from + ' → ' + to
   return (
-    '<div class="shelf-head"><h2 id="bay-title" tabindex="-1">Parts</h2>' +
+    '<div class="shelf-head"><h2 id="bay-title" tabindex="-1">Pick parts</h2>' +
     wallet(bank) +
     '</div><div class="shelf-tabs">' +
     categories +
     '</div>' +
-    '<div class="kit-select">' +
+    '<div class="shelf-items">' + ranges + '<div class="kit-select">' +
     cards +
-    '</div><article class="shop-detail"><div class="kit-title"><h3>' +
+    '</div></div><article class="shop-detail"><div class="kit-title"><h3>' +
     item.name +
     '</h3>' +
     (canSpeak
@@ -109,7 +109,7 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
         '</button>'
       : '') +
     '</div>' +
-    '<div class="stat-ticket" data-change="' + (amount < 0 ? 'down' : 'up') + '"><strong>' +
+    '<div class="stat-ticket" data-change="' + (installed ? 'same' : delta < 0 ? 'down' : 'up') + '"><strong>' +
     change +
     ' ' +
     stat +
@@ -123,21 +123,24 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
     (installed ? ' Test without' : ' Test drive') + '</button><button data-act="fit" class="kit-equip" ' +
     (reason ? 'disabled' : '') +
     '>' +
-    (reason || 'Buy ' + coins(item.price)) +
+    (reason || buyLabel) +
     '</button></div>'
   )
 }
 export function previewStats(before, after, rival, name, compare, activeSlot) {
-  const chart = loadoutRadar(before, after, rival, compare ? name : '')
-  return (
-    '<div class="dial-graph">' +
-    chart +
-    '<button class="rival-toggle" data-act="rival-radar" aria-pressed="' +
-    compare +
-    '">' +
-    icon('scan', 17) +
-    (compare ? 'Show fitted' : 'See rival') +
-    '</button></div>' +
-    inventory(before, activeSlot)
-  )
+  const mine = rating(after), theirs = rating(rival)
+  const trying = slots.some(({ id }) => before[id] !== after[id])
+  const helps = ['Hit again sooner', 'Roll faster', 'Fight longer before a swap', 'Take bigger hits', 'Miss less', 'Hit harder']
+  const rows = slots.map(({ stat, icon: glyph }, i) => {
+    const value = Math.round(mine[i] * 100), other = Math.round(theirs[i] * 100)
+    return `<div class="ability-row">${icon(glyph, 19)}<div><b>${stat}</b><small>${helps[i]}</small>
+      <div class="ability-track"><i style="width:${value}%"></i></div>
+      ${compare ? `<div class="ability-track rival"><i style="width:${other}%"></i></div>` : ''}</div>
+      <span>${value}${compare ? `<small>${other}</small>` : ''}</span></div>`
+  }).join('')
+  return `<div class="ability-board"><h3>${trying ? 'Trying a part' : 'Your fighter'}</h3>
+    ${compare ? `<p class="ability-key">You <span>${name}</span></p>` : ''}${rows}
+    <button class="soft" data-act="rival-radar" aria-pressed="${compare}">${icon('scan', 18)}${compare ? 'Just my bot' : 'Compare rival'}</button>
+    ${compare ? `<p class="ability-clue">${compareLine(after, rival, name)}</p>` : ''}
+    </div>${inventory(before, activeSlot)}`
 }

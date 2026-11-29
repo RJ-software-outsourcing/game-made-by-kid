@@ -1,4 +1,4 @@
-import { TIME_LIMIT } from './match.js'
+import { clockLeft } from './match.js'
 
 export function fightLine(event, names) {
   const who = names[event.side],
@@ -11,21 +11,26 @@ export function fightLine(event, names) {
     case 'hit':
       if (event.doubleHit) return who + ' lands two quick hits on ' + target + '!'
       if (event.flanking) return who + ' hits the open side of ' + target + '.'
-      if (event.weapon === 2) return who + ' hits ' + target + ' with a bubble.'
-      if (event.weapon === 3) return who + ' hits ' + target + ' with a wave.'
+      if (event.weapon === 2) return who + ' hits ' + target + ' with a rocket.'
+      if (event.weapon === 3) return who + ' hits ' + target + (event.beamId ? ' with a laser.' : ' with a wave.')
+      if (event.cornerRules && event.weapon === 1) return who + ' lands a hammer hit on ' + target + '.'
+      if (event.cornerRules && event.weapon === 0) return who + ' punches ' + target + '.'
       if (event.weapon === 1) return who + ' sweeps ' + target + '.'
       return who + ' bumps ' + target + '.'
     case 'guard':
       return target + ' blocks ' + who + (event.reply ? ' and hits back!' : '.')
     case 'miss':
-      if (event.evaded) return target + ' dodges ' + who + (event.weapon === 2 ? '’s bubble!' : '’s swing!')
+      if (event.evaded) return target + ' dodges ' + who + (event.weapon === 2 ? '’s rocket!' : '’s swing!')
       if (event.outOfReach) return who + ' swings. ' + target + ' is out of reach.'
-      if (event.weapon === 2) return who + '’s bubble misses ' + target + '.'
-      if (event.weapon === 3) return who + '’s wave stops short of ' + target + '.'
+      if (event.weapon === 2) return who + '’s rocket misses ' + target + '.'
+      if (event.weapon === 3) return who + (event.beamId ? '’s laser misses ' : '’s wave stops short of ') + target + '.'
       return who + ' misses ' + target + '.'
     case 'dodge':
       return who + ' dodges sideways.'
+    case 'swap':
+      return who + ' reached the pit for a new battery. Shield down!'
     case 'charge':
+      if (event.corner) return who + ' is out of power. Back to the pit!'
       return who + ' starts a refill.'
     case 'ready':
       return who + ' has power again.'
@@ -39,7 +44,8 @@ export class FightLog {
   constructor(root) {
     this.root = root
   }
-  reset(names) {
+  reset(names, rules) {
+    this.rules = rules
     this.names = names
     this.lastKey = ''
     this.root.replaceChildren()
@@ -56,7 +62,7 @@ export class FightLog {
     this.lastTime = time
     const entry = {
       line,
-      left: Math.max(0, Math.ceil(TIME_LIMIT - time)),
+      left: clockLeft(time, this.rules),
       side: event.kind === 'guard' || event.evaded ? 1 - event.side : event.side
     }
     if (history) {

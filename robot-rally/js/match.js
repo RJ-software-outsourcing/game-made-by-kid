@@ -1,10 +1,11 @@
+import { legacyStats, steelStats } from './legacy-stats.js'
 import { chooseLane } from './positioning.js'
 import { settleBots } from './court-motion.js'
 import { driveManeuver, maneuverState } from './maneuvers.js'
 import { bubbleContact } from './bubble-motion.js'
 import { wheelState, rollWheels } from './wheel-motion.js'
-import { checkBattery, driveState, tickDrive } from './drive.js'
-import { stats, strikeForce, normalizeBuild } from './catalog.js'
+import { checkBattery, driveState, tickDrive, cornerX } from './drive.js'
+import { stats, enduranceStats, cornerStats, strikeForce, normalizeBuild, rounds, weaponKind } from './catalog.js'
 import {
   guardHalfAngle,
   leadingHand,
@@ -20,23 +21,46 @@ export const TIME_LIMIT = 36
 export const ORIGINAL_REFILL_RULES = 9
 export const REFILL_RULES = 10
 const FLIGHT_IMPULSE_RULES = 11
-export const MATCH_RULES = FLIGHT_IMPULSE_RULES
+export const STEEL_RULES = 12
+export const CORNER_RULES = 13
+export const ENDURANCE_RULES = 14
+export const PIT_RULES = 15
+export const MATCH_RULES = PIT_RULES
+// Keep fixed simulation ticks reproducible. Current bouts show three ticks
+// in the time older bouts showed four, including travel, shots and pit stops.
+export const fightPace = (rules = MATCH_RULES) => rules >= PIT_RULES ? .75 : 1
+export const clockLeft = (time, rules) => Math.max(0, Math.ceil((TIME_LIMIT - time) / fightPace(rules)))
 export const supportedRules = (rules) => Number.isSafeInteger(rules) && rules >= ORIGINAL_REFILL_RULES && rules <= MATCH_RULES
+export function partsForRules(build, rules) {
+  if (rules >= ENDURANCE_RULES) return true
+  return ['brain', 'motor', 'cell', 'shell', 'lens'].every(id => (build[id] ?? -1) < 4) &&
+    (build.weapon ?? 0) < (rules >= CORNER_RULES ? 8 : 4)
+}
 export const roundSeed = (stage) => 197 + stage * 101
+export function rivalBuild(stage, rules = MATCH_RULES) {
+  const build = rounds[stage].build
+  if (rules < ENDURANCE_RULES && stage === 0) return { ...build, cell: 0, lens: 1 }
+  if (rules < ENDURANCE_RULES && stage === 1) return { ...build, motor: 1, lens: 2, cell: rules < STEEL_RULES ? 2 : 0 }
+  return build
+}
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 export const GUARD_HALF_ANGLE = guardHalfAngle
 const meleeArc = [0.76, 1.24]
 export const startReach = (robot) => robot.s.tool.reach + 0.17
-export const startArc = (weapon) => weapon >= 2 ? Math.PI : meleeArc[Math.max(0, weapon)] + 0.18
+export const startArc = (weapon) => weaponKind(weapon) >= 2 ? Math.PI : meleeArc[Math.max(0, weaponKind(weapon))] + 0.18
 const shieldEnergy = (robot) => 5.5 * robot.s.draw
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 function fighter(build, side, seed, rules) {
   build = normalizeBuild(build)
-  const s = stats(build)
+  const mode = rules < STEEL_RULES ? build.brain : build.mode
+  const s = rules < STEEL_RULES ? legacyStats(build) : rules < CORNER_RULES ? steelStats(build, cornerStats(build)) : rules === CORNER_RULES ? cornerStats(build)
+    : rules === ENDURANCE_RULES ? enduranceStats(build) : stats(build)
   return {
-    ...driveState(build, s, rules === ORIGINAL_REFILL_RULES),
+    ...driveState(build, s, rules === ORIGINAL_REFILL_RULES, mode),
     ...maneuverState(),
+    pitX: side * cornerX,
+    swapping: false,
     ...wheelState((-side * Math.PI) / 2),
     aimPhase: 0.45 + ((seed * 37) % 101) / 420,
     x: side * 2.5,
@@ -56,7 +80,7 @@ function fighter(build, side, seed, rules) {
     windingHand: 1,
     palmX: 0,
     palmZ: 0,
-    palmY: bodyImpactHeight(build),
+    palmY: bodyImpactHeight(build, !!s.cornerBattery),
     guard: 0,
     counter: 0,
     win: 0,
@@ -67,6 +91,14 @@ function fighter(build, side, seed, rules) {
     blocks: 0,
     misses: 0,
     damage: 0,
+    cleanDamage: 0,
+    cleanHits: 0,
+    savedByShell: 0,
+    savedByGuard: 0,
+    openDamage: 0,
+    openHits: 0,
+    outsideReach: 0,
+    flankBonus: 0,
     flanks: 0,
     pushX: 0,
     pushZ: 0
@@ -83,6 +115,7 @@ export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
     events: [],
     shots: [],
     waves: [],
+    beams: [],
     shotId: 0,
     winner: null
   }
@@ -98,7 +131,7 @@ function aimed(p, chance) {
 // A wide lens can track a circling opponent better than a more expensive
 // narrow lens. The garage uses the same calculation as a push in the ring.
 export function trackingChance(p, q, aimError = 0, flanking = false) {
-  const evasive = q.build.brain === 1 ? (p.s.field >= 100 ? 0.04 : 0.25) : 0
+  const evasive = (q.mode ?? q.build.mode) === 1 ? (p.s.field >= 100 ? 0.04 : 0.25) : 0
   return clamp(
     p.s.aim +
       0.12 -
@@ -116,12 +149,16 @@ function plan(p, other, index, m) {
     dist = Math.hypot(dx, dz) || 0.001
   const ux = dx / dist,
     uz = dz / dist,
-    strategy = p.build.brain
+    strategy = p.mode
   const orbit = strategy === 1,
     guarding = strategy === 2
   const wasRefilling = p.rest
-  if (checkBattery(p)) m.events.push({ kind: 'charge', side: index })
-  else if (wasRefilling && !p.rest && m.rules >= REFILL_RULES) m.events.push({ kind: 'ready', side: index })
+  if (checkBattery(p)) m.events.push({ kind: 'charge', side: index, corner: p.s.cornerBattery })
+  else if (wasRefilling && !p.rest && m.rules >= REFILL_RULES) {
+    p.readyAt = m.time
+    m.events.push({ kind: 'ready', side: index })
+  }
+  if (!p.rest) p.swapping = false
   const guard = guarding && !p.rest && (p.charge <= 0 || other.charge > 0)
   const turning = guarding && dist < 2.65 ? 0.36 + p.s.aim * 0.12 : 4.4 + p.s.tempo
   const desired = Math.atan2(ux, uz)
@@ -146,10 +183,43 @@ function plan(p, other, index, m) {
       p.cooldown <= 0 &&
       p.charge <= 0 &&
       p.inReach &&
-      p.energy + p.s.regen * STEP >= p.pushCost + reserve
+      p.energy + (p.s.cornerBattery ? 0 : p.s.regen * STEP) >= p.pushCost + reserve
+  }
+  if (p.s.cornerBattery && p.rest) {
+    p.inReach = false
+    const dx = p.pitX - p.x, dz = -p.z, distance = Math.hypot(dx, dz)
+    if (!p.swapping && distance <= .53) {
+      p.swapping = true
+      m.events.push({ kind: 'swap', side: index })
+    }
+    p.maneuver = ''
+    p.gateUntil = 0
+    p.tactic = p.swapping ? 'Swapping' : 'To corner'
+    if (!p.swapping) {
+      const speed = Math.min(distance / STEP, p.s.speed * 1.48)
+      intent.vx = dx / distance * speed
+      intent.vz = dz / distance * speed
+      // Steer around a rival parked between the bot and its corner.
+      const along = (other.x - p.x) * dx / distance + (other.z - p.z) * dz / distance
+      const across = (other.x - p.x) * dz / distance - (other.z - p.z) * dx / distance
+      if (along > 0 && along < distance && along < 1.55 && Math.abs(across) < .9) {
+        const turn = (across >= 0 ? -1 : 1) * speed * .9
+        intent.vx += dz / distance * turn
+        intent.vz -= dx / distance * turn
+      }
+    }
+    intent.heading = p.swapping ? p.heading : Math.atan2(dx, dz)
+    return intent
   }
   chooseLane(p, other, intent, m.time)
   driveManeuver(p, other, index, m, intent, STEP)
+  if (m.rules >= STEEL_RULES && intent.canStart) {
+    // A timer sets the shortest break. The pilot chooses whether to swing now.
+    const incomingBeam = m.beams.some(b => b.side !== index && b.end - m.time < .25)
+    if (guarding && (incoming || incomingBeam)) intent.canStart = false
+    if (orbit && weaponKind(p.build.weapon) < 2 && intent.dist > p.s.tool.reach) intent.canStart = false
+    if (strategy === 3 && p.maneuver === 'dodge') intent.canStart = false
+  }
   // Tires need time to bite when the pilot changes lanes. Grippy wheels and
   // a light shell change heading faster. A powered dodge gets a short boost.
   const dxv = intent.vx - p.vx,
@@ -181,10 +251,10 @@ export function step(m) {
     const error = source
       ? Math.abs(wrapAngle(Math.atan2(source.x - q.x, source.z - q.z) - target.heading))
       : target.aimError
-    const flanking = q.build.brain === 2 && error > GUARD_HALF_ANGLE
+    const flanking = (q.mode ?? q.build.mode) === 2 && error > GUARD_HALF_ANGLE
     const blocked =
       shieldContact && target.guard && !flanking && q.energy - shieldCost[1 - i] >= shieldEnergy(q)
-    const strategy = p.build.brain
+    const strategy = p.mode
     const strength = strategy === 0 ? 1.19 : strategy === 3 ? 0.83 : 1
     const force = strikeForce(p.build, p.s)
     const armor = weapon === 3 ? q.s.armor * 0.18 : q.s.armor
@@ -200,7 +270,10 @@ export function step(m) {
     pending[1 - i] += damage
     p.damage += damage
     p.hits++
-    if (flanking) p.flanks++
+    if (flanking) {
+      p.flanks++
+      p.flankBonus += damage - damage / 1.47
+    }
     let reply = 0
     if (blocked) {
       q.blocks++
@@ -216,10 +289,20 @@ export function step(m) {
     // can then explain protection even when the other bot pierces most of it.
     const shellSaved = (damage * armor) / (1 - armor)
     const counterShellSaved = (reply * p.s.armor) / (1 - p.s.armor)
+    q.savedByShell += shellSaved
+    p.savedByShell += counterShellSaved
+    if (blocked) q.savedByGuard += damage * (1 / absorption - 1)
+    else {
+      p.cleanDamage += damage
+      p.cleanHits++
+      if (q.rest) { p.openHits++; p.openDamage += damage }
+    }
     m.events.push({
       kind: blocked ? 'guard' : 'hit',
       side: i,
       weapon,
+      weaponId: p.build.weapon,
+      cornerRules: m.rules >= CORNER_RULES,
       flanking,
       damage,
       reply,
@@ -271,6 +354,7 @@ export function step(m) {
     impact(shot.side, true, !!touch, 2, touch || shot, touch?.shield === true)
     const e = m.events.at(-1)
     e.shotId = shot.id
+    if (e.kind === 'miss' && shot.aimed === false) e.missedAim = true
     rangedImpulse(e, shot.tx - shot.x, shot.tz - shot.z)
     e.flight = shot
     if (shot.burst) e.burst = shot.burst
@@ -283,8 +367,30 @@ export function step(m) {
     e.z = touch?.z ?? shot.tz
     e.travel = Math.hypot(e.x - shot.x, e.z - shot.z)
     if (e.kind === 'hit' && e.travel >= 1.55) pair[shot.side].longHits++
-    e.y = e.kind === 'guard' ? guardImpactHeight : bodyImpactHeight(q.build)
+    e.y = e.kind === 'guard' ? guardImpactHeight : bodyImpactHeight(q.build, !!q.s.cornerBattery)
     e.heading = Math.atan2(shot.x - q.x, shot.z - q.z)
+  }
+  for (let n = m.beams.length - 1; n >= 0; n--) {
+    const beam = m.beams[n]
+    if (m.time + 1e-8 < beam.end) continue
+    m.beams.splice(n, 1)
+    const target = pair[1 - beam.side]
+    const dx = beam.tx - beam.x, dz = beam.tz - beam.z
+    const t = clamp(((target.x - beam.x) * dx + (target.z - beam.z) * dz) / (dx * dx + dz * dz), 0, 1)
+    const x = beam.x + t * dx, z = beam.z + t * dz
+    const landed = Math.hypot(target.x - x, target.z - z) <= .46
+    m.events.push({ ...beam, kind: 'beamFire', beamId: beam.id })
+    impact(beam.side, true, landed, 3, beam)
+    const contact = m.events.at(-1)
+    contact.beamId = beam.id
+    if (!landed && beam.aimed === false) contact.missedAim = true
+    contact.travel = Math.hypot(x - beam.x, z - beam.z)
+    if (beam.burst) contact.burst = beam.burst
+    if (landed) {
+      surfaceContact(beam.x, beam.z, target, contact)
+      if (contact.kind === 'hit' && contact.travel >= 1.55) pair[beam.side].longHits++
+      rangedImpulse(contact, dx, dz)
+    } else Object.assign(contact, { x: beam.tx, z: beam.tz, y: beam.height })
   }
   for (let n = m.waves.length - 1; n >= 0; n--) {
     const wave = m.waves[n],
@@ -306,14 +412,14 @@ export function step(m) {
       target = intents[1 - i]
     if (v.fired) {
       p.hand = p.windingHand
-      const flanking = q.build.brain === 2 && target.aimError > GUARD_HALF_ANGLE
+      const flanking = (q.mode ?? q.build.mode) === 2 && target.aimError > GUARD_HALF_ANGLE
       const chance = trackingChance(p, q, v.aimError, flanking)
-      const weapon = p.build.weapon ?? 0
+      const weapon = weaponKind(p.build.weapon ?? 0)
       // tickDrive sets combo when the first tap schedules a second tap.
       // Carry the first launch tick through either tool's flight to the hit.
       const burst = p.combo ? m.tick : p.firstTap || 0
       p.firstTap = p.combo ? m.tick : 0
-      const accurate = weapon === 3 || aimed(p, chance)
+      const accurate = (weapon === 3 && m.rules < STEEL_RULES) || aimed(p, chance)
       if (weapon === 2) {
         const flight = Math.max(0.16, (v.dist - 0.66) / 6.5)
         const lead = flight * (0.4 + p.s.aim * 0.55)
@@ -327,12 +433,23 @@ export function step(m) {
           z: p.z + v.uz * 0.59,
           tx: q.x + target.vx * lead - v.uz * miss,
           tz: q.z + target.vz * lead + v.ux * miss,
-          height: bodyImpactHeight(q.build),
+          height: bodyImpactHeight(q.build, !!q.s.cornerBattery),
           aimed: accurate
         }
         m.shots.push(shot)
         if (burst) shot.burst = burst
-        m.events.push({ kind: 'launch', side: i, weapon, x: shot.x, z: shot.z })
+        m.events.push({ kind: 'launch', side: i, weapon, shotId: shot.id, x: shot.x, z: shot.z })
+      } else if (weapon === 3 && m.rules >= STEEL_RULES) {
+        const x = p.x + v.ux * .53, z = p.z + v.uz * .53
+        const delay = .2
+        const dx = q.x + target.vx * delay * p.s.aim - x, dz = q.z + target.vz * delay * p.s.aim - z
+        const heading = Math.atan2(dx, dz) + (accurate ? 0 : p.hand * .35)
+        const reach = p.s.tool.reach - .53
+        const beam = { id: ++m.shotId, side: i, weapon, x, z, aimed: accurate, start: m.time, end: m.time + delay,
+          tx: x + reach * Math.sin(heading), tz: z + reach * Math.cos(heading), height: bodyImpactHeight(q.build, !!q.s.cornerBattery) }
+        if (burst) beam.burst = burst
+        m.beams.push(beam)
+        m.events.push({ ...beam, kind: 'beam', beamId: beam.id })
       } else if (weapon === 3) {
         const wave = { side: i, weapon, x: p.x, z: p.z, reach: p.s.tool.reach, start: m.time }
         if (burst) wave.burst = burst
@@ -394,6 +511,8 @@ export function step(m) {
     }
     if (e.weapon < 2 && ['hit', 'guard', 'miss'].includes(e.kind))
       locateContact(pair[e.side], pair[1 - e.side], e)
+    if (e.kind === 'hit' && e.travel > pair[1 - e.side].s.tool.reach + .2)
+      pair[e.side].outsideReach += e.damage
     if (e.damage > 0) {
       const struck = pair[1 - e.side], attacker = pair[e.side]
       rememberImpact(struck, m.tick, e.damage, e.impulseBearing ?? e.heading)

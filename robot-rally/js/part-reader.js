@@ -79,7 +79,7 @@ export class PartReader {
         this.context = ctx
         ctx.addEventListener('statechange', this.onState)
       }
-      if (fitted >= 0 && fitted !== index) {
+      if (fitted >= 0) {
         const { shopComparisons } = await import('./shop-comparisons.js')
         if (!this.selected(id)) return false
         const shelf = shopComparisons[slot]

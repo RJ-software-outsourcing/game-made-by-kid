@@ -1,4 +1,5 @@
-import { createMatch, roundSeed, step, STEP } from './match.js'
+import { fightPace, createMatch, roundSeed, step, STEP } from './match.js'
+import { trialTicks } from './trial-report.js'
 import { partFor, rounds } from './catalog.js'
 
 // A short opening against the real rival lets a child compare one part while
@@ -13,7 +14,7 @@ export function partTrial(build, slot, index, stage) {
     originalMoment,
     best = 0,
     previousPush = -Infinity
-  while (trial.tick < Math.round(8 / STEP) && trial.winner === null && original.winner === null) {
+  while (trial.tick < trialTicks && trial.winner === null && original.winner === null) {
     step(trial)
     step(original)
     for (const event of trial.events) {
@@ -22,10 +23,10 @@ export function partTrial(build, slot, index, stage) {
         contact = mine && event.kind !== 'miss'
       let score = mine ? 2 : 1
       if (slot === 'brain') {
-        if (index === 0 && contact) score = 4
-        if (index === 1 && event.flanking && mine) score = 6
-        if (index === 2 && event.kind === 'guard' && !mine) score = 6
-        if (index === 3 && mine && trial.tick - previousPush < 0.8 / STEP) score = 6
+        if (mine && ['hit', 'guard', 'miss', 'launch', 'beam'].includes(event.kind)) {
+          score = trial.tick - previousPush < 1 / STEP ? 6 : 4
+          previousPush = trial.tick
+        }
       } else if (mine) {
         const prior = original.events.find((e) => e.side === 0 && e.kind !== 'charge')
         score = prior && (prior.kind === 'miss') !== (event.kind === 'miss') ? 6 : contact ? 4 : 3
@@ -44,7 +45,7 @@ export function partTrial(build, slot, index, stage) {
               side: 0,
               tick: original.tick,
               description: me.rest
-                ? 'Your bot is refilling.'
+                ? 'Your bot needs a battery swap.'
                 : me.charge > 0
                   ? 'Your bot is winding up.'
                   : me.guard
@@ -52,7 +53,6 @@ export function partTrial(build, slot, index, stage) {
                     : 'Your bot is finding an opening.'
             }
       }
-      if (mine) previousPush = trial.tick
     }
   }
   if (!moment) return null
@@ -63,7 +63,7 @@ export function partTrial(build, slot, index, stage) {
     index,
     original: build[slot],
     originalRun: { final: original, moment: originalMoment },
-    seconds: Number(trial.time.toFixed(1)),
+    seconds: Number((trial.time / fightPace(trial.rules)).toFixed(1)),
     results: [original, trial].map((m) => {
       const p = m.robots[0]
       return { hits: p.hits, misses: p.misses, blocks: p.blocks }

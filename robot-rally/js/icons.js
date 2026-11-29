@@ -1,4 +1,8 @@
 const paths = {
+  weapon: '<path d="m3 17 10-10 4 4L7 21H3zM11 7l4-4 6 6-4 4M4 15l5 5"/>',
+  league: '<path d="M3 3h18l-1.3 12.5L12 22l-7.7-6.5Z" fill="currentColor" stroke="none"/><path d="m7 7 3.6 8 2-4.5h2.1l-2.8 6.4L17 12l1.4-5h-5.8l-2 4.8L9 7Z" fill="#16191c" stroke="none"/>',
+  rush: '<path d="m3 8 5 4-5 4m7-11 7 7-7 7m7-14 5 7-5 7"/>',
+  zigzag: '<path d="m3 16 6-8 4 7 7-11m-6 1 6-1 1 6"/>',
   swap: '<path d="M3 7h16m-4-4 4 4-4 4M21 17H5m4 4-4-4 4-4"/>',
   magnify: '<circle cx="10" cy="10" r="6.2"/><path d="m15 15 5.8 5.8"/>',
   palette:

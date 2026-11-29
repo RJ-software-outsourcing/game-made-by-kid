@@ -1,7 +1,7 @@
-import { createMatch, roundSeed, step, STEP } from './match.js'
+import { fightPace, createMatch, roundSeed, step, STEP } from './match.js'
 import { rounds } from './catalog.js'
 import { drivingRadius } from './court-motion.js'
-export const trialTicks = Math.round(8 / STEP)
+export const trialTicks = Math.round(8 * fightPace() / STEP)
 export function openingScore(build, stage) {
   const match = createMatch(build, rounds[stage].build, roundSeed(stage))
   const run = trialRun()
@@ -21,7 +21,7 @@ export function trialScore(match, run) {
   const bot = match.robots[0]
   return {
     route: run.route,
-    seconds: Math.round(match.time * 10) / 10,
+    seconds: Math.round(match.time / fightPace(match.rules) * 10) / 10,
     // Distance around corners counts too. One width spans the two farthest
     // places a drive base can reach on opposite sides of the ring.
     widths: Math.round((10 * run.distance) / (2 * drivingRadius)) / 10,
@@ -34,11 +34,11 @@ export function trialScore(match, run) {
     dodges: bot.dodges,
     dashes: bot.dashes,
     blocks: bot.blocks,
-    brain: bot.build.brain,
+    swings: bot.hits + bot.misses,
     left: run.left,
     right: run.right,
     farHits: bot.longHits,
-    reachSeconds: Math.round(run.reachTicks * STEP * 10) / 10
+    reachSeconds: Math.round(run.reachTicks * STEP / fightPace(match.rules) * 10) / 10
   }
 }
 // Give the child one movement to look for when replaying the other part.
@@ -76,16 +76,15 @@ export function sampleRoute(match, run) {
 
 const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's')
 export function trialDetail(slot, before, after) {
-  const moves = trialMove(before, after)
   const hits = (v) => count(v.hits, 'hit')
   const distance = (v) => count(v.widths, 'ring width')
-  const power = (v) => v.power + '% power left'
+  const power = (v) => v.power + '% charge left'
   const shell = (v) => v.health + '% health left'
   const rows = {
     pair: [hits, shell, distance],
-    brain: [moves, hits, distance],
+    brain: [(v) => count(v.swings, 'attack'), hits, power],
     motor: [distance, hits, power],
-    cell: [power, (v) => count(v.refills, 'refill'), hits],
+    cell: [power, (v) => count(v.refills, 'battery stop'), hits],
     shell: [shell, distance, hits],
     lens: [(v) => 'Hits: ' + v.hits + ' of ' + (v.hits + v.misses), distance, power],
     weapon: [hits, (v) => 'Biggest hit: ' + v.biggest + '% health', (v) => v.reachSeconds + ' sec in reach']
@@ -103,23 +102,14 @@ export function trialSummary(slot, before, after, fitted, candidate) {
       return 'With both changes, your bot landed ' + count(after.hits, 'hit') + '. Before, it landed ' + before.hits + '.'
     return 'Your bot kept ' + after.health + '% health with both changes and ' + before.health + '% before.'
   }
-  if (slot === 'brain') {
-    if (after.brain === 0 && after.dashes) return candidate + ' dashed in ' + count(after.dashes, 'time') + '.'
-    if (after.brain === 1 && Math.max(after.left, after.right) >= 1.5)
-      return candidate + ' swept around the other bot.'
-    if (after.brain === 2 && after.blocks) return candidate + ' blocked ' + count(after.blocks, 'hit') + '.'
-    if (after.brain === 3 && Math.min(after.left, after.right) >= 0.5)
-      return candidate + ' cut left and right.'
-    if (after.dodges > before.dodges) return candidate + ' tried more dodges.'
-  }
   if (slot === 'weapon' && before.reachSeconds !== after.reachSeconds)
     return (after.reachSeconds > before.reachSeconds ? candidate : fitted) + ' kept the rival in reach for longer.'
   if (slot === 'weapon' && before.farHits !== after.farHits)
     return (after.farHits > before.farHits ? candidate : fitted) + ' landed more hits from far away.'
   const [key, action] = {
-    brain: ['hits', 'landed more hits'],
+    brain: ['swings', 'made more attacks'],
     motor: ['widths', 'drove farther'],
-    cell: ['power', 'had more power left'],
+    cell: ['power', 'had more charge left'],
     shell: ['health', 'kept more health'],
     lens: ['hits', 'landed more hits'],
     weapon: ['biggest', 'made the biggest hit']

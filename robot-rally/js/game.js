@@ -1,13 +1,16 @@
 import {
   slots,
+  weaponRange,
   parts,
   rounds,
   cupRound,
   frames,
+  guideReading,
+  modes,
   cost,
   partFor,
   withPart,
-  buyPart,
+  tradePart,
   sellPart,
   cleanName,
   limitNameInput,
@@ -25,7 +28,7 @@ import {
   isAudioKey,
   garageReceipts
 } from './progress.js'
-import { createMatch, roundSeed, step, STEP } from './match.js'
+import { createMatch, rivalBuild, roundSeed, step, STEP, fightPace } from './match.js'
 import { finishPanel } from './endurance.js'
 import {
   openingScore,
@@ -48,11 +51,12 @@ import { RallyAudio } from './audio.js'
 import { raceResume } from './checkpoint.js'
 import { escapeText } from './markup.js'
 import { icon } from './icons.js'
+import { loadoutRadar } from './radar.js'
 import { partShelf, previewStats, wallet } from './equipment.js'
 import { paints, paintById } from './palette.js'
-import { radar, compareLine } from './radar.js'
+
 import { findPitTip } from './pit-tip.js'
-import { coachingTip, attemptSummary, compareAttempts } from './coach.js'
+import { cornerLesson, coachingTip, attemptSummary, compareAttempts } from './coach.js'
 import { explainMoment, findMatchMoment, replayMoment } from './replay.js'
 import { ReplayTrails } from './replay-trails.js'
 import { draw as tournamentDraw } from './tournament-draw.js'
@@ -66,12 +70,17 @@ function store(kind) {
     return null
   }
 }
-const disk = store('localStorage'),
-  session = store('sessionStorage')
+// The ringside preview can be played or refitted without touching a tournament save.
+const sparring = new URLSearchParams(location.search).get('sparring') === 'rockets'
+const disk = sparring ? null : store('localStorage'),
+  session = sparring ? null : store('sessionStorage')
 const receipt = garageReceipts(disk)
-let cup = readCup(disk),
+let cup = sparring ? {
+    ...freshCup(), round: 1,
+    build: { chassis: 3, brain: 2, motor: 1, cell: 2, shell: 2, lens: 0, weapon: 3, mode: 2 }
+  } : readCup(disk),
   view,
-  mode = 'body',
+  mode = sparring ? 'home' : 'body',
   slot = 'weapon',
   choice = 0,
   trying = false,
@@ -137,16 +146,22 @@ function hear(line) {
   }
   speechSynthesis.speak(u)
 }
-function hearPart() {
+function hearSelection() {
+  if (!modal && ['body', 'tactics', 'pick'].includes(mode)) return hearGarageChoice()
+  hear(spoken)
+}
+function hearGarageChoice() {
   if (cup.muted) {
     toast('Sound is off')
     return
   }
   silenceVoice()
   const generation = voiceGeneration
-  partReader.play(slot, choice, cup.build[slot]).then((played) => {
-    if (!played && generation === voiceGeneration && mode === 'pick' && !modal)
-      hear(readPart(slot, choice, cup.build[slot]))
+  const section = mode, build = cup.build
+  const play = section === 'pick' ? partReader.play(slot, choice, build[slot]) :
+    partReader.play(section, section === 'body' ? build.chassis : build.mode)
+  play.then((played) => {
+    if (!played && generation === voiceGeneration && mode === section && !modal) hear(spoken)
   })
 }
 function silenceVoice() {
@@ -186,9 +201,7 @@ function draw() {
   $('bay').hidden = home
   const bank = r.budget - cost(cup.build)
   $('garage').dataset.mode = mode
-  const fitting = mode === 'pick' || mode === 'parts'
-  $('equipment-dial').hidden = !fitting
-  if (fitting) $('equipment-dial').innerHTML = previewStats(cup.build, b, r.build, r.rival, rivalRadar, slot)
+  text('fighter-role', frames[b.chassis].role + ' · ' + modes[b.mode].name)
   $('wallet').innerHTML = wallet(bank)
   $('wallet').setAttribute('aria-label', bank + ' coins left from a ' + r.budget + ' coin budget')
   text('round-name', cup.champion ? 'Cup champion' : 'Round ' + (cup.round + 1) + ' of 4 · ' + r.stage)
@@ -197,19 +210,22 @@ function draw() {
   if (!$('trying-part').hidden) text('trying-part', 'Trying ' + partFor(slot, choice).name)
   text('rival-name', r.rival)
   $('inspect').setAttribute('aria-label', 'Scout ' + r.rival)
-  text('rival-habit', r.habit)
+  text('rival-habit', sparring && cup.round === 1 && b.weapon === 3 ? 'Your laser vs. Whirl’s rockets.' : r.habit)
   document.querySelector('#home .eyebrow').textContent = cup.champion ? 'FINAL RIVAL' : 'NEXT RIVAL'
-  $('rival-dial').hidden = !home
   if (home) {
-    $('cup-draw').innerHTML = '<h3>Tournament Bracket</h3>' + bracketTree()
-    $('rival-dial').innerHTML =
-      radar(b, r.build, r.rival) + '<p class="chart-clue">' + compareLine(b, r.build, r.rival) + '</p>'
+    $('cup-draw').innerHTML = '<div class="bout-card"><i>' + marks('flag', 28) +
+      '</i><div><small>Your fight style</small><b>' + modes[b.mode].name + '</b></div>' +
+      '<button data-nav="tactics" class="soft">Change</button></div>' +
+      btn('bracket', marks('trophy') + ' See bracket')
   }
   $('battle-start').innerHTML = cup.champion
     ? 'Winner’s podium ' + marks('trophy')
     : offer
       ? 'Resume match ' + marks('play')
-      : 'Start bout ' + marks('flag')
+      : 'Start fight ' + marks('play')
+  const fightDock = $('dock').querySelector('[data-nav="battle"]')
+  fightDock.innerHTML = cup.champion ? marks('trophy') + ' Trophy' : marks('play') + (offer ? ' Resume' : ' Fight!')
+  fightDock.disabled = !view
   for (const n of $('dock').children)
     n.setAttribute(
       'aria-pressed',
@@ -219,6 +235,9 @@ function draw() {
           (n.dataset.nav === 'parts' && mode === 'pick')
       )
     )
+  const previewDial = $('preview-radar')
+  previewDial.innerHTML = loadoutRadar(cup.build, b, r.build, r.rival)
+  previewDial.parentElement.setAttribute('aria-label', 'Compare your bot with ' + r.rival)
   if (!home) drawBay(b)
   view?.setRobots(b, r, cup.champion)
   if (view) {
@@ -233,15 +252,17 @@ function bayHead(title) {
     '<div class="shelf-head"><h2 id="bay-title" tabindex="-1">' +
     title +
     '</h2>' +
-    wallet(round().budget - cost(cup.build)) +
+    '<span class="free-tag">Free</span>' +
     '</div>'
   )
 }
+function nextStep(nav, label) {
+  return '<div class="step-actions">' + btn('hear', marks('sound') + ' Hear it') +
+    '<button class="advance" data-nav="' + nav + '">' + label + '</button></div>'
+}
 function drawBay(b) {
   const bank = round().budget - cost(cup.build)
-  let html = '',
-    footer = '',
-    detail = ''
+  let html = ''
   if (mode === 'pick' || mode === 'parts') {
     const shelf = slots.find((s) => s.id === slot)
     const reading = readPart(slot, choice, cup.build[slot])
@@ -249,32 +270,27 @@ function drawBay(b) {
     spoken = reading
     html = partShelf(cup.build, shelf, choice, bank, true, enamel[0])
   } else if (mode === 'body') {
-    const displayOrder = [3, 4, 5, 0, 1, 2]
-    html =
-      bayHead('Choose a body') +
-      '<div class="frame-options" role="group" aria-label="Six robot bodies">' +
-      displayOrder
-        .map((i) => {
-          const frame = frames[i]
-          return (
-            '<button class="frame-option" data-frame="' +
-            i +
-            '" aria-pressed="' +
-            (b.chassis === i) +
-            '"><i class="body-art" style="--body-x:' +
-            i * 20 +
-            '%"></i><strong>' +
-            frame.name +
-            '</strong></button>'
-          )
-        })
-        .join('') +
-      '</div><p class="body-note">' +
-      frames[b.chassis ?? 0].note +
-      ' Every part fits.</p>'
+    const order = [3, 0, 1, 2, 4, 5]
+    spoken = guideReading('body', b.chassis)
+    html = bayHead('Pick a body') +
+      '<div class="frame-options" role="group" aria-label="Choose a robot body">' +
+      order.map(i => {
+        const f = frames[i]
+        return `<button class="frame-option" data-frame="${i}" aria-pressed="${b.chassis === i}">
+          <i class="body-art" style="--body-x:${i * 20}%"></i><span class="frame-copy">
+          <strong>${f.name}</strong><span class="trait good"><i>+</i>${f.good}</span>
+          <span class="trait weak"><i>−</i>${f.trade}</span></span></button>`
+      }).join('') + '</div>' + nextStep('tactics', 'Pick fight style')
+  } else if (mode === 'tactics') {
+    spoken = guideReading('tactics', b.mode)
+    html = bayHead('Fight style') + '<div class="mode-options" role="group" aria-label="Attack mode">' +
+      modes.map((m, i) => `<button class="mode-card" data-mode-choice="${i}" aria-pressed="${i === b.mode}">
+        <i class="mode-symbol">${marks(m.icon, 31)}</i><span><strong>${m.name}</strong>
+        <small>${m.fit}</small><span>${m.line}</span><span class="trait good"><i>+</i>${m.good}</span><span class="trait weak"><i>−</i>${m.weak}</span></span></button>`).join('') +
+      '</div>' + nextStep('parts', 'Pick parts')
   } else if (mode === 'paint') {
     html =
-      bayHead('Paint shop', 'home') +
+      bayHead('Paint shop') +
       '<p class="panel-note">Tap a color to paint your bot.</p><div class="paints">' +
       paints
         .map(
@@ -294,7 +310,7 @@ function drawBay(b) {
         .join('') +
       '</div>'
   }
-  $('bay').innerHTML = html + detail + footer
+  $('bay').innerHTML = html
 }
 function changeMode(next, selectedSlot) {
   const previous = mode
@@ -312,7 +328,7 @@ function changeMode(next, selectedSlot) {
     announcer.warmOpening(ringName(cup.build, round().rival), round().rival)
   if (selectedSlot) {
     view?.facePart(slot)
-    if (cup.voice) hearPart()
+    if (cup.voice) hearGarageChoice()
   }
   if (next !== 'home') $('bay-title')?.focus({ preventScroll: true })
   else
@@ -354,9 +370,9 @@ async function editGarage(choose, after) {
 }
 function apply() {
   const id = slot,
-    item = choice
+    item = choice, fitted = cup.build[id]
   return editGarage(
-    (build, budget) => buyPart(build, id, item, budget),
+    (build, budget) => tradePart(build, id, fitted, item, budget),
     () => {
       audio.play('equip')
       changeMode('parts')
@@ -418,7 +434,7 @@ function scout() {
       r.habit +
       ' ' +
       r.hint +
-      '</p><div class="scout-list">' +
+      '</p><div class="spec-row"><span>Fight style</span><b>' + modes[r.build.mode].name + '</b></div><div class="scout-list">' +
       slots
         .map(
           (s) =>
@@ -433,7 +449,7 @@ function scout() {
       money(r.budget) +
       '</div><div class="modal-row">' +
       listenButton() +
-      btn('scout-parts', 'Pick parts', 'dark-action') +
+      btn('scout-parts', r.focus === 'tactics' ? 'Pick fight style' : 'Pick parts', 'dark-action') +
       '</div>'
   )
 }
@@ -484,7 +500,7 @@ function winningBuild(stage) {
     nameOf(record.build) + ' beat ' + r.rival,
     '<div class="summary-line"><span class="small">Winning build</span>' +
       money(cost(record.build)) +
-      '</div><div class="scout-list">' +
+      '</div><div class="spec-row"><span>Fight style</span><b>' + modes[record.build.mode].name + '</b></div><div class="scout-list">' +
       detail +
       '</div>' +
       (best ? '<p class="small">Your lowest winning price here is ' + best.price + ' coins.</p>' : '') +
@@ -545,7 +561,7 @@ function bracketScreen() {
       '</b>' +
       btn(
         cup.champion ? 'close' : 'enter-ring',
-        cup.champion ? 'Done' : 'Start bout ' + marks('flag'),
+        cup.champion ? 'Done' : 'Start fight ' + marks('play'),
         'dark-action'
       ) +
       '</div>'
@@ -553,10 +569,11 @@ function bracketScreen() {
 }
 function help() {
   const steps = [
-    'Pick a <b>body</b> and a <b>color</b>. Name your bot.',
-    '<b>Scout</b> your rival. Sell a part to get its coins back. Buy a part for an empty slot.',
-    'Tap <b>Battle</b>. Your brain steers. Tap <b>Paths</b> to see dashes and dodges.',
-    'The top bar shows health. When the gold bar refills to the white mark, your bot has power again.',
+    'Pick a <b>body</b>. Read what it does well and what is hard for it.',
+    'Pick a free <b>fight style</b>. It tells your bot when to move, hit and block.',
+    'Buy <b>parts</b> with coins. One coin adds one point. Trading gives your old coins back.',
+    'Tap <b>Fight</b> and watch. Tap <b>Paths</b> to see where your bot goes.',
+    'Gold shows battery charge. An empty bot goes to its corner for a new pack. It cannot hit or block until the swap is done.',
     'Win four rounds to take the cup!'
   ]
   spoken = steps.join(' ').replace(/<\/?b>/g, '')
@@ -772,7 +789,8 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   replaying = asReplay
   practice = trial
   matchStage = asReplay ? savedResult.stage : cup.round
-  const r = rounds[matchStage],
+  const rules = asReplay ? savedResult.rules : resumed?.rules
+  const r = { ...rounds[matchStage], build: rivalBuild(matchStage, rules) },
     b = trial
       ? trial.candidate
         ? trial.build
@@ -784,7 +802,7 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   const paint = paintById(asReplay ? savedResult.paint : resumed?.paint) || enamel
   view.setPaint(paint[2])
   view.setRobots(b, r, false)
-  match = createMatch(b, r.build, roundSeed(matchStage), asReplay ? savedResult.rules : resumed?.rules)
+  match = createMatch(b, r.build, roundSeed(matchStage), rules)
   match.paint = paint[0]
   if (trial) {
     trial.run = trialRun()
@@ -798,7 +816,7 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   $('battle').hidden = false
   $('countdown').hidden = !countdown
   text('countdown', 'Ready?')
-  fightLog.reset([ringName(b, r.rival), r.rival])
+  fightLog.reset([ringName(b, r.rival), r.rival], match.rules)
   delete $('battle').dataset.finish
   $('victory-call').hidden = true
   board.reset(r.rival, ringName(b, r.rival))
@@ -857,7 +875,7 @@ function startHighlight() {
   match = clip.match
   delete $('battle').dataset.finish
   $('victory-call').hidden = true
-  fightLog.reset([ringName(match.robots[0].build, rounds[matchStage].rival), rounds[matchStage].rival])
+  fightLog.reset([ringName(match.robots[0].build, rounds[matchStage].rival), rounds[matchStage].rival], match.rules)
   view.enter(match)
   view.replaySpeed = 0.5
   view.weaponEffects.resume(match, view.labelModels)
@@ -922,7 +940,7 @@ function frame(dt) {
     $('countdown').hidden = !countdown
     return
   }
-  accumulator += dt * (highlight ? 0.5 : 1)
+  accumulator += dt * fightPace(match.rules) * (highlight ? 0.5 : 1)
   while (
     accumulator >= STEP &&
     match.winner === null &&
@@ -1008,7 +1026,11 @@ function recordResult() {
     findPitTip(finished, r.budget, () => savedResult !== result).then((tip) => {
       if (!tip || result !== savedResult) return
       result.refit = tip
-      if (modal === 'result') resultScreen()
+      if (modal === 'result') {
+        const focus = document.activeElement?.dataset.act
+        resultScreen()
+        if (focus) $('modal-body').querySelector('[data-act="' + focus + '"]')?.focus({ preventScroll: true })
+      }
       else if (!match && mode === 'pick') draw()
     })
   }
@@ -1019,48 +1041,53 @@ function resultScreen() {
   const r = rounds[matchStage],
     a = match.robots[0],
     won = match.winner === 0
+  const ownName = ringName(a.build, r.rival)
+  const advice = !won && cornerLesson(match, ownName, r.rival)
   const title = won
     ? matchStage === 3
       ? 'Cup champion!'
       : 'You win!'
     : match.winner === 2
       ? 'A tie!'
-      : 'Back to the garage!'
+      : r.rival + ' wins!'
   const note = won
     ? matchStage === 3
       ? 'Four wins! Your bot takes home the Bolt Cup.'
       : 'Next up is ' + round().rival + '. You can now spend ' + round().budget + ' coins.'
-    : savedResult.tip
-  const lesson =
-    (!won && savedResult.refit?.evidence) || savedResult.change || (won ? savedResult.tip : r.hint)
+    : advice.why
+  const lesson = won ? (savedResult.change || savedResult.tip) : advice.next
   spoken = [title, note, lesson].filter(Boolean).join(' ').replaceAll(' → ', ' to ')
   show(
     'result',
     r.stage.toUpperCase(),
     title,
-    '<p class="copy">' +
-      note +
-      '</p>' +
-      finishPanel(match, [ringName(a.build, r.rival), r.rival]) +
-      (lesson ? '<p class="small">' + lesson + '</p>' : '') +
+    (won ? '<p class="copy">' + escapeText(note) + '</p>' :
+      '<div class="corner-lesson"><strong>' + (match.winner === 2 ? 'What happened' : 'How ' + escapeText(r.rival) + ' won') +
+      '</strong><p>' + escapeText(note) + '</p><strong>Try next · ' + slots.find(item => item.id === advice.stat).stat +
+      '</strong><p>' + escapeText(lesson) + '</p></div>') +
+      finishPanel(match, [ownName, r.rival]) +
+      (won && lesson ? '<p class="small">' + escapeText(lesson) + '</p>' : '') +
       (!won && savedResult.refit
-        ? btn('try-tip', savedResult.refit.nextChange ? 'Test both changes' : savedResult.refit.choice < 0
+        ? '<details class="pit-test"><summary>See a tested change</summary><p>' +
+          escapeText(savedResult.refit.evidence) + '</p>' + btn('try-tip', savedResult.refit.nextChange ? 'Test both changes' : savedResult.refit.choice < 0
           ? 'Try without ' + partFor(savedResult.refit.id, a.build[savedResult.refit.id]).name
-          : 'Try ' + partFor(savedResult.refit.id, savedResult.refit.choice).name, 'coach-link')
+          : 'Try ' + partFor(savedResult.refit.id, savedResult.refit.choice).name, 'coach-link') + '</details>'
         : '') +
-      '<div class="modal-row">' +
-      btn('highlight', 'Key move') +
-      btn('replay', 'Full match') +
-      btn('garage', won ? (matchStage === 3 ? 'See trophy' : 'Next round') : 'Back to parts', 'dark-action') +
+      '<div class="result-actions">' +
+      (!won ? btn('result-parts', marks('wrench') + ' Change parts', 'primary') : '') +
+      (won && matchStage === 3 ? btn('new-cup', 'Play a new cup', 'primary') : '') +
+      btn('garage', won ? (matchStage === 3 ? 'See trophy' : 'Next round') : 'Back to garage',
+        won && matchStage !== 3 ? 'dark-action' : '') +
+      '</div><div class="result-actions result-replays">' +
+      btn('highlight', 'Key move') + btn('replay', 'Full match') +
       '</div>',
     false
   )
 }
-function backToGarage() {
+function backToGarage(destination = 'battle', selectedSlot) {
   announcer.stop()
   syncGarage()
   practice = null
-  const lost = match && match.winner !== null && match.winner !== 0
   hide()
   match = null
   paused = false
@@ -1070,7 +1097,7 @@ function backToGarage() {
   $('battle').hidden = true
   $('garage').hidden = false
   view.exit(cup.build, round(), cup.champion)
-  changeMode(lost ? 'parts' : 'battle')
+  changeMode(destination, selectedSlot)
 }
 function pausePlay() {
   if (highlight) return finishHighlight()
@@ -1144,6 +1171,9 @@ async function photo() {
         '<p class="copy">The camera needs another try.</p>' + btn('photo', 'Try again')
       )
   }
+}
+function showStats() {
+  show('stats', 'YOUR GARAGE', 'My stats', previewStats(cup.build, preview(), round().build, round().rival, rivalRadar, slot))
 }
 function runAction(act) {
   if (act === 'rename') {
@@ -1230,11 +1260,11 @@ function runAction(act) {
   if (act === 'other-trial') return startRace(null, false, { ...practice, candidate: !practice.candidate })
   if (act === 'end-trial') return endPractice()
   if (act === 'second-shelf' && practice?.secondSlot) return endPractice(practice.secondSlot)
-  if (act === 'hear') return mode === 'pick' && !modal ? hearPart() : hear(spoken)
-  if (act === 'rival-radar') {
-    rivalRadar = !rivalRadar
-    draw()
-    $('equipment-dial').querySelector('[data-act="rival-radar"]')?.focus({ preventScroll: true })
+  if (act === 'hear') return hearSelection()
+  if (act === 'stats' || act === 'rival-radar') {
+    rivalRadar = act === 'rival-radar' ? !rivalRadar : true
+    showStats()
+    if (act === 'rival-radar') $('overlay').querySelector('[data-act="rival-radar"]')?.focus({ preventScroll: true })
     return
   }
   if (act === 'enter-ring') return startRace()
@@ -1242,7 +1272,7 @@ function runAction(act) {
   if (act === 'cup') return cupMap()
   if (act === 'scout-parts') {
     hide()
-    return changeMode('pick', round().focus)
+    return round().focus === 'tactics' ? changeMode('tactics') : changeMode('pick', round().focus)
   }
   if (act === 'resume') return resumePlay()
   if (act === 'leave') {
@@ -1254,7 +1284,7 @@ function runAction(act) {
     const tip = savedResult.refit
     backToGarage()
     if (tip.nextChange) {
-      if (!slots.every(({ id }) => cup.build[id] === savedResult.build[id])) return
+      if (![...slots.map(s => s.id), 'chassis', 'mode'].every(id => cup.build[id] === savedResult.build[id])) return
       const next = tip.nextChange
       const fitted = { ...cup.build }
       return startRace(null, false, { slot: tip.id, secondSlot: next.id, fitted, candidate: true,
@@ -1271,6 +1301,11 @@ function runAction(act) {
     view.facePart(slot)
     return
   }
+  if (act === 'result-parts' && modal === 'result') {
+    const rival = rounds[matchStage].rival
+    const advice = cornerLesson(match, ringName(match.robots[0].build, rival), rival)
+    return backToGarage('parts', advice.stat)
+  }
   if (act === 'garage') return backToGarage()
   if (act === 'highlight') return startHighlight()
   if (act === 'replay') return startRace(null, true)
@@ -1280,12 +1315,14 @@ function runAction(act) {
     offer = null
     return bracketScreen()
   }
-  if (act === 'new-cup') {
+  if (act === 'new-cup' && cup.champion) {
+    if (match) backToGarage()
     const edition = cup.edition + 1
-    const oldBody = cup.build.chassis,
+    const oldStyle = cup.build.mode, oldBody = cup.build.chassis,
       oldName = cup.build.name
     cup = { ...freshCup(), edition, muted: cup.muted, voice: cup.voice, announcer: cup.announcer }
     cup.build.chassis = oldBody
+    cup.build.mode = oldStyle
     if (oldName) cup.build.name = oldName
     saveCup(disk, cup)
     hide()
@@ -1298,10 +1335,24 @@ document.addEventListener('click', (e) => {
   audio.unlock()
   if (n.dataset.win !== undefined) return winningBuild(Number(n.dataset.win))
   if (n.dataset.act) return runAction(n.dataset.act)
+  if (n.dataset.nav === 'battle' && n.parentElement === $('dock')) {
+    if (mode === 'home') return $('battle-start').click()
+    changeMode('battle')
+    return $('battle-start').focus({ preventScroll: false })
+  }
   if (n.dataset.nav) return changeMode(n.dataset.nav)
+  if (n.dataset.modeChoice !== undefined) {
+    const fightMode = Number(n.dataset.modeChoice)
+    return editGarage(build => ({ ...build, mode: fightMode }), () => {
+      audio.play('equip')
+      draw()
+      $('bay').querySelector('[data-mode-choice="' + fightMode + '"]')?.focus({ preventScroll: true })
+      if (cup.voice) hearGarageChoice()
+    })
+  }
   if (n.dataset.sell) {
     const id = n.dataset.sell,
-      fitted = cup.build[id],
+      fitted = Number(n.dataset.fitted),
       sold = partFor(id, fitted)
     return editGarage(
       (build) => (build[id] === fitted ? sellPart(build, id) : null),
@@ -1310,9 +1361,21 @@ document.addEventListener('click', (e) => {
         audio.play('equip')
         draw()
         $('bay').querySelector('[data-choice="' + choice + '"]')?.focus({ preventScroll: true })
+        if (modal === 'stats') showStats()
         toast('Sold ' + sold.name + ' · +' + sold.price + ' coins')
       }
     )
+  }
+  if (n.dataset.range) {
+    const fitted = cup.build.weapon
+    choice = fitted >= 0 && weaponRange(fitted) === n.dataset.range ? fitted :
+      parts.weapon.findIndex((_, i) => weaponRange(i) === n.dataset.range)
+    trying = true
+    silenceVoice()
+    draw()
+    $('bay').querySelector('[data-range="' + n.dataset.range + '"]')?.focus({ preventScroll: true })
+    if (cup.voice) hearGarageChoice()
+    return
   }
   if (n.dataset.slot) return changeMode('pick', n.dataset.slot)
   if (n.dataset.choice !== undefined) {
@@ -1320,7 +1383,7 @@ document.addEventListener('click', (e) => {
     choice = Number(n.dataset.choice)
     silenceVoice()
     draw()
-    if (cup.voice) hearPart()
+    if (cup.voice) hearGarageChoice()
     $('bay')
       .querySelector('[data-choice="' + choice + '"]')
       ?.focus({ preventScroll: true })
@@ -1337,6 +1400,7 @@ document.addEventListener('click', (e) => {
           .querySelector('[data-frame="' + chassis + '"]')
           ?.focus({ preventScroll: true })
         audio.play('equip')
+        if (cup.voice) hearGarageChoice()
       }
     )
   }
@@ -1446,6 +1510,7 @@ function syncGarage() {
   }
 }
 window.addEventListener('storage', (e) => {
+  if (sparring) return
   if (e.key === paintKey) {
     const active = paintById(e.newValue)
     if (active) {
@@ -1479,6 +1544,7 @@ window.addEventListener('storage', (e) => {
   if (!match && !benchmark) {
     syncGarage()
     draw()
+    if (modal === 'stats') showStats()
   }
 })
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = marks(el.dataset.icon)
@@ -1513,6 +1579,7 @@ try {
   view.setPaint(enamel[2])
   draw()
   $('battle-start').disabled = false
+  $('dock').querySelector('[data-nav="battle"]').disabled = false
 } catch (error) {
   console.error(error)
   $('boot-notice').hidden = false

@@ -1,16 +1,16 @@
-import { slots, statScales, partGain, stats } from './catalog.js'
+import { slots, statScales, partGain, basePoints, stats } from './catalog.js'
 import { trackingChance } from './match.js'
 const labels = slots.map((s) => statScales[s.id][0])
 export function rating(build) {
-  return slots.map(({ id }) => (statScales[id][1] + partGain(id, build[id])) / 100)
+  return slots.map(({ id }) => (basePoints(id, build.chassis) + partGain(id, build[id])) / 100)
 }
 const comparisons = [
-  ['Your brain gets moves ready faster.', ' has a quicker brain.'],
+  ['Your weapon gets ready sooner.', ' can hit again sooner.'],
   ['Your bot can roll faster.', ' can roll faster.'],
-  ['Your battery starts with more power.', ' starts with more battery power.'],
+  ['Your battery lasts longer.', ' can fight longer before a battery swap.'],
   ['Your shell can take more bumps.', ' can take more bumps.'],
   ['Your eyes can aim better head-on.', ' can aim better head-on.'],
-  ['Your tool has more attack points.', ' has more attack points.']
+  ['Your weapon has more attack points.', ' has more attack points.']
 ]
 export function compareLine(build, rival, name) {
   const a = rating(build), b = rating(rival)
@@ -54,12 +54,13 @@ export function loadoutRadar(before, after, rival, rivalName = '') {
   return drawRadar(
     trying,
     rivalName ? rating(rival) : fitted,
-    changed ? 'Trying' : 'Fitted',
+    changed ? 'Trying' : rivalName ? 'You' : 'Fitted',
     rivalName || (changed ? 'Fitted' : ''),
-    changed ? fitted : null
+    changed ? fitted : null,
+    ['Quick hits', 'Speed', 'Battery', 'Armor', 'Aim', 'Hit']
   )
 }
-function drawRadar(a, b, first, second, fitted) {
+function drawRadar(a, b, first, second, fitted, axisLabels = labels) {
   const change = fitted ? a.findIndex((v, i) => v !== fitted[i]) : -1
   let movement = ''
   if (change >= 0) {
@@ -68,11 +69,13 @@ function drawRadar(a, b, first, second, fitted) {
     const direction = a[change] > fitted[change] ? 'up' : 'down'
     movement = `<g class="dial-change" data-direction="${direction}"><path d="M${oldX} ${oldY}L${x} ${y}"/><circle cx="${x}" cy="${y}" r="5.8"/></g>`
   }
-  const axis = labels
+  const compact = axisLabels !== labels
+  const caption = [[130,15],[210,53],[207,118],[130,161],[54,118],[52,53]]
+  const axis = axisLabels
     .map((label, i) => {
       const [x, y] = point(i, 1),
-        [lx, ly] = point(i, 1.17)
-      const anchor = i === 0 || i === 3 ? 'middle' : i < 3 ? 'start' : 'end'
+        [lx, ly] = compact ? caption[i] : point(i, 1.17)
+      const anchor = compact || i === 0 || i === 3 ? 'middle' : i < 3 ? 'start' : 'end'
       return (
         '<path d="M130 84L' +
         x +
@@ -92,7 +95,7 @@ function drawRadar(a, b, first, second, fitted) {
     })
     .join('')
   return (
-    '<div class="chart"><svg viewBox="0 0 260 169" role="img" aria-label="' +
+    '<div class="chart"><svg viewBox="' + (compact ? '21 -1 218 172' : '-10 -2 280 174') + '" role="img" aria-label="' +
     labels
       .map(
         (x, i) =>

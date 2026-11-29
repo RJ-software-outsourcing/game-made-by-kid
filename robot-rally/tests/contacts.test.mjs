@@ -12,15 +12,14 @@ test('a long-range hit pushes along the flight path, including when the attacker
     const bout = createMatch({ ...starter, brain: 1, weapon }, rounds[0].build, roundSeed(0))
     while (bout.winner === null) {
       const defender = bout.robots[1], before = [defender.pushX, defender.pushZ]
-      const waves = bout.waves.slice()
       step(bout)
       const impulses = bout.events.filter(e => e.side === 0 ? e.damage > 0 : e.reply > 0)
       if (impulses.length !== 1) continue
       const e = impulses[0]
       if (e.side !== 0 || e.weapon !== weapon) continue
-      const origin = weapon === 2 ? e.flight : waves.find(w => w.side === 0)
-      const dx = (weapon === 2 ? origin.tx : defender.prevX) - origin.x
-      const dz = (weapon === 2 ? origin.tz : defender.prevZ) - origin.z
+      const origin = weapon === 2 ? e.flight : bout.events.find(beam => beam.kind === 'beamFire' && beam.beamId === e.beamId)
+      const dx = origin.tx - origin.x
+      const dz = origin.tz - origin.z
       const x = defender.pushX / .87 - before[0], z = defender.pushZ / .87 - before[1]
       const cosine = (dx*x + dz*z) / (Math.hypot(dx,dz) * Math.hypot(x,z))
       assert.ok(cosine > .999999)
@@ -69,7 +68,7 @@ test('a struck chassis tips away from the incoming tool, including a shield repl
 })
 
 test('the visible gripper reaches the recorded hit, including when low detail is active', () => {
-  const builds = [starter, makeBuild(0, 1, 0, 0, 1, 0)]
+  const builds = [starter, ...[0, 1, 2, 3].map(mode => ({ ...starter, mode, weapon: -1, cell: 3 }))]
   let count = 0,
     near = 0,
     blocked = 0
@@ -122,12 +121,12 @@ test('the visible gripper reaches the recorded hit, including when low detail is
   assert.ok(near / count > 0.85)
 })
 
-test('the press and brush meet the hit flash on every chassis in real bouts', () => {
+test('both grades of fist and hammer meet the hit flash on every chassis in real bouts', () => {
   const origin = new Vector3()
   const ray = new Vector3()
   for (let chassis = 0; chassis < 6; chassis++) {
-    for (const weapon of [0, 1]) {
-      const build = makeBuild(0, 1, 1, 2, 2, 1, weapon, chassis)
+    for (const weapon of [0, 1, 4, 5]) {
+      const build = { ...makeBuild(0, 1, 1, 2, 2, 1, weapon, chassis), mode: 0 }
       const round = chassis % rounds.length
       const match = createMatch(build, rounds[round].build, roundSeed(round))
       const robot = createRobot(build)
@@ -166,22 +165,26 @@ test('the press and brush meet the hit flash on every chassis in real bouts', ()
   }
 })
 
-test('tire scuffs begin beneath each fitted wheel on all six chassis', async () => {
+test('skid marks start at the tires or boot soles of all six chassis', async () => {
   const { TireMarks } = await import('../js/tire-marks.js')
+  const { walks, soleOffset } = await import('../js/footprint.js')
   for (let chassis = 0; chassis < 6; chassis++) {
     const build = { ...starter, chassis }, model = createRobot(build), marks = new TireMarks()
     try {
       const p = { build, prevX: .2, prevZ: -.3, x: .24, z: -.22, prevBodyHeading: -.23,
         bodyHeading: -.2, maneuver: 'dodge', pushX: 0, pushZ: 0, leftTravel: .1, rightTravel: .13 }
       marks.record({ time: 2, robots: [p] })
-      const wheels = model.group.children.filter(n => n.visible && ['Drive wheel', 'Rear drive wheel'].includes(n.name))
+      const wheels = model.group.children.filter(n => n.visible && (walks(chassis) ? n.name === 'Rear drive wheel' : ['Drive wheel','Rear drive wheel'].includes(n.name)))
+      const contact = (node) => walks(chassis)
+        ? node.localToWorld(new Vector3(...soleOffset(chassis, Math.sign(node.position.x))))
+        : node.getWorldPosition(new Vector3())
       assert.equal(marks.mesh.geometry.instanceCount, wheels.length)
       model.group.position.set(p.prevX, 0, p.prevZ)
       model.group.rotation.y = p.prevBodyHeading
-      const before = wheels.map(n => n.getWorldPosition(new Vector3()))
+      const before = wheels.map(contact)
       model.group.position.set(p.x, 0, p.z)
       model.group.rotation.y = p.bodyHeading
-      const after = wheels.map(n => n.getWorldPosition(new Vector3()))
+      const after = wheels.map(contact)
       for (let i = 0; i < wheels.length; i++) {
         const j = before.findIndex(v => Math.hypot(v.x - marks.stroke.getX(i), v.z - marks.stroke.getY(i)) < 1e-5)
         assert.ok(j >= 0)
@@ -195,7 +198,7 @@ test('tire scuffs begin beneath each fitted wheel on all six chassis', async () 
   }
 })
 
-test('each bubble reaches its measured impact before it pops between fixed steps', async () => {
+test('each rocket reaches its measured impact between fixed steps', async () => {
   const { Group, Matrix4 } = await import('../vendor/three.module.js')
   const { WeaponEffects } = await import('../js/weapon-fx.js')
   const { STEP } = await import('../js/match.js')
@@ -216,12 +219,12 @@ test('each bubble reaches its measured impact before it pops between fixed steps
         // No earlier display frame exists if contact is exactly at launch.
         if (justBefore <= e.flight.start || justBefore <= match.time - STEP) continue
         effects.update({ shots: [] }, justBefore, rig, rig)
-        assert.ok(effects.bubbles.count >= 1)
-        effects.bubbles.getMatrixAt(0, matrix)
+        assert.ok(effects.rockets.count >= 1)
+        effects.rockets.getMatrixAt(0, matrix)
         const pos = new Vector3().setFromMatrixPosition(matrix)
         assert.ok(pos.distanceTo(new Vector3(e.x, e.y, e.z)) < .001)
         effects.update({ shots: [] }, e.contactTime, rig, rig)
-        assert.equal(effects.bubbles.count, 0)
+        assert.equal(effects.rockets.count, 0)
         assert.equal(effects.arrivals.length + effects.origins.size, 0)
         count++
       }
@@ -229,4 +232,59 @@ test('each bubble reaches its measured impact before it pops between fixed steps
   }
   assert.ok(count > 20)
   assert.deepEqual([...kinds].sort(), ['guard', 'hit', 'miss'])
+})
+
+test('the laser is a single straight segment and its flash stays put when the shooter moves', async () => {
+  const { Group, Matrix4 } = await import('../vendor/three.module.js')
+  const { WeaponEffects } = await import('../js/weapon-fx.js')
+  const effects = new WeaponEffects(new Group())
+  const muzzle = new Vector3(-1.6, .7, .1)
+  const rig = { getToolRay(out) { return out.copy(muzzle) } }
+  const beam = { side: 0, x: -1, z: 0, tx: 1, tz: 1, height: .58, start: 1, end: 1.2 }
+  const match = { shots: [], beams: [beam] }
+  const matrix = new Matrix4()
+  function laneAt(time, start, target) {
+    effects.update(match, time, rig, rig)
+    assert.equal(effects.lasers.count, 1)
+    effects.lasers.getMatrixAt(0, matrix)
+    for (const [y, point] of [[-.5, start], [.5, target]]) {
+      assert.ok(new Vector3(0, y, 0).applyMatrix4(matrix).distanceTo(point) < 1e-5)
+    }
+  }
+  laneAt(1.06, muzzle, new Vector3(beam.tx, beam.height, beam.tz))
+  const sightWidth = new Vector3().setFromMatrixColumn(matrix, 0).length()
+  muzzle.set(-2.1, .9, .8)
+  const fired = muzzle.clone(), hit = new Vector3(.71, .63, .86)
+  match.beams.length = 0
+  effects.fire(beam, 1.2, { kind: 'guard', x: hit.x, y: hit.y, z: hit.z })
+  laneAt(1.22, fired, hit)
+  assert.ok(new Vector3().setFromMatrixColumn(matrix, 0).length() > sightWidth * 2)
+  muzzle.set(0, 1, -1)
+  laneAt(1.33, fired, hit)
+  effects.update(match, 1.42, rig, rig)
+  assert.equal(effects.lasers.count, 0)
+})
+
+test('each chassis carries four different armor outlines in both live detail levels', () => {
+  for (let chassis = 0; chassis < 6; chassis++)
+    for (const compact of [false, true]) {
+      const model = createRobot({ ...starter, chassis, shell: -1 }, '#566f84', compact)
+      try {
+        const outlines = []
+        for (const tier of [0, 1, 2, 3]) {
+          model.setBuild({ shell: tier })
+          model.update({ time: 0 })
+          const part = model.shadowParts().find((piece) => piece.part === 'shell')
+          assert.ok(part)
+          part.geometry.computeBoundingBox()
+          const { min, max } = part.geometry.boundingBox
+          outlines.push([max.x - min.x, max.y - min.y, max.z - min.z])
+        }
+        assert.equal(new Set(outlines.map((size) => size.map((n) => n.toFixed(2)).join(','))).size, 4)
+        // The heavy shell widens the entire robot; a swatch or decal cannot satisfy this.
+        assert.ok(outlines[2][0] > outlines[0][0] + 0.18)
+      } finally {
+        model.dispose()
+      }
+    }
 })

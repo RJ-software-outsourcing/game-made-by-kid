@@ -1,6 +1,6 @@
 # Bolt Cup · Robot Rally
 
-An English, touch-first 3D robot-building game. Name a combat robot, choose a chassis and buy equipment within the round budget. The two bots drive and use their tools automatically.
+An English, touch-first 3D robot-building game. Name a combat robot, choose a chassis and buy equipment within the round budget. The two bots drive and use their weapons automatically.
 
 ## Play
 
@@ -10,26 +10,28 @@ Open the game from the repository’s game picker. To serve just the game on you
 python3 -m http.server 8135 --bind 127.0.0.1 --directory robot-rally
 ```
 
+For a ready-to-play laser-versus-rocket match, open [the sparring ring](http://127.0.0.1:8135/?sparring=rockets) and tap **Fight**. Its loadout is temporary.
+
 For an iPad on the same Wi-Fi, bind to the computer’s Wi-Fi address and open that address and port in Safari. Adding the game to the Home Screen gives it its own app window. Offline installation uses a service worker on HTTPS or localhost. The game ships its own models, textures, robot sounds and rendering library.
 
 ## In the garage
 
-- **Body** offers six free chassis. Knuckle has exposed twin piston arms and a split breastplate. Rivet carries an offset cab and a single heavy press arm. Strider has a wide triangular frame, Rover a low steel wedge, Rotor an armored bearing ring, and Comet a sprung nose wheel and tail fins. All six accept the same 24 parts, with different shapes and attachment points on each body.
-- **Paint** changes the main enamel and companion panels, including Ferrari Red. The body gallery shows your installed equipment and colors on each chassis.
-- **Parts** opens six shelves with four choices each. The brain includes its movement strategy. You can also touch a visible part on your 3D robot to open its shelf. Drag to turn the robot and pinch to zoom.
-- Each part shows its price, a short English description and the exact stat change from the part fitted now. Tap the speaker to hear the same comparison. When the slot is empty, the number shows what you gain from the bare chassis. The radar lights up the stat you are changing. A new robot starts with six empty slots. Sell an item beside the model for its full price to free its slot, then buy a new part with the coins shown. Tap the robot’s name to change it.
-- **Test drive** compares your fitted part with a proposed one against the same rival. Select an installed part and use **Test without** to try its empty slot before selling. Each eight-second run measures what that part does. The brain test shows the turns your bot took. The motor test measures distance, the lens test counts hits and misses, and the battery test shows refills and charge left. When a single change falls short, the rematch coach can offer **Test both changes** to try two parts working together for free. **See rival** overlays the two robots’ stats.
-- **Battle** shows the connected 16-robot bracket, the current round and your next rival. **Scout rival** shows its actual parts. Start the bout when your bot is ready.
+- **Body** offers six free chassis. Every card shows one strength and one weakness. For example, Knuckle takes bigger hits but moves slowly. Rover moves quickly but hits lightly. These differences affect the simulation with any kit fitted.
+- **Tactics** offers four free fight styles. Rush in closes the gap for heavy hits. Circle moves around the rival to attack from the side. Guard saves charge to block and counter. Zigzag cuts across the ring, dodges and tries to hit twice. A style stays selected when buying or selling a timer.
+- **Parts** has six shelves. The timer improves **Quick hits**, wheels improve **Speed**, the battery improves **Battery** so a bot can fight longer between stops, plates improve **Armor**, the sight improves **Aim**, and the weapon improves **Hit strength**. Close and long range each have six weapons. Within either range a higher price buys more hit strength. The other five shelves give one ability point per coin. A weapon’s reach, a sight's field of view and a plate's weight also matter in a fight.
+- Tap a part to preview it. Buy it, or swap by paying the difference and receiving the full value of the old part. The radar stays on the robot preview. Tap it to see all six abilities and their values, compare the rival or sell a part. **Hear it** on the body, style and parts screens uses recordings bundled with the game.
+- **Test drive** compares builds in the same eight seconds of a real match. After a loss, the coach tests affordable changes against the same rival before offering a refit. The result names what helped the rival win and opens the matching parts shelf.
+- **Paint** changes your fighter's finish. Tap its name to rename it. **Fight** shows the next rival. You can scout its equipment, see the bracket or enter the ring.
 
 ## In the ring
 
-Rush can intercept a moving rival and dash into close range. Orbit circles the shield. Anchor blocks and pushes back. Zigzag changes direction, dodges and uses a two-hit combination. A Bubble Popper can shoot on the move and skate away from a close-range tool. The Bash Pad extends on impact, the Spin Brush sweeps, and the Pulse Bell sends a wave across the floor. A bubble pushes along its flight path, and a wave pushes away from where it rang. In a weapon test drive, **Paths** draws gold dashes at the range where the fitted tool can start an attack. The result card counts the seconds the rival spent within that range and angle.
+Spring gloves land a close punch. Hammers sweep a wider arc. Close weapons are cheaper and hit harder. Rockets cross the ring and can miss a moving robot. The Laser Cannon marks a line in red before firing a bright beam along it. It hits only a fighter still in that line, and front-facing shields can block it.
 
-The nameplates show health above a gold battery bar. During a refill, a white tick marks the charge needed to use the fitted tool again. Daniel calls who dodged, flanked or landed a counter. Samantha can explain a lead by pointing to damage the shell absorbed or a hit the faster wheels dodged. The ringside log records hits, misses, dodges and refills. An interrupted match restores the last three entries when you return. After a loss the coach names a move the rival actually made and tests affordable changes against the same rival. Tap the speaker to hear the result on a device with English speech. You can test the suggested parts before making a trade. Winners celebrate amid three volleys of rail fireworks while the other robot falls to the floor. Sound and commentary have independent controls under **How to play → Options**.
+An empty bot shows a large battery warning above its head and goes to the amber ring in its corner. On arrival, the ring turns blue and fills as the crew changes the pack. A green ring and full battery signal that the bot can attack and block again. A bigger battery lasts longer and swaps faster. Quick hits changes the time between attacks.
 
-The ringside camera slowly circles and rises when one bot would hide the other. Drag to take control. Use the camera button to switch viewpoints, or tap either score to see through that robot’s lens. **Paths** shows the routes both robots really took. Double arrows mark a dash and bent arrows mark a sideways dodge. **Key move** replays one exchange at half speed.
+Daniel calls the action and Samantha answers using the outcome of that exchange. The ring log and the health and charge bars follow the same simulation. The camera button changes viewpoints. Tap **Paths** to see the route a bot actually drove. **Key move** replays an exchange at half speed. Sound and commentary have independent controls under **How to play → Options**.
 
-Matches run at 30 fixed simulation steps per second. At 36 seconds, the higher remaining health percentage wins. A loss or draw keeps the same opponent and budget. The four budget caps are **124, 161, 190 and 205 coins** for both teams. In a new final, Goldcap spends all 205, and the most expensive six parts cost 227. Tournaments started with the original 235-coin final keep that budget. Win four rounds to unlock the podium and a downloadable champion portrait. A saved tournament or interrupted match can be resumed on the same device and origin.
+Matches use fixed 1/30-second simulation steps and play at three-quarter speed. At the 48-second bell, the higher remaining health percentage wins. A loss or draw keeps the same rival and budget. Each side gets 124, 161, 190 and 205 coins through the four rounds. Win all four to see your trophy or start another cup. Existing garages keep their purchased equipment, and historical replays use their original combat rules, pace and opponents.
 
 ## Performance and checks
 
@@ -42,4 +44,4 @@ node robot-rally/tools/update-offline.mjs
 node robot-rally/tools/update-offline.mjs --check
 ```
 
-The balance check plays all 15,625 combinations of fitted and empty slots against the fixed opponents wherever the build is affordable. The offline release contains the current game’s imported modules and referenced artwork. Use `?offline` to enable the service worker during localhost testing.
+The balance check samples 60 legal loadouts per chassis and fight style in each round using a fixed seed, then tests opening-budget loadouts against the later rivals. The offline release contains the game's imported modules and referenced artwork and recordings. Use `?offline` to enable the service worker during localhost testing.

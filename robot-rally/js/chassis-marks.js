@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3 } from '../vendor/three.module.js'
-import { finishes } from './robot-forms.js'
+import { finishes } from './metalwork.js'
 
 // A small die-stamped identification plate sits flush on a different exposed
 // casting on each chassis. The number is inked into the same surface batch.

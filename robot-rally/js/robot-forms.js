@@ -2,25 +2,9 @@
 import * as T from '../vendor/three.module.js'
 import { chassisWheels } from './wheel-motion.js'
 
-export const colors = {
-  ivory: '#f4edda',
-  trim: '#285c5b',
-  graphite: '#253237',
-  rubber: '#263237',
-  tread: '#394449',
-  steel: '#a7b6b5',
-  darkSteel: '#637878',
-  cyan: '#81f7db',
-  amber: '#ffb74e'
-}
-export const finishes = {
-  porcelain: [0.36, 0.1, 0],
-  lacquer: [0.24, 0.22, 0],
-  metal: [0.29, 0.68, 0],
-  soft: [0.83, 0.02, 0],
-  glass: [0.13, 0.26, 0],
-  lit: [0.32, 0.06, 0.9]
-}
+import { colors, finishes, armorCowl, facePlate, mountParts } from './metalwork.js'
+export { colors, finishes, armorCowl, facePlate, mountParts }
+
 const { trim, graphite, rubber, steel, darkSteel } = colors
 const { lacquer, metal, soft } = finishes
 const TAU = Math.PI * 2
@@ -28,8 +12,8 @@ const TAU = Math.PI * 2
 export const forms = [
   {
     name: 'Rivet',
-    bodyY: 0.506,
-    head: [-0.157, 0.465, -0.023],
+    bodyY: .74,
+    head: [-.056,.552,-.012],
     headScale: [0.618, 0.671, 0.688],
     arm: [0.356, 0.274, 0.022],
     shoulders: [
@@ -53,7 +37,7 @@ export const forms = [
   {
     name: 'Rover',
     bodyY: 0.37,
-    head: [0, 0.197, 0.101],
+    head: [0,.176,-.04],
     headScale: [0.63, 0.55, 0.682],
     arm: [0.324, 0.061, 0.337],
     readyArm: -0.05,
@@ -89,11 +73,11 @@ export const forms = [
   },
   {
     name: 'Knuckle',
-    bodyY: 0.59,
-    head: [0, 0.51, -0.013],
-    headScale: [0.411, 0.552, 0.541],
+    bodyY: .70,
+    head: [0,.56,-.013],
+    headScale: [0.493, 0.58, 0.584],
     arm: [0.466, 0.392, -0.025],
-    readyArm: -0.126,
+    readyArm: -0.58,
     armRoll: -0.029,
     reach: 0.997,
     ...chassisWheels[3],
@@ -103,16 +87,16 @@ export const forms = [
     tool: [0.26, -0.041, 0.259],
     toolScale: 0.84,
     toolHand: 1,
-    handSocket: [-0.238, -0.653, 0.239],
+    handSocket: [.065,-.55,.262],
     shellFocus: [0.231, 0.303, 0.167],
     belly: [0, 0.189, 0.004]
   },
   {
     name: 'Strider',
-    bodyY: 0.611,
-    head: [0, 0.41, -0.04],
+    bodyY: .96,
+    head: [0,.52,-.04],
     headScale: [0.425, 0.531, 0.592],
-    arm: [0.555, 0.316, 0.008],
+    arm: [.255,.44,.008],
     readyArm: -0.13,
     armRoll: 0.112,
     reach: 1.02,
@@ -123,14 +107,14 @@ export const forms = [
     tool: [-0.377, 0.249, 0.167],
     toolScale: 0.86,
     toolHand: -1,
-    handSocket: [0.087, -0.131, 0.319],
+    handSocket: [.25,-.64,.077],
     shellFocus: [0.345, 0.263, 0.159],
     belly: [0, 0.177, 0.007]
   },
   {
     name: 'Comet',
-    bodyY: 0.348,
-    head: [0, 0.231, -0.039],
+    bodyY: .23,
+    head: [0,.17,-.10],
     headScale: [0.551, 0.532, 0.746],
     arm: [0.376, 0.162, 0.044],
     armStagger: 0.117,
@@ -141,9 +125,9 @@ export const forms = [
     cpu: [0.003, 0.136, -0.227],
     battery: [0, 0.138, -0.398],
     gauge: [-0.12, 0.169, 0.389],
-    tool: [-0.326, 0.099, 0.306],
+    tool: [-.21,.235,.095],
     toolScale: 0.82,
-    toolHand: -1,
+    toolHand: 0,
     handSocket: [0.051, -0.203, 0.397],
     shellFocus: [0.249, 0.18, 0.327],
     belly: [0, 0.121, 0.025]
@@ -160,86 +144,6 @@ export function revolved(p, key, profile, at, scale, tint, finish, rotation = [0
       )
   )
   p.add(g, tint, finish, at, scale, rotation)
-}
-
-// A genuine extruded face with a small turned lip; used for distinctive signs,
-// sight fins and the soft bristles of the toy brush.
-function badge(p, key, outline, thickness, at, tint, finish, rotation = [0, 0, 0], scale = [1, 1, 1]) {
-  const g = p.template('badge ' + key, () => {
-    const shape = new T.Shape()
-    outline.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)))
-    shape.closePath()
-    return new T.ExtrudeGeometry(shape, {
-      depth: thickness,
-      bevelEnabled: true,
-      bevelThickness: 0.005,
-      bevelSize: 0.005,
-      bevelSegments: 1,
-      curveSegments: 3
-    })
-  })
-  p.add(g, tint, finish, at, scale, rotation)
-}
-
-// A closed, folded sheet-metal shell with eight clipped corners. The front
-// and rear heights are independent so each chassis has a real raked roof.
-export function armorCowl(p, key, at, width, depth, bottom, front, rear, cut, tint, finish) {
-  const geometry = p.template('folded ' + key, () => {
-    const x = width * 0.5,
-      z = depth * 0.5,
-      c = Math.min(cut, x * 0.8, z * 0.8)
-    const edge = [
-      [-x + c, z],
-      [x - c, z],
-      [x, z - c],
-      [x, -z + c],
-      [x - c, -z],
-      [-x + c, -z],
-      [-x, -z + c],
-      [-x, z - c]
-    ]
-    const verts = [],
-      indices = []
-    for (let ring = 0; ring < 4; ring++)
-      for (const [xx, zz] of edge) {
-        const scale = [0.9, 1, 1, 0.9][ring],
-          top = front + (rear - front) * (0.5 - zz / depth)
-        const bevel = Math.min(0.041, (top - bottom) * 0.22)
-        verts.push(xx * scale, [bottom, bottom + bevel, top - bevel, top][ring], zz * scale)
-      }
-    for (let ring = 0; ring < 3; ring++)
-      for (let i = 0; i < 8; i++) {
-        const a = ring * 8 + i,
-          b = ring * 8 + ((i + 1) % 8)
-        indices.push(a, b, b + 8, a, b + 8, a + 8)
-      }
-    for (let i = 1; i < 7; i++) indices.push(0, i + 1, i, 24, 24 + i, 25 + i)
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
-    geo.setIndex(indices)
-    const flat = geo.toNonIndexed()
-    flat.computeVertexNormals()
-    // Mark the outside of the upper and lower rolled lips. The centers of
-    // the roof, side panels and underside retain their unbroken powder coat.
-    flat.userData.fold = Uint8Array.from(indices, (i, vertex) => {
-      const band = Math.floor(vertex / 48), ring = Math.floor(i / 8)
-      return (band === 0 && ring === 1) || (band === 2 && ring === 2) ? 255 : 0
-    })
-    geo.dispose()
-    return flat
-  })
-  p.add(geometry, tint, finish, at)
-}
-
-export function facePlate(p, key, outline, at, depth, tint, finish = metal, rotation = [0, 0, 0]) {
-  badge(p, key, outline, depth, at, tint, finish, rotation)
-}
-
-export function mountParts(p, at, build, scale = [1, 1, 1]) {
-  const first = p.pieces.length
-  build()
-  const m = new T.Matrix4().makeScale(...scale).setPosition(...at)
-  for (let i = first; i < p.pieces.length; i++) p.pieces[i].matrix.premultiply(m)
 }
 
 export function roverFrame(p) {

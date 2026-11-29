@@ -52,6 +52,7 @@ export function bakeSurfaces(pieces, paint) {
   const positions = new Float32Array(vertices * 3)
   const normals = new Int16Array(vertices * 3)
   const colors = new Uint16Array(vertices * 3)
+  const stamps = new Uint16Array(vertices * 2)
   const finishes = new Uint8Array(vertices * 4)
   const indices = vertices > 65535 ? new Uint32Array(elements) : new Uint16Array(elements)
   const nMatrix = new THREE.Matrix3()
@@ -59,7 +60,7 @@ export function bakeSurfaces(pieces, paint) {
   let offset = 0
   let index = 0
   const spans = []
-  for (const { geometry, matrix, color, finish } of pieces) {
+  for (const { geometry, matrix, color, finish, stamp } of pieces) {
     nMatrix.getNormalMatrix(matrix)
     const p = geometry.attributes.position
     const n = geometry.attributes.normal
@@ -80,10 +81,15 @@ export function bakeSurfaces(pieces, paint) {
       capTop = station(dims.radiusTop * radial)
       capBottom = station(dims.radiusBottom * radial)
     }
+    const uv = stamp || geometry.attributes.stamp
     for (let i = 0; i < p.count; i++) {
       const j = (offset + i) * 3
       v.fromBufferAttribute(p, i).applyMatrix4(matrix).toArray(positions, j)
       v.fromBufferAttribute(n, i).applyNormalMatrix(nMatrix).multiplyScalar(32767).round().toArray(normals, j)
+      if (uv) {
+        stamps[(offset+i)*2] = Math.round(65535 * uv.getX(i))
+        stamps[(offset+i)*2+1] = Math.round(65535 * uv.getY(i))
+      }
       colors[j] = red
       colors[j + 1] = green
       colors[j + 2] = blue
@@ -107,6 +113,7 @@ export function bakeSurfaces(pieces, paint) {
   combined.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   combined.setAttribute('normal', new THREE.BufferAttribute(normals, 3, true))
   combined.setAttribute('color', new THREE.BufferAttribute(colors, 3, true))
+  combined.setAttribute('stamp', new THREE.BufferAttribute(stamps, 2, true))
   combined.setAttribute('surface', new THREE.BufferAttribute(finishes, 4, true))
   combined.setIndex(new THREE.BufferAttribute(indices, 1))
   combined.computeBoundingSphere()

@@ -1,13 +1,14 @@
-import { liveAction } from './head-labels.js'
-import { partFor } from './catalog.js'
-import { TIME_LIMIT } from './match.js'
+import { liveAction, pitMessages } from './head-labels.js'
+import { modes } from './catalog.js'
+import { clockLeft } from './match.js'
+import { pitPhase } from './drive.js'
 import { escapeText } from './markup.js'
 import { icon } from './icons.js'
 import { endurancePercent, finishPrecision } from './endurance.js'
 
 const meters = [
   { key: 'hp', icon: 'shield', name: 'Health' },
-  { key: 'energy', icon: 'bolt', name: 'Power' }
+  { key: 'energy', icon: 'bolt', name: 'Charge' }
 ]
 
 export class Scoreboard {
@@ -67,19 +68,24 @@ export class Scoreboard {
       const p = match.robots[i],
         lane = this.lanes[i]
       const action = liveAction(p),
-        strategy = partFor('brain', p.build.brain).name
-      const stance = action ? strategy + ' · ' + action : strategy
+        strategy = modes[p.build.mode]?.name || 'Drive'
+      const phase = pitPhase(p, match)
+      const stance = pitMessages[phase] || (action ? strategy + ' · ' + action : strategy)
+      if (lane.stance.dataset.pit !== phase) lane.stance.dataset.pit = phase
       if (lane.stance.textContent !== stance) lane.stance.textContent = stance
       for (let k = 0; k < 2; k++) {
         const percent = k === 0 ? endurancePercent(p, places) : Math.round((100 * p.energy) / p.s.capacity)
         const meter = lane.meters[k]
-        if (k === 1 && meter.refilling !== p.rest) {
+        if (k === 1 && (meter.refilling !== p.rest || meter.phase !== phase)) {
           const track = meter.bar.parentElement
           track.classList.toggle('refilling', p.rest)
-          track.style.setProperty('--ready-mark', (100 * p.readyEnergy / p.s.capacity) + '%')
-          if (p.rest) track.setAttribute('aria-description', 'Refilling to ' + Math.ceil(100 * p.readyEnergy / p.s.capacity) + ' percent.')
+          track.style.setProperty('--ready-mark', (p.s.cornerBattery ? 100 : 100 * p.readyEnergy / p.s.capacity) + '%')
+          if (phase === 'swap') track.setAttribute('aria-description', 'At the pit for a new battery. Shield down.')
+          else if (phase === 'empty') track.setAttribute('aria-description', 'Out of power. Going to the pit.')
+          else if (p.rest) track.setAttribute('aria-description', 'Refilling to ' + Math.ceil(p.s.cornerBattery ? 100 : 100 * p.readyEnergy / p.s.capacity) + ' percent.')
           else track.removeAttribute('aria-description')
           meter.refilling = p.rest
+          meter.phase = phase
         }
         const fill = k === 0 ? p.hp / p.s.hp : percent / 100
         if (fill !== meter.fill) {
@@ -92,7 +98,7 @@ export class Scoreboard {
         meter.bar.parentElement.setAttribute('aria-valuenow', String(percent))
       }
     }
-    const seconds = Math.max(0, Math.ceil(TIME_LIMIT - match.time))
+    const seconds = clockLeft(match.time, match.rules)
     if (seconds === this.seconds) return
     this.seconds = seconds
     this.clock.textContent = seconds

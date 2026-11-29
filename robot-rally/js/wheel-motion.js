@@ -1,8 +1,9 @@
+import { weaponKind } from './catalog.js'
 // Visual odometry stays on the simulation clock. An orbiting chassis steers
 // into its path while its head can keep looking at the opponent.
-export const tireWidths = [0.165, 0.13, 0.21, 0.195]
-// Half-track, axle offsets and tire scale are shared by the mesh, odometry,
-// grounding shadows and skid marks. Positive Z is the nose of the chassis.
+export const tireWidths = [0.165, 0.13, 0.21, 0.195, 0.142]
+// The original steering track remains fixed for deterministic saved replays.
+// The visual underside of each current model is defined in footprint.js.
 export const chassisWheels = [
   { axle: [0.35, 0.03], wheelScale: 1 },
   { axle: [0.493, 0.403], rear: -0.442, wheelScale: 1.1 },
@@ -29,8 +30,8 @@ export function rollWheels(p, intent, seconds) {
   p.prevLeftTravel = p.leftTravel
   p.prevRightTravel = p.rightTravel
   let desired = p.heading
-  const steering = !(p.guard >= .5) || p.maneuver === 'dodge' || p.build.weapon === 2
-  const firing = p.build.weapon < 2 && (p.charge || p.attack > 0.22)
+  const steering = !(p.guard >= .5) || p.maneuver === 'dodge' || weaponKind(p.build.weapon) === 2
+  const firing = weaponKind(p.build.weapon) < 2 && (p.charge || p.attack > 0.22)
   if (steering && !firing && p.move > 0.06) {
     const path = Math.atan2(intent.vx, intent.vz)
     let bearing = angle(path - p.heading)

@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.js'
 
 const TAU = Math.PI * 2
-const cream = '#e4d9b6'
-const teal = '#508580'
+const cream = '#667787'
+const teal = '#7497b3'
 const ink = '#253638'
 const rubber = '#344242'
 const nickel = '#b3aaa0'
@@ -161,7 +161,7 @@ function fan(templates, round) {
     p.box([side * 0.057, 0.027, 0.015], [0.095, 0.05, 0.138], rubber)
     p.pin([side * 0.053, 0.077, 0], 0.023, 0.072, nickel)
   }
-  const suit = round ? '#bd8255' : '#669991'
+  const suit = round ? '#785141' : '#455a6f'
   p.box([0, 0.158, 0], [0.187, 0.146, 0.145], suit, 0.019)
   p.box([0, 0.171, 0.073], [0.09, 0.041, 0.008], cream)
   p.box([0, 0.169, 0.079], [0.045, 0.011, 0.005], ink)
@@ -171,32 +171,21 @@ function fan(templates, round) {
     p.box([side * 0.126, 0.18, 0.012], [0.041, 0.089, 0.053], cream, 0, side, [-0.14, 0, side * 0.32])
     p.box([side * 0.143, 0.147, 0.024], [0.05, 0.044, 0.053], rubber, 0, side)
   }
-  if (round) {
-    // A little survey camera with a cast dome, big glass lens and a side focus knob.
-    p.oval([0, 0.355, 0], [0.14, 0.113, 0.111], cream)
-    p.pin([0, 0.355, 0.08], 0.069, 0.081, ink, 'z')
-    p.pin([0, 0.355, 0.123], 0.054, 0.011, nickel, 'z')
-    p.pin([0, 0.355, 0.133], 0.044, 0.009, teal, 'z')
-    p.pin([-0.01, 0.365, 0.139], 0.02, 0.003, light, 'z', 0, 0.4)
-    p.pin([0.135, 0.349, -0.005], 0.041, 0.028, suit, 'x')
-    p.pin([0, 0.462, -0.015], 0.027, 0.022, suit)
-  } else {
-    // A lunchbox-shaped helper with two phosphor eyes and a tiny radio aerial.
-    p.box([0, 0.36, 0], [0.274, 0.175, 0.202], cream, 0.02)
-    p.box([0, 0.357, 0.092], [0.24, 0.128, 0.049], ink, 0.011)
-    for (const side of [-1, 1]) p.pin([side * 0.057, 0.359, 0.119], 0.017, 0.006, light, 'z', 0, 0.55)
-    p.box([0, 0.327, 0.118], [0.027, 0.006, 0.005], teal)
-    p.pin([-0.074, 0.459, -0.018], 0.008, 0.055, nickel)
-    p.oval([-0.074, 0.491, -0.018], [0.019, 0.019, 0.019], amber)
-  }
+  // Ringside mechanics wear welding hoods and a single shielded view port.
+  const width = round ? .201 : .19
+  p.box([0,.321,0],[width,.142,.165],cream,.014)
+  p.box([0,.331,.086],[width*.85,.049,.019],ink,.004)
+  p.box([0,.339,.099],[width*.51,.008,.006],round ? '#a4d3eb' : '#ce955c')
+  p.box([0,.276,.076],[width*.55,.037,.038],rubber,.004)
+  if (round) p.pin([-.106,.331,-.012],.036,.025,nickel,'x')
   return p.finish(true)
 }
 
 function stand(templates) {
   const p = new Pieces(templates)
-  const wood = '#9b7050',
-    edge = '#bea079',
-    enamel = '#365958'
+  const wood = '#485260',
+    edge = '#909aa6',
+    enamel = '#313e50'
   for (const x of [-0.81, 0.81]) {
     p.box([x, -0.35, 0], [0.14, 0.045, 0.93], rubber)
     p.box([x, -0.2, 0.17], [0.091, 0.28, 0.58], enamel)
@@ -303,7 +292,7 @@ function shadeMaterial() {
  */
 export function createAudience() {
   const group = new T.Group()
-  group.name = 'Workshop supporters'
+  group.name = 'Corner crews'
   const templates = new Map()
   const sectors = 8
   const maxFans = sectors * 4
@@ -332,7 +321,7 @@ export function createAudience() {
     const g = fan(templates, round)
     const pose = new T.InstancedBufferAttribute(new Float32Array(maxFans * 2), 2).setUsage(T.DynamicDrawUsage)
     g.setAttribute('cheerPose', pose)
-    return batch(round ? 'Little survey cameras' : 'Little radio helpers', g, enamel, maxFans)
+    return batch(round ? 'Corner mechanics' : 'Pit crew', g, enamel, maxFans)
   })
   const flags = batch('Team pennants', pennant(templates), fabric, maxFans)
   for (const geometry of templates.values()) geometry.dispose()
@@ -343,7 +332,7 @@ export function createAudience() {
   const dummy = new T.Object3D()
   dummy.rotation.order = 'YXZ'
   const tints = ['#fff3d9', '#d9e2cf', '#efdac5', '#d2dfdf', '#e5e0cd']
-  const pennants = ['#db8754', '#58a69b', '#dfb769']
+  const pennants = ['#e4774b', '#5883b4', '#bda88e']
   const places = [
     [-0.63, -0.02, 0.22],
     [0.27, -0.02, 0.18],

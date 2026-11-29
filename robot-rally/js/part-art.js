@@ -1,7 +1,8 @@
+import { partTile } from './part-tiles.js'
 import { paints } from './palette.js'
 
 const sheets = ['kit-rivet.png', 'kit-rover.png', 'kit-rotor.png', 'kit-knuckle.png', 'kit-strider.png', 'kit-comet.png']
-const rows = ['brain', 'motor', 'cell', 'shell', 'lens', 'weapon']
+
 const sources = new Map(), displayed = new Map()
 const basePaint = 'night'
 
@@ -48,7 +49,7 @@ function paintedSheet(file, color) {
       probe.src = url
       try {
         await probe.decode()
-        return url
+        return probe
       } catch (error) {
         URL.revokeObjectURL(url)
         throw error
@@ -65,20 +66,36 @@ function paintedSheet(file, color) {
     record.timer = setTimeout(() => {
       if (record.users) return
       displayed.delete(key)
-      record.ready.then(url => URL.revokeObjectURL(url), () => {})
+      record.ready.then(img => URL.revokeObjectURL(img.src), () => {})
     }, 1000)
   } }
+}
+const originals = new Map()
+function original(file) {
+  if (!originals.has(file)) {
+    const img = new Image()
+    img.src = new URL('../art/' + file, import.meta.url)
+    originals.set(file, img.decode().then(() => img).catch(error => { originals.delete(file); throw error }))
+  }
+  return originals.get(file)
 }
 if (globalThis.customElements && !customElements.get('rally-part-picture')) {
   customElements.define('rally-part-picture', class extends HTMLElement {
     connectedCallback() {
-      const { file, paint } = this.dataset
-      if (paint === basePaint || !sheets.includes(file)) return
-      const sheet = paintedSheet(file, paint)
+      const { file, paint, row, column } = this.dataset
+      if (!sheets.includes(file)) return
+      const canvas = document.createElement('canvas')
+      canvas.width = 160
+      canvas.height = 120
+      this.replaceChildren(canvas)
+      const draw = img => {
+        if (this.firstChild !== canvas || !this.isConnected) return
+        canvas.getContext('2d').drawImage(img, Number(column) * 160, Number(row) * 120, 160, 120, 0, 0, 160, 120)
+      }
+      const sheet = paint === basePaint ? null : paintedSheet(file, paint)
       this.sheet = sheet
-      sheet.ready.then(url => {
-        if (this.sheet === sheet) this.querySelector('image')?.setAttribute('href', url)
-      }, () => {}) // The printed Steel Blue portrait remains usable offline on any failed read.
+      const ready = sheet ? sheet.ready.catch(() => original(file)) : original(file)
+      ready.then(draw, () => {})
     }
     disconnectedCallback() { this.sheet?.release(); this.sheet = null }
   })
@@ -86,9 +103,10 @@ if (globalThis.customElements && !customElements.get('rally-part-picture')) {
 
 export function partArt(slot, index, chassis = 0, paint = basePaint) {
   const id = typeof slot === 'string' ? slot : slot?.id
-  const row = rows.indexOf(id === 'cpu' || id === 'logic' ? 'brain' : id)
-  if (row < 0 || !Number.isInteger(index) || index < 0 || index > 3) return ''
+  const tile = partTile(id === 'cpu' || id === 'logic' ? 'brain' : id, index)
+  if (!tile || !Number.isInteger(index)) return ''
+  const { column, row: sheetRow } = tile
   const file = sheets[Number.isInteger(chassis) ? chassis : 0] ?? sheets[0]
   const color = paints.find(swatch => paint === swatch[0] || paint === swatch[2])?.[0] ?? basePaint
-  return `<rally-part-picture class="part-art" aria-hidden="true" data-file="${file}" data-paint="${color}" style="background:none"><svg width="100%" height="100%" viewBox="0 0 160 120" focusable="false"><svg width="160" height="120" overflow="hidden" viewBox="${index * 160} ${row * 120} 160 120"><image width="640" height="720" href="./art/${file}"/></svg></svg></rally-part-picture>`
+  return `<rally-part-picture class="part-art" aria-hidden="true" data-file="${file}" data-paint="${color}" data-row="${sheetRow}" data-column="${column}"></rally-part-picture>`
 }

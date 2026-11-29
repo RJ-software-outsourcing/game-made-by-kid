@@ -1,4 +1,4 @@
-import { slots, partFor } from './catalog.js'
+import { slots, partFor, modes, frames, parts, partGain, strikeForce } from './catalog.js'
 import { endurancePercent } from './endurance.js'
 
 export function attemptSummary(match, stage) {
@@ -8,9 +8,12 @@ export function attemptSummary(match, stage) {
 export function compareAttempts(before, after, name) {
   if (!before || before.stage !== after.stage) return ''
   const changed = slots.filter((s) => before.build[s.id] !== after.build[s.id])
-  if (!changed.length && before.own === after.own && before.rival === after.rival)
+  const changedStyle = before.build.mode !== after.build.mode, changedBody = before.build.chassis !== after.build.chassis
+  if (!changed.length && !changedStyle && !changedBody && before.own === after.own && before.rival === after.rival)
     return 'Same parts, same result. Try changing one part.'
   const lead =
+    changedStyle ? 'With ' + modes[after.build.mode].name + ', ' :
+    changedBody ? 'With ' + frames[after.build.chassis].name + ', ' :
     changed.length === 1 ? 'With ' + partFor(changed[0].id, after.build[changed[0].id]).name + ', ' : ''
   if (before.rival !== after.rival)
     return lead + name + ' finished with ' + after.rival + '% health. Last time it had ' + before.rival + '%.'
@@ -47,4 +50,58 @@ export function coachingTip(match, round) {
   if (match.winner === 2) return 'Both bots finished with the same health.'
   if (rival.hits > own.hits) return name + ' landed more hits. ' + rival.hits + ' to your ' + own.hits + '.'
   return name + ' kept ' + endurancePercent(rival) + '% of its health.'
+}
+
+// Rank observed differences by health points. A large rating alone cannot
+// explain a win when that part never affected a hit.
+export function cornerLesson(match, ownName, rivalName) {
+  const [own, rival] = match.robots
+  const hits = count => count + (count === 1 ? ' hit' : ' hits')
+  const choices = []
+  function add(weight, stat, why, next) {
+    if (weight > 0) choices.push({ weight, stat, why, next })
+  }
+  const ownBlow = own.cleanDamage / (own.cleanHits || 1)
+  const rivalBlow = rival.cleanDamage / (rival.cleanHits || 1)
+  const stronger = rival.s.tool.power * strikeForce(rival.build,rival.s) > own.s.tool.power * strikeForce(own.build,own.s)
+  if (stronger && own.cleanHits && rival.cleanHits)
+    add((rivalBlow - ownBlow) * rival.cleanHits, 'shell',
+      rivalName + ' hit harder. A hit took about ' + Math.round(rivalBlow) + ' health. ' + ownName + ' took off ' + Math.round(ownBlow) + '.',
+      'Try thicker armor to take less damage from each hit.')
+  if (rival.openHits)
+    add(rival.openDamage, 'cell', rivalName + ' landed ' + hits(rival.openHits) + ' while ' + ownName + ' needed a new battery.',
+      'Try a bigger battery so you can stay and fight longer.')
+  if (rival.s.tool.reach > own.s.tool.reach)
+    add(rival.outsideReach, 'motor', rivalName + ' hit from far away. ' + ownName + ' had to get closer.',
+      'Try faster wheels to catch up before the next shot.')
+  if (rival.s.armor > own.s.armor)
+    add(rival.savedByShell - own.savedByShell, 'weapon', rivalName + ' had thicker armor. It saved about ' + Math.round(rival.savedByShell) + ' health.',
+      'Try a harder hit to get through that armor.')
+  add(rival.flankBonus, 'motor', rivalName + ' got past ' + ownName + '’s shield and landed ' + hits(rival.flanks) + ' from the side.',
+    'Try faster wheels to move out of the way.')
+  add(rival.savedByGuard - own.savedByGuard, 'motor', rivalName + ' blocked ' + hits(rival.blocks) + ' from ' + ownName + '.',
+    'Try faster wheels and circle to hit the open side.')
+  if (rival.s.speed > own.s.speed && rival.evades > 0)
+    add(rival.evades * Math.max(8, ownBlow), 'motor', rivalName + ' was faster and dodged ' + hits(rival.evades) + '.',
+      'Try faster wheels to keep up.')
+  if (rival.cleanHits > own.cleanHits && own.misses > rival.misses && rival.s.aim > own.s.aim)
+    add((own.misses - rival.misses) * Math.max(6,ownBlow * .5), 'lens',
+      rivalName + ' aimed better. ' + ownName + ' missed ' + hits(own.misses) + '.', 'Try a better sight to land more hits.')
+  const fallback = rival.hits > own.hits
+    ? { stat: 'brain', why: rivalName + ' landed ' + hits(rival.hits) + '. ' + ownName + ' landed ' + own.hits + '.',
+        next: 'Try a quicker timer to get another turn to hit.' }
+    : { stat: 'weapon', why: match.winner === 2 ? 'Both bots finished with the same health.' :
+        rivalName + ' kept ' + endurancePercent(rival) + '% of its health. ' + ownName + ' kept ' + endurancePercent(own) + '%.',
+        next: 'Try a stronger weapon to take off more health with each hit.' }
+  const best = choices.sort((a, b) => b.weight - a.weight)[0] ?? fallback
+  const canBoost = id => parts[id].some((_, i) => partGain(id, i) > partGain(id, own.build[id]))
+  if (canBoost(best.stat)) return best
+  const alternatives = [
+    ['cell', 'Try a bigger battery to get more turns before each stop.'],
+    ['shell', 'Try thicker armor to stay in the fight longer.'],
+    ['brain', 'Try a quicker timer for another turn to hit.'],
+    ['weapon', 'Try a stronger weapon to take off more health with each hit.']
+  ]
+  const next = alternatives.find(([id]) => canBoost(id))
+  return next ? { ...best, stat: next[0], next: next[1] } : best
 }

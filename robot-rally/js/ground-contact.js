@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.js'
-import { chassisWheels, tireWidths } from './wheel-motion.js'
+import { contacts, footprint } from './footprint.js'
+import { tireWidths } from './wheel-motion.js'
 import { visitFittedVertices } from './model-outline.js'
 
 const side = 160
@@ -29,14 +30,12 @@ export function contactTexture(build) {
     ctx.fillRect(-1, -1, 2, 2)
     ctx.restore()
   }
-  const { axle, rear, wheelScale } = chassisWheels[chassis]
+  const { wheelScale } = footprint(chassis)
   patch(0, 0, chassis === 2 ? 0.86 : 0.77, chassis === 1 ? 0.98 : 0.72, 0.43)
   const rubber = (tireWidths[motor] ?? 0.105) * wheelScale
-  for (const x of [-axle[0], axle[0]]) {
-    for (const z of rear === undefined ? [axle[1]] : [axle[1], rear]) {
-      patch(x, z, rubber * 1.4, 0.25 * wheelScale, 0.34)
-      patch(x, z, rubber * 0.78, 0.105 * wheelScale, 0.77)
-    }
+  for (const [x,z] of contacts[chassis]) {
+    patch(x, z, rubber * 1.4, 0.25 * wheelScale, 0.34)
+    patch(x, z, rubber * 0.78, 0.105 * wheelScale, 0.77)
   }
   const texture = new T.CanvasTexture(canvas)
   textures.set(key, texture)

@@ -1,5 +1,5 @@
 import { cost, rounds, slots, validBuild } from './catalog.js'
-import { MATCH_RULES, ORIGINAL_REFILL_RULES, REFILL_RULES, supportedRules } from './match.js'
+import { rivalBuild, MATCH_RULES, ORIGINAL_REFILL_RULES, supportedRules } from './match.js'
 
 const prefix = (stage, rules = MATCH_RULES) =>
   'robot-rally.savings.' +
@@ -7,7 +7,7 @@ const prefix = (stage, rules = MATCH_RULES) =>
   '.' +
   stage +
   '.' +
-  slots.map((s) => rounds[stage].build[s.id]).join('') +
+  slots.map((s) => rivalBuild(stage, rules)[s.id]).join('') +
   '.'
 
 // A price has its own small slot. If two tabs win at different prices at
@@ -15,7 +15,7 @@ const prefix = (stage, rules = MATCH_RULES) =>
 export function cheapestWin(storage, stage, budget = rounds[stage]?.budget) {
   const round = rounds[stage]
   if (!storage || !round) return null
-  const books = [MATCH_RULES, REFILL_RULES, ORIGINAL_REFILL_RULES].map(rules => prefix(stage, rules))
+  const books = Array.from({ length: MATCH_RULES - ORIGINAL_REFILL_RULES + 1 }, (_, i) => MATCH_RULES - i).map(rules => prefix(stage, rules))
   try {
     for (let price = 0; price <= budget; price++) {
       for (const book of books) {

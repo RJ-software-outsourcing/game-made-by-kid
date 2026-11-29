@@ -1,3 +1,4 @@
+import { swapSeconds } from './drive.js'
 import * as T from '../vendor/three.module.js'
 
 // A retractable pit display lives on the battery housing. Its six lamps
@@ -22,7 +23,7 @@ function faceTexture() {
   g.fillStyle = '#ffdd82'
   g.font = '800 45px "Avenir Next",system-ui,sans-serif'
   g.textAlign = 'center'
-  g.fillText('REFILL', 139, 56)
+  g.fillText('BATTERY', 139, 56)
   g.beginPath()
   g.moveTo(46, 15)
   g.lineTo(24, 42)
@@ -123,7 +124,7 @@ export class RefillDisplay {
       pose.updateMatrix()
       this.posts.setMatrixAt(n, pose.matrix)
       const pulse = reduced ? 0.6 : 0.5 + 0.5 * Math.sin(time * 6)
-      this.state.setXY(n++, p.energy / p.s.capacity, pulse)
+      this.state.setXY(n++, p.s.cornerBattery && p.rest ? p.swapTime / (p.s.swapSeconds ?? swapSeconds) : p.energy / p.s.capacity, pulse)
     }
     this.panel.count = this.posts.count = n
     this.panel.visible = this.posts.visible = n > 0

@@ -23,7 +23,7 @@ await publish('js/tournament-draw.js',
   '\n]\n')
 // Follow the same module graph as the browser. Old prototypes and test-only
 // utilities should never slow down a child's first offline installation.
-const entry = ['index.html', 'style.css', 'equipment.css', 'garage.css', 'manifest.webmanifest', 'js/game.js']
+const entry = ['index.html', 'style.css', 'equipment.css', 'garage.css', 'fight-night.css', 'manifest.webmanifest', 'js/game.js']
 const sources = new Map()
 async function visit(path) {
   if (sources.has(path)) return

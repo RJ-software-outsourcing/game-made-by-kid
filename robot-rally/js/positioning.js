@@ -1,11 +1,12 @@
+import { weaponKind } from './catalog.js'
 // A course lasts long enough to cross a lane. The turret tracks the rival
 // independently, so a robot can shoot across its direction of travel.
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const TAU = Math.PI * 2
 
 function nextGate(p, other, intent, time) {
-  const strategy = p.build.brain,
-    ranged = p.build.weapon >= 2
+  const strategy = p.mode,
+    ranged = weaponKind(p.build.weapon) >= 2
   const lap = (p.gateNumber ?? -1) + 1
   p.gateNumber = lap
   const bearing = Math.atan2(p.z - other.z, p.x - other.x)
@@ -115,10 +116,10 @@ export function chooseLane(p, other, intent, time) {
     dz = p.gateZ - p.z,
     distance = Math.hypot(dx, dz) || 1
   p.tactic = p.gateTactic
-  const speed = p.s.speed * (p.rest ? 0.72 : p.build.brain === 2 ? 0.89 : 1.27)
+  const speed = p.s.speed * (p.rest ? 0.72 : p.mode === 2 ? 0.89 : 1.27)
   intent.vx = (dx / distance) * speed
   intent.vz = (dz / distance) * speed
-  if (p.build.brain === 0 && p.build.weapon < 2 && !p.rest && p.gateTactic !== 'Sweep out') {
+  if (p.mode === 0 && weaponKind(p.build.weapon) < 2 && !p.rest && p.gateTactic !== 'Sweep out') {
     const lead = clamp((intent.dist - 1.12) / Math.max(1, speed * 2), 0, 0.42)
     const x = other.x + (other.x - other.prevX) * 30 * lead - p.x
     const z = other.z + (other.z - other.prevZ) * 30 * lead - p.z

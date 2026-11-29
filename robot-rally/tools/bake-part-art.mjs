@@ -1,4 +1,4 @@
-// Run with Playwright WebKit and Python (Pillow, NumPy) installed. PLAYWRIGHT_MODULE may point
+// Run with Playwright Chromium and Python (Pillow, NumPy) installed. PLAYWRIGHT_MODULE may point
 // to an existing Playwright installation. No server or external assets needed.
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const { webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const game = new URL('../', import.meta.url)
 const origin = 'http://part-lightbox.test/'
-const browser = await webkit.launch()
+const browser = await chromium.launch()
 const scratch = await mkdtemp(join(tmpdir(), 'rally-parts-'))
 const output = process.argv[2] || fileURLToPath(new URL('art/', game))
 try {
@@ -29,7 +29,8 @@ try {
   await page.evaluate(async () => {
     const T = await import('/vendor/three.module.js')
     const { createRobot } = await import('/js/robot.js')
-    const { frames, slots, starter } = await import('/js/catalog.js')
+    const { frames, slots, parts, starter } = await import('/js/catalog.js')
+    const { partTile, sheetRows } = await import('/js/part-tiles.js')
     const { paints } = await import('/js/palette.js')
     const { createWorkshopFinish } = await import('/js/workshop-finish.js')
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
@@ -37,11 +38,12 @@ try {
     renderer.toneMapping = T.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.04
     const scene = new T.Scene(), finish = createWorkshopFinish()
+    if (!await finish.userData.factoryPrintReady) throw Error('Factory illustration could not be decoded')
     const { workshopProbe } = await import('/js/workshop-light.js')
     const studio = await new T.TextureLoader().loadAsync('/art/garage-light.webp')
     scene.environment = workshopProbe(studio, renderer)
-    scene.add(new T.HemisphereLight(0xffefd8, 0x536463, .96))
-    for (const [color, intensity, x, y, z] of [[0xffecca, 2.3, 3, 5, 3], [0xc7ebf2, 1.58, -3, 2, -1], [0xffe0aa, 1.5, 2, 1, -3]]) {
+    scene.add(new T.HemisphereLight(0xe2efff, 0x536278, 1.09))
+    for (const [color, intensity, x, y, z] of [[0xffeddf, 2.7, 3, 5, 3], [0xaad4ff, 2.1, -3, 2, -1], [0xffaa6b, 1.61, 2, 1, -3]]) {
       const light = new T.DirectionalLight(color, intensity)
       light.position.set(x, y, z)
       scene.add(light)
@@ -70,13 +72,14 @@ try {
       const contexts = paints.map(() => {
         const atlas = document.createElement('canvas')
         atlas.width = width * 4
-        atlas.height = height * slots.length
+        atlas.height = height * sheetRows
         const ctx = atlas.getContext('2d')
         ctx.imageSmoothingQuality = 'high'
         return ctx
       })
       const bot = createRobot({ ...starter, chassis }, paints[0][2])
-      for (const [row, { id }] of slots.entries()) for (let tier = 0; tier < 4; tier++) {
+      for (const { id } of slots) for (let tier = 0; tier < parts[id].length; tier++) {
+        const { row, column } = partTile(id, tier)
         bot.setBuild({ ...starter, chassis, [id]: tier })
         bot.update({ time: 1.25 })
         bot.group.updateMatrixWorld(true)
@@ -92,22 +95,6 @@ try {
           const mesh = new T.Mesh(geometry, finish)
           mesh.applyMatrix4(node.matrixWorld)
           item.add(mesh)
-        }
-        // The armor kit consists of paired side panels. Photograph one flank
-        // at close range so its padding, plates or honeycomb read at 60px.
-        if (id === 'shell') {
-          for (const mesh of item.children) {
-            const geometry = mesh.geometry, pos = geometry.attributes.position, indices = geometry.index
-            let start = indices.count
-            while (start >= 3 && [1, 2, 3].every(n => pos.getX(indices.getX(start - n)) > .025)) start -= 3
-            if (start < indices.count - 12) {
-              const flank = geometry.clone()
-              flank.setAttribute('color', geometry.attributes.color)
-              flank.setDrawRange(start, indices.count - start)
-              mesh.geometry = flank
-              mesh.userData.owned = true
-            }
-          }
         }
         scene.add(item)
         item.updateMatrixWorld(true)
@@ -130,7 +117,7 @@ try {
           for (const mesh of item.children) mesh.geometry.attributes.color.needsUpdate = true
           renderer.render(scene, camera)
           ctx.save()
-          ctx.translate((tier + .5) * width, (row + .5) * height + .47 * height * dimensions.y / h)
+          ctx.translate((column + .5) * width, (row + .5) * height + .47 * height * dimensions.y / h)
           ctx.scale(.42 * width * dimensions.x / w, 4)
           const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
           shadow.addColorStop(0, 'rgba(21,36,36,.24)')
@@ -138,7 +125,7 @@ try {
           ctx.fillStyle = shadow
           ctx.fillRect(-1, -1, 2, 2)
           ctx.restore()
-          ctx.drawImage(renderer.domElement, tier * width, row * height, width, height)
+          ctx.drawImage(renderer.domElement, (column) * width, (row) * height, width, height)
         }
         scene.remove(item)
         for (const mesh of item.children) if (mesh.userData.owned) mesh.geometry.dispose()
@@ -163,7 +150,7 @@ try {
   if (errors.length) throw Error(errors.join('\n'))
   await mkdir(output, { recursive: true })
   for (const file of files) await copyFile(join(scratch, file), join(output, file))
-  console.log(`Baked ${files.length * 24} part portraits into ${output}`)
+  console.log(`Baked ${files.length} robot part sheets into ${output}`)
 } finally {
   await browser.close()
   await rm(scratch, { recursive: true, force: true })

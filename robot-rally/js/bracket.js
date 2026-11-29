@@ -9,26 +9,30 @@ const b = makeBuild
 const roster = [
   { name: 'Your bot', player: true },
   entrant('Buckler', rounds[0].build, ['shell', 'brain', 'lens', 'motor', 'cell', 'weapon']),
-  entrant('Bubble', b(2, 2, 1, 1, 1, 0), ['brain', 'shell', 'cell', 'motor', 'lens', 'weapon']),
+  entrant('Axle', b(2, 2, 1, 1, 1, 0), ['brain', 'shell', 'cell', 'motor', 'lens', 'weapon']),
   entrant('Whirl', rounds[1].build, ['brain', 'motor', 'lens', 'shell', 'cell', 'weapon']),
   entrant('Bramble', rounds[2].build, ['motor', 'brain', 'shell', 'cell', 'lens', 'weapon']),
-  entrant('Bean', b(0, 0, 0, 1, 1, 1), ['shell', 'motor', 'cell', 'brain', 'lens', 'weapon']),
-  entrant('Chestnut', b(1, 0, 1, 0, 2, 1), ['brain', 'motor', 'shell', 'lens', 'cell', 'weapon']),
+  entrant('Grit', b(0, 0, 0, 1, 1, 1), ['shell', 'motor', 'cell', 'brain', 'lens', 'weapon']),
+  entrant('Crank', b(1, 0, 1, 0, 2, 1), ['brain', 'motor', 'shell', 'lens', 'cell', 'weapon']),
   entrant('Spark', b(0, 3, 1, 1, 0, 0), ['brain', 'motor', 'cell', 'shell', 'lens', 'weapon']),
   entrant('Goldcap', rounds[3].build, ['motor', 'brain', 'shell', 'lens', 'cell', 'weapon']),
-  entrant('Dot', b(1, 0, 0, 1, 1, 1), ['brain', 'cell', 'motor', 'shell', 'lens', 'weapon']),
-  entrant('Mint', b(2, 1, 0, 2, 1, 0), ['brain', 'cell', 'motor', 'shell', 'lens', 'weapon']),
-  entrant('Acorn', b(1, 3, 0, 1, 1, 2), ['shell', 'brain', 'lens', 'cell', 'motor', 'weapon']),
-  entrant('Sugar', b(1, 2, 2, 0, 1, 1), ['shell', 'brain', 'motor', 'cell', 'lens', 'weapon']),
-  entrant('Chime', b(0, 0, 1, 2, 1, 1), ['motor', 'cell', 'shell', 'brain', 'lens', 'weapon']),
-  entrant('Marble', b(1, 1, 1, 1, 0, 0), ['motor', 'brain', 'cell', 'lens', 'shell', 'weapon']),
-  entrant('Mochi', b(1, 0, 0, 2, 2, 0), ['shell', 'cell', 'brain', 'lens', 'motor', 'weapon'])
+  entrant('Gauge', b(1, 0, 0, 1, 1, 1), ['brain', 'cell', 'motor', 'shell', 'lens', 'weapon']),
+  entrant('Flux', b(2, 1, 0, 2, 1, 0), ['brain', 'cell', 'motor', 'shell', 'lens', 'weapon']),
+  entrant('Anvil', b(1, 3, 0, 1, 1, 2), ['shell', 'brain', 'lens', 'cell', 'motor', 'weapon']),
+  entrant('Fuse', b(1, 2, 2, 0, 1, 1), ['shell', 'brain', 'motor', 'cell', 'lens', 'weapon']),
+  entrant('Clank', b(0, 0, 1, 2, 1, 1), ['motor', 'cell', 'shell', 'brain', 'lens', 'weapon']),
+  entrant('Chrome', b(1, 1, 1, 1, 0, 0), ['motor', 'brain', 'cell', 'lens', 'shell', 'weapon']),
+  entrant('Forge', b(1, 0, 0, 2, 2, 0), ['shell', 'cell', 'brain', 'lens', 'motor', 'weapon'])
 ]
-const goldcapQualifiers = [b(2, 2, 0, 0, 1, 0, 3, 5), b(2, 2, 1, 0, 0, 1, 3, 5), b(2, 2, 2, 0, 2, 2, 3, 5)]
+const qualifiers = {
+  Bramble: [b(0, 3, 1, 0, 1, 1, 1, 3), b(0, 3, 2, 2, 1, 1, 1, 3)],
+  Goldcap: [{ ...b(0, -1, 2, 1, 1, 1, 3, 5), mode: 2 }, b(0, 2, 2, 2, 0, 2, 3, 5), { ...b(0, 1, 2, 3, 2, 2, 3, 5), mode: 2 }]
+}
 function shoppingList(crew, budget) {
-  const stage = rounds.findIndex((r) => r.budget === budget)
-  if (crew.name === 'Goldcap' && goldcapQualifiers[stage]) return goldcapQualifiers[stage]
-  let build = b(0, 0, 0, 0, 0, 0, 0, crew.blueprint.chassis)
+  const stage = rounds.findIndex(r => r.budget === budget)
+  const qualifier = qualifiers[crew.name]?.[stage]
+  if (qualifier) return qualifier
+  let build = { ...b(0, 0, 0, 0, 0, 0, 0, crew.blueprint.chassis), mode: crew.blueprint.mode }
   for (const id of crew.order) {
     const proposed = withPart(build, id, crew.blueprint[id])
     if (cost(proposed) <= budget) build = proposed

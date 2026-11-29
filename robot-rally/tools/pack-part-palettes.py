@@ -78,7 +78,7 @@ def pack(source, target, paints):
     image.save(target, optimize=True, transparency=transparency.tobytes(), pnginfo=info)
     # Verify every scheme against its own PBR render after compositing over
     # the actual shelf color. Report the worst visible RGB RMS in display sRGB.
-    bg = np.array([220., 218., 193.], dtype=np.float32)
+    bg = np.array([47., 53., 62.], dtype=np.float32)
     coverage = coverage[:, None]
     remapped = indices[covered]
     output_alpha = transparency[remapped, None] / 255

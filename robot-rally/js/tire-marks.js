@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.js'
-import { chassisWheels, tireWidths } from './wheel-motion.js'
+import { contacts, footprint } from './footprint.js'
+import { tireWidths } from './wheel-motion.js'
 
 // A tire leaves a short rubber streak only while a push slides its chassis.
 // Each quad joins two actual wheel positions from adjacent simulation ticks.
@@ -73,28 +74,26 @@ export class TireMarks {
         cx = Math.cos(before),
         sn = Math.sin(now),
         cn = Math.cos(now)
-      const form = chassisWheels[p.build.chassis ?? 0]
-      for (const offset of form.rear ? [form.axle[1], form.rear] : [form.axle[1]])
-        for (const side of [-1, 1]) {
-          const axle = side * form.axle[0]
-          const ax = p.prevX + axle * cx + offset * sx,
-            az = p.prevZ - axle * sx + offset * cx
-          const bx = p.x + axle * cn + offset * sn,
-            bz = p.z - axle * sn + offset * cn
-          if (Math.hypot(bx - ax, bz - az) < 0.019) continue
-          const index = this.next
-          this.stroke.setXYZW(index, ax, az, bx, bz)
-          this.rubber.setXYZW(
-            index,
-            (tireWidths[p.build.motor] ?? .105) * form.wheelScale * 0.39,
-            match.time,
-            Math.min(0.23, slide * 0.12),
-            side < 0 ? p.leftTravel : p.rightTravel
-          )
-          this.next = (index + 1) % capacity
-          this.mesh.geometry.instanceCount = Math.min(capacity, this.mesh.geometry.instanceCount + 1)
-          changed = true
-        }
+      const form = footprint(p.build.chassis ?? 0)
+      for (const [axle, offset] of contacts[p.build.chassis ?? 0]) {
+        const ax = p.prevX + axle * cx + offset * sx,
+          az = p.prevZ - axle * sx + offset * cx
+        const bx = p.x + axle * cn + offset * sn,
+          bz = p.z - axle * sn + offset * cn
+        if (Math.hypot(bx - ax, bz - az) < 0.019) continue
+        const index = this.next
+        this.stroke.setXYZW(index, ax, az, bx, bz)
+        this.rubber.setXYZW(
+          index,
+          (tireWidths[p.build.motor] ?? .105) * form.wheelScale * 0.39,
+          match.time,
+          Math.min(0.23, slide * 0.12),
+          axle < 0 ? p.leftTravel : p.rightTravel
+        )
+        this.next = (index + 1) % capacity
+        this.mesh.geometry.instanceCount = Math.min(capacity, this.mesh.geometry.instanceCount + 1)
+        changed = true
+      }
     }
     if (changed) {
       this.last = match.time

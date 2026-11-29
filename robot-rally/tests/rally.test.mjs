@@ -14,8 +14,8 @@ import {
   parts,
   validBuild
 } from '../js/catalog.js'
-import { createMatch, step, STEP, TIME_LIMIT, roundSeed, MATCH_RULES, REFILL_RULES, ORIGINAL_REFILL_RULES } from '../js/match.js'
-import { driveState } from '../js/drive.js'
+import { createMatch, step, STEP, TIME_LIMIT, roundSeed, rivalBuild, MATCH_RULES, ENDURANCE_RULES, REFILL_RULES, ORIGINAL_REFILL_RULES, clockLeft } from '../js/match.js'
+import { driveState, pitPhase, swapProgress } from '../js/drive.js'
 import { stats } from '../js/catalog.js'
 import { wheelState, rollWheels } from '../js/wheel-motion.js'
 import { RenderQuality } from '../js/render-quality.js'
@@ -44,7 +44,7 @@ function duel(build, n) {
 test('every opponent uses a legal shop build with the same spending cap', () => {
   assert.equal(slots.length, 6)
   for (const s of slots) {
-    assert.equal(parts[s.id].length, 4)
+    assert.equal(parts[s.id].length, s.id === 'weapon' ? 12 : s.id === 'lens' ? 4 : 5)
     for (const p of parts[s.id]) assert.ok(p.price > 0 && p.description.length > 6)
   }
   rounds.forEach((r, i) => {
@@ -54,18 +54,19 @@ test('every opponent uses a legal shop build with the same spending cap', () => 
 })
 test('the opening scout clue changes a losing build into a winning one', () => {
   assert.equal(duel(bareBuild(), 0).winner, 1)
-  const flank = { ...starter, brain: 1 },
+  const flank = { ...bareBuild(0), motor: 0, weapon: 0, mode: 1 },
     m = duel(flank, 0)
   assert.equal(m.winner, 0)
   assert.ok(m.robots[0].flanks > 0)
+  assert.equal(duel({ ...flank, mode: 0 }, 0).winner, 1)
   assert.deepEqual(m, duel(flank, 0))
 })
 test('the whole cup has affordable winning builds and every match terminates', () => {
   const builds = [
-    makeBuild(0, 0, 0, 0, 0, 0, 0),
-    makeBuild(0, 1, 0, 0, 0, 0, 3),
-    makeBuild(0, 1, 0, 1, 2, 0, 3),
-    makeBuild(0, 0, 2, 0, 3, 1, 1)
+    { ...bareBuild(0), mode: 1, motor: 0, weapon: 0 },
+    { ...makeBuild(0, 2, 2, 1, 0, 0, 2, 1), mode: 3 },
+    { ...makeBuild(0, 2, 1, 2, 3, 3, 1, 3), mode: 3 },
+    { ...makeBuild(0, 3, 2, 3, 3, 3, 1, 3), mode: 3 }
   ]
   for (const [i, b] of builds.entries()) {
     assert.ok(validBuild(b, rounds[i].budget))
@@ -93,7 +94,7 @@ test('the refill mark can power the fitted tool on every battery and core', () =
 test('an interrupted old Pulse Bell bout finishes as saved, and new refills wait for a whole swing', () => {
   const build = { ...starter, brain: -1, cell: -1, weapon: 3 }
   const cup = { ...freshCup(), build }
-  const race = (rules) => createMatch(build, rounds[0].build, roundSeed(0), rules)
+  const race = (rules) => createMatch(build, rivalBuild(0, rules), roundSeed(0), rules)
   const legacy = race(ORIGINAL_REFILL_RULES)
   const map = new Map()
   const session = { getItem: k => map.get(k), setItem: (k,v) => map.set(k,v) }
@@ -119,12 +120,20 @@ test('an interrupted old Pulse Bell bout finishes as saved, and new refills wait
   }
   assert.ok(completed > 1)
   assert.equal(modern.robots[0].rests, completed + Number(modern.robots[0].rest))
-  assert.ok(completed < 10)
+  assert.equal(modern.tick, 778)
+  assert.ok(completed < resumed.robots[0].rests)
+  const before = race(ENDURANCE_RULES)
+  while (before.winner === null) step(before)
+  assert.equal(before.tick, 618)
+  assert.equal(modern.robots[0].s.hp, before.robots[0].s.hp * 1.25)
+  assert.equal(clockLeft(0, before.rules), 36)
+  assert.equal(clockLeft(0, modern.rules), 48)
+  assert.equal(clockLeft(.75, modern.rules), 47)
 })
 test('a quarterfinal saved before flight-direction recoil keeps its recorded finish', () => {
   const build = makeBuild(0, 0, 0, 0, 0, 0, 3)
   const cup = { ...freshCup(), round: 1, build }
-  const duel = rules => createMatch(build, rounds[1].build, roundSeed(1), rules)
+  const duel = rules => createMatch(build, rivalBuild(1, rules), roundSeed(1), rules)
   const old = duel(REFILL_RULES)
   while (old.tick < 271) step(old)
   const entries = new Map()
@@ -132,7 +141,7 @@ test('a quarterfinal saved before flight-direction recoil keeps its recorded fin
   checkpoint(tab, cup, old)
   const offer = raceResume(tab, null).findMatch(cup)
   assert.equal(offer.rules, REFILL_RULES)
-  const resumed = duel(offer.rules), fresh = duel(MATCH_RULES)
+  const resumed = duel(offer.rules), fresh = duel(11)
   while (resumed.winner === null) step(resumed)
   while (fresh.winner === null) step(fresh)
   assert.deepEqual([resumed.tick, resumed.winner], [526, 0])
@@ -298,7 +307,7 @@ test('a purchase needs an empty slot and enough cash; selling each part gives it
   assert.equal(cost(build), parts.motor[3].price)
   assert.equal(starter.motor, 0)
 })
-test('all twenty-four parts have a short English name and a child-facing explanation', () => {
+test('all thirty-six parts have a short English name and a child-facing explanation', () => {
   for (const s of slots) {
     const names = new Set()
     for (const p of parts[s.id]) {
@@ -307,7 +316,7 @@ test('all twenty-four parts have a short English name and a child-facing explana
       assert.match(p.description, /[.!?]$/)
       assert.ok(p.description.split(/\s+/).length <= 24)
     }
-    assert.equal(names.size, 4)
+    assert.equal(names.size, s.id === 'weapon' ? 12 : s.id === 'lens' ? 4 : 5)
   }
 })
 
@@ -333,7 +342,7 @@ test('the report compares changes only between attempts against the same opponen
   assert.match(compareAttempts(first, first, 'Buckler'), /Same parts, same result/)
   assert.equal(compareAttempts(first, { ...first, stage: 1 }, 'Whirl'), '')
   const second = attemptSummary(duel({ ...starter, brain: 1 }, 0), 0)
-  assert.match(compareAttempts(first, second, 'Buckler'), /With Orbit Core, (Buckler|your bot) finished with/)
+  assert.match(compareAttempts(first, second, 'Buckler'), /With Beat Timer, (Buckler|your bot) finished with/)
 })
 
 test('workbench rolls and spring pushes use real parts and never spend a coin', () => {
@@ -345,8 +354,9 @@ test('workbench rolls and spring pushes use real parts and never spend a coin', 
     ['cell', 2, 'push'],
     ['motor', 2, 'push']
   ]) {
-    const candidate = { ...starter, [slot]: index }
-    const t = createTest(starter, candidate, mode)
+    const fitted = slot === 'brain' ? { ...starter, cell: 3, brain: -1 } : starter
+    const candidate = { ...fitted, [slot]: index }
+    const t = createTest(fitted, candidate, mode)
     while (!t.done) advanceTest(t)
     const [installed, proposed] = t.lanes
     assert.equal(t.time, t.duration)
@@ -356,7 +366,10 @@ test('workbench rolls and spring pushes use real parts and never spend a coin', 
     if (mode === 'roll') {
       assert.equal(proposed.travel, proposed.s.speed * t.duration)
       assert.ok(slot === 'motor' ? proposed.travel > installed.travel : proposed.travel < installed.travel)
-    } else if (slot === 'cell') assert.ok(proposed.pushes > installed.pushes)
+    } else if (slot === 'cell') {
+      assert.ok(proposed.rests < installed.rests)
+      assert.ok(proposed.pushes >= installed.pushes)
+    }
     else if (slot === 'motor') assert.ok(proposed.s.force > installed.s.force)
     else assert.notEqual(proposed.pushes, installed.pushes)
     assert.deepEqual(starter, before)
@@ -384,7 +397,7 @@ test('resolution reacts to sustained load, preserves detail at a fixed 30 Hz and
 })
 
 test('a defending robot reserves battery for the arriving hit before winding up a push', () => {
-  const m = createMatch({ ...starter, brain: 2 }, starter)
+  const m = createMatch({ ...starter, mode: 2 }, starter)
   const [guard, incoming] = m.robots
   guard.x = -0.7
   incoming.x = 0.7
@@ -395,7 +408,7 @@ test('a defending robot reserves battery for the arriving hit before winding up 
   step(m)
   assert.equal(guard.blocks, 1)
   assert.equal(guard.charge, 0)
-  assert.ok(Math.abs(guard.energy - (opening + guard.s.regen * STEP - 5.5 * guard.s.draw)) < 0.000001)
+  assert.ok(Math.abs(guard.energy - (opening - 5.5 * guard.s.draw)) < 0.000001)
 })
 
 test('sound, a workshop receipt and a concurrent match record keep separate changes', () => {
@@ -421,9 +434,9 @@ test('sound, a workshop receipt and a concurrent match record keep separate chan
 test('reopened bout records reproduce the saved score without changing the current cup', () => {
   const first = attemptSummary(duel(bareBuild(), 0), 0)
   assert.equal(recordedHighlight(first, 0).final.winner, 1)
-  const m = duel({ ...starter, brain: 1 }, 0),
+  const m = duel({ ...bareBuild(0), motor: 0, weapon: 0, mode: 1 }, 0),
     me = m.robots[0]
-  const win = { build: me.build, blocks: me.blocks, hits: me.hits, flanks: me.flanks, tick: m.tick }
+  const win = { build: me.build, rules: m.rules, blocks: me.blocks, hits: me.hits, flanks: me.flanks, tick: m.tick }
   const before = structuredClone(win)
   const archive = recordedHighlight(win, 0)
   assert.equal(archive.final.winner, 0)
@@ -434,10 +447,10 @@ test('reopened bout records reproduce the saved score without changing the curre
 })
 
 test('a semifinal counter build can solve the championship by changing its approach and wheels', () => {
-  const semifinal = makeBuild(0, 1, 0, 1, 2, 0, 3)
+  const semifinal = { ...makeBuild(0, 2, 1, 0, 3, 3, 1, 3), mode: 2 }
   assert.equal(duel(semifinal, 2).winner, 0)
   assert.notEqual(duel(semifinal, 3).winner, 0)
-  const final = { ...semifinal, brain: 3, motor: 2 }
+  const final = { ...semifinal, mode: 0, motor: 2 }
   assert.ok(validBuild(final, rounds[3].budget))
   assert.equal(duel(final, 3).winner, 0)
 })
@@ -487,10 +500,11 @@ test('a part trial uses the same opening against the current rival and never cha
         assert(replay.events.some((e) => e.kind === t.moment.kind && e.side === t.moment.side))
       }
   }
-  const orbit = partTrial(starter, 'brain', 1, 0)
-  assert.equal(orbit.moment.flanking, true)
-  const guard = partTrial(starter, 'brain', 2, 2)
-  assert.deepEqual([guard.moment.kind, guard.moment.side], ['guard', 1])
+  for (const mode of [0, 1, 2, 3]) {
+    const trial = partTrial({ ...starter, mode }, 'brain', 2, 0)
+    assert.equal(trial.final.robots[0].mode, mode)
+    assert.ok(trial.final.robots[0].s.tempo > trial.originalRun.final.robots[0].s.tempo)
+  }
 })
 
 test('rewinding a highlight reproduces exact poses, battery and contact without changing its starting frame', async () => {
@@ -513,7 +527,7 @@ test('rewinding a highlight reproduces exact poses, battery and contact without 
 test('the lens that tracks better depends on the opponent’s strategy', async () => {
   const { trackingChance } = await import('../js/match.js')
   const tracking = (lens, logic) => {
-    const m = createMatch({ ...starter, lens }, { ...starter, brain: logic })
+    const m = createMatch({ ...starter, lens }, { ...starter, mode: logic })
     return trackingChance(...m.robots)
   }
   assert(tracking(1, 1) > tracking(2, 1))
@@ -538,7 +552,8 @@ test('personal savings records survive a new cup; a dearer win never hides a che
   map.set(invalid, '{')
   assert.equal(cheapestWin(storage, 0).price, cost(cheap))
   const bestKey = [...map.keys()].find(key => key.endsWith('.' + cost(cheap)))
-  const legacyKey = bestKey.replace('.savings.' + MATCH_RULES + '.', '.savings.' + ORIGINAL_REFILL_RULES + '.')
+  const oldRival = slots.map(({ id }) => rivalBuild(0, ORIGINAL_REFILL_RULES)[id]).join('')
+  const legacyKey = 'robot-rally.savings.' + ORIGINAL_REFILL_RULES + '.0.' + oldRival + '.' + cost(cheap)
   map.set(legacyKey, map.get(bestKey))
   map.set(bestKey, '{')
   assert.deepEqual(cheapestWin(storage, 0), { edition: 2, build: cheap, price: cost(cheap) })
@@ -613,12 +628,13 @@ test('winning paint follows the original bot through a reload and a later respra
   assert.equal(readCup(storage).wins[0].paint, undefined)
 })
 
-test('old separate brain and strategy migrate into one paid core and a bare named bot stays bare', async () => {
+test('old steering cores keep their style and purchase value and a bare named bot stays bare', async () => {
   const { normalizeBuild, cleanName, statScales } = await import('../js/catalog.js')
   const old = { cpu: 3, logic: 1, motor: 1, cell: 0, shell: 0, lens: 0, weapon: 2, chassis: 2 }
   const migrated = normalizeBuild(old)
   assert.deepEqual(Object.keys(parts).sort(), slots.map((s) => s.id).sort())
   assert.equal(migrated.brain, 1)
+  assert.equal(migrated.mode, 1)
   assert.equal(cost(migrated), parts.brain[1].price + 22 + 10 + 10 + 9 + 26)
   assert.equal(Object.hasOwn(migrated, 'cpu'), false)
   const values = new Map(),
@@ -669,14 +685,14 @@ test('the shelf and its spoken preview compare against the part actually fitted'
   const { shopComparisons } = await import('../js/shop-comparisons.js')
   for (const shelf of slots) {
     for (const [choice] of parts[shelf.id].entries()) {
-      for (let fitted = -1; fitted < 4; fitted++) {
-        const { stat, gain, from, to, delta } = comparePart(shelf.id, choice, fitted)
+      for (let fitted = -1; fitted < parts[shelf.id].length; fitted++) {
+        const { stat, gain, from, to, delta } = comparePart(shelf.id, choice, fitted, bareBuild().chassis)
         const build = { ...bareBuild(), [shelf.id]: fitted }
         const html = partShelf(build, shelf, choice, 100, true)
-        const amount = fitted === choice ? gain : delta
-        const sign = amount > 0 ? '+' + amount : amount < 0 ? '−' + Math.abs(amount) : 'Same'
+        const amount = delta
+        const sign = amount > 0 ? '+' + amount : amount < 0 ? '−' + Math.abs(amount) : '+0'
         assert.ok(html.includes('<strong>' + sign + ' ' + stat + '</strong>'))
-        assert.ok(html.includes(fitted === choice ? to + ' on your bot' : from + ' → ' + to))
+        assert.ok(html.includes(fitted === choice ? 'Already equipped' : from + ' → ' + to))
         const cue = shopComparisons[shelf.id].lines[choice][fitted] || readerCues[shelf.id][choice]
         assert.equal(cue.text, readPart(shelf.id, choice, fitted))
       }
@@ -705,4 +721,160 @@ test('new finals share Goldcap’s purse and unfinished original cups keep their
   checkpoint(store, bought.cup, match)
   assert.equal(interruptedTick(store, bought.cup), 1)
   assert.equal(interruptedTick(store, fresh), null)
+})
+
+test('every part raises its one advertised axis in every body and fight style', async () => {
+  const { modes, frames, partGain, comparePart, withPart, tradePart, stats } = await import('../js/catalog.js')
+  const { rating } = await import('../js/radar.js')
+  for (const chassis of frames.keys()) for (const mode of modes.keys()) {
+    const build = { ...bareBuild(chassis), mode }
+    assert.deepEqual(rating(build), rating({ ...build, mode: (mode + 1) % modes.length }))
+    for (const [axis, { id }] of slots.entries()) for (const [index, item] of parts[id].entries()) {
+      const fitted = withPart(build, id, index)
+      assert.equal(fitted.mode, mode)
+      assert.equal(cost(fitted), item.price)
+      assert.equal(partGain(id, index), id === 'weapon' ? item.gain : item.price)
+      assert.equal(comparePart(id, index, -1, chassis).to, Math.round(rating(fitted)[axis] * 100))
+      const gain = rating(fitted).map((value, i) => Math.round((value - rating(build)[i]) * 100))
+      assert.deepEqual(gain, slots.map((_, i) => i === axis ? partGain(id, index) : 0))
+    }
+    const byProperty = { brain: s => s.tempo, motor: s => s.speed, cell: s => s.capacity,
+      shell: s => s.hp / (1 - s.armor), lens: s => s.aim, weapon: s => s.tool.power }
+    for (const { id } of slots) {
+      const choices = [-1, ...parts[id].keys()].sort((a, b) => partGain(id, a) - partGain(id, b))
+      const values = choices.map(i => byProperty[id](stats(withPart(build, id, i))))
+      assert.ok(values.slice(1).every((value, i) => value > values[i]), id)
+    }
+  }
+  const fitted = { ...bareBuild(), weapon: 2, mode: 2 }
+  const swap = tradePart(fitted, 'weapon', 2, 3, 32)
+  assert.equal(cost(swap), 32)
+  assert.equal(swap.mode, 2)
+  assert.equal(tradePart(swap, 'weapon', 2, 1, 32), null)
+  assert.equal(tradePart(fitted, 'weapon', 2, 3, 31), null)
+  assert.equal(cost(tradePart(fitted, 'weapon', 2, 0, 32)), 10)
+})
+
+test('an unarmed fighter can change tactics for free and resume the saved fighting style', async () => {
+  const cup = freshCup(), rows = new Map()
+  const store = { getItem: k => rows.get(k), setItem: (k,v) => rows.set(k,v) }
+  const { garageReceipts } = await import('../js/progress.js')
+  const { cup: changed } = garageReceipts(store)(cup, build => ({ ...build, mode: 3 }))
+  assert.equal(cost(changed.build), 0)
+  assert.equal(readCup(store).build.mode, 3)
+  const bout = createMatch(changed.build, rounds[0].build, roundSeed(0))
+  step(bout)
+  checkpoint(store, changed, bout)
+  assert.equal(interruptedTick(store, cup), null)
+  assert.equal(interruptedTick(store, changed), 1)
+  assert.equal(raceResume(store, null).findMatch(cup).build.mode, 3)
+})
+
+test('an empty battery forces a vulnerable drive to the marked corner and a timed swap', async () => {
+  const guard = { ...bareBuild(3), cell: 1, mode: 2 }
+  const bout = createMatch(guard, { ...starter, weapon: 3, mode: 2 })
+  const [bot, rival] = bout.robots
+  Object.assign(bot, { energy: 0, x: -0.25, z: 0.55 })
+  rival.cooldown = 20
+  const hits = new Set()
+  const visible = new Set()
+  let arrival, ready
+  let lastProgress = 0
+  for (let i = 0; i < 250 && !ready; i++) {
+    const phase = bot.swapping ? 'swapping' : 'travel'
+    if (!hits.has(phase) && bot.rest && bot.energy === 0) {
+      // Aim along the bot's current lane. Even the Guard style is exposed here.
+      bout.beams.push({
+        id: ++bout.shotId,
+        side: 1,
+        x: bot.x + 1,
+        z: bot.z,
+        tx: bot.x - 1,
+        tz: bot.z,
+        start: bout.time,
+        end: bout.time + STEP,
+        height: 0.8
+      })
+    }
+    step(bout)
+    const label = pitPhase(bot, bout)
+    visible.add(label)
+    if (label === 'swap') {
+      const progress = swapProgress(bot)
+      assert.ok(progress >= lastProgress && progress <= 1)
+      lastProgress = progress
+    }
+    if (bout.events.some((e) => e.side === 1 && e.kind === 'hit')) hits.add(phase)
+    if (bout.events.some((e) => e.kind === 'swap' && e.side === 0)) {
+      assert.equal(label, 'swap')
+      assert.ok(Math.hypot(bot.prevX - bot.pitX, bot.prevZ) <= 0.53)
+      assert.equal(arrival, undefined)
+      arrival = bout.tick
+    }
+    if (bot.rest) {
+      assert.equal(bot.guard, 0)
+      assert.equal(bot.charge, 0)
+      assert.equal(bot.inReach, false)
+      if (!bot.swapping) assert.equal(bot.energy, 0)
+    }
+    if (bout.events.some((e) => e.kind === 'ready' && e.side === 0)) ready = bout.tick
+  }
+  assert.deepEqual(hits, new Set(['travel', 'swapping']))
+  assert.deepEqual([...visible], ['empty', 'swap', 'ready'])
+  assert.ok(lastProgress > .9)
+  assert.equal(pitPhase(bot, { ...bout, time: bout.time + 1 }), '')
+  assert.ok(arrival > 1)
+  assert.equal(ready - arrival, Math.ceil(bot.s.swapSeconds / STEP))
+  assert.equal(bot.energy, bot.s.capacity)
+  assert.equal(bot.rests, 1)
+  assert.equal(bot.blocks, 0)
+})
+
+test('each range sells six increasing hit strengths and melee pays for its shorter reach', async () => {
+  const { weaponRange, partGain, strikeForce } = await import('../js/catalog.js')
+  const baseline = { ...starter, mode: 0 }
+  const groups = ['close', 'long'].map((range) =>
+    Array.from(parts.weapon.keys())
+      .filter((i) => weaponRange(i) === range)
+      .sort((a, b) => parts.weapon[a].price - parts.weapon[b].price)
+  )
+  function hit(id) {
+    const build = { ...baseline, weapon: id },
+      s = stats(build)
+    return strikeForce(build, s) * s.tool.power
+  }
+  for (const group of groups) {
+    assert.equal(group.length, 6)
+    for (let i = 1; i < group.length; i++) {
+      assert.ok(parts.weapon[group[i]].price > parts.weapon[group[i - 1]].price)
+      assert.ok(partGain('weapon', group[i]) > partGain('weapon', group[i - 1]))
+      assert.ok(hit(group[i]) > hit(group[i - 1]))
+    }
+  }
+  const [close, long] = groups
+  for (const near of close)
+    for (const far of long) {
+      assert.ok(parts.weapon[near].reach < parts.weapon[far].reach)
+      assert.ok(hit(near) > hit(far))
+    }
+  assert.ok(parts.weapon[close[0]].price < parts.weapon[long[0]].price)
+  assert.ok(parts.weapon[close.at(-1)].price < parts.weapon[long.at(-1)].price)
+})
+
+test('the losing corner names the rival, measures open hits and points to an upgrade the bot can fit', async () => {
+  const { cornerLesson } = await import('../js/coach.js')
+  const build = { chassis: 3, brain: 2, motor: 1, cell: 2, shell: 2, lens: 0, weapon: 3, mode: 2 }
+  const m = duel(build, 1)
+  assert.equal(m.winner, 1)
+  assert.equal(m.robots[1].openHits, 6)
+  const lesson = cornerLesson(m, 'Knuckle', 'Whirl')
+  assert.match(lesson.why, /Whirl landed 6 hits while Knuckle needed a new battery/)
+  assert.equal(lesson.stat, 'cell')
+  assert.match(lesson.next, /bigger battery/)
+  // If the same observation is made with the biggest pack, the advice must
+  // send the player to a shelf that still offers an upgrade.
+  m.robots[0].build.cell = parts.cell.length - 1
+  const capped = cornerLesson(m, 'Knuckle', 'Whirl')
+  assert.equal(capped.why, lesson.why)
+  assert.notEqual(capped.stat, 'cell')
 })

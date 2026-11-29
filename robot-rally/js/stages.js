@@ -38,7 +38,7 @@ function deckMap(arena) {
     grain.data[i + 3] = 255
   }
   tile.putImageData(grain, 0, 0)
-  ctx.fillStyle = arena ? '#464e53' : '#646d71'
+  ctx.fillStyle = arena ? '#48535f' : '#586572'
   ctx.fillRect(0, 0, size, size)
   ctx.globalAlpha = arena ? 0.079 : 0.091
   ctx.fillStyle = ctx.createPattern(tile.canvas, 'repeat')
@@ -75,9 +75,9 @@ function deckMap(arena) {
     circle(radius - 0.0038, 'rgba(255,255,244,0.64)', 0.0026)
   }
   if (arena) {
-    const teal = '#52998e',
-      orange = '#c47b46',
-      white = '#a4aaa7'
+    const teal = '#65a4ce',
+      orange = '#e56c3b',
+      white = '#c7cdd0'
     const polygon = (vertices, color) => {
       ctx.beginPath()
       vertices.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
@@ -203,53 +203,40 @@ function deckMap(arena) {
       }
       ctx.restore()
     }
-    // Opposing chevrons and the faceted bolt head form the cup's field mark.
-    // Paint remains muted beneath the robots and the score depends on no text.
-    ctx.beginPath()
-    for (let i = 0; i < 6; i++) {
-      const a = ((i + 0.5) * TAU) / 6
-      if (!i) ctx.moveTo(0.201 * Math.cos(a), 0.201 * Math.sin(a))
-      else ctx.lineTo(0.201 * Math.cos(a), 0.201 * Math.sin(a))
+    // Broad stencilled lettering remains legible in the overhead replay.
+    // The ring insignia is unlit paint, so hit flashes read against it.
+    ctx.save()
+    ctx.rotate(-Math.PI / 2)
+    ctx.transform(1,0,-.16,1,0,0)
+    ctx.scale(.001,.001)
+    ctx.font = '900 150px Impact, "Arial Narrow", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#9aa5ae'
+    ctx.fillText('BOLT', 0, -55, 448)
+    ctx.fillStyle = '#c3865e'
+    ctx.fillText('CUP', 0, 68, 377)
+    ctx.restore()
+    for (const side of [-1,1]) for (let k=0;k<7;k++) {
+      const x = side*(.681 + k*.022)
+      segment(x,-.06, x+side*.016,-.039, 'rgba(213,221,225,.48)', .008)
+      segment(x,.06, x+side*.016,.039, 'rgba(213,221,225,.48)', .008)
     }
-    ctx.closePath()
-    ctx.strokeStyle = 'rgba(84,103,91,.57)'
-    ctx.lineWidth = 0.012
-    ctx.stroke()
-    polygon(
-      [
-        [-0.133, 0.002],
-        [-0.075, -0.101],
-        [0.006, -0.101],
-        [-0.046, -0.016],
-        [-0.098, 0.069]
-      ],
-      '#719186'
-    )
-    polygon(
-      [
-        [0.133, -0.002],
-        [0.075, 0.101],
-        [-0.006, 0.101],
-        [0.046, 0.016],
-        [0.098, -0.069]
-      ],
-      '#a38d71'
-    )
-    polygon(
-      [
-        [0.035, -0.128],
-        [-0.063, 0.015],
-        [-0.005, 0.008],
-        [-0.036, 0.129],
-        [0.07, -0.024],
-        [0.012, -0.017]
-      ],
-      '#60766c'
-    )
-    ctx.setLineDash([0.028, 0.025])
-    segment(0, -0.844, 0, -0.23, 'rgba(69,88,80,.45)', 0.0045)
-    segment(0, 0.23, 0, 0.844, 'rgba(69,88,80,.45)', 0.0045)
-    ctx.setLineDash([])
+    for (const s of [-1, 1]) {
+      ctx.save()
+      ctx.translate(s * .68, 0)
+      ctx.strokeStyle = s < 0 ? teal : orange
+      ctx.fillStyle = '#26303b'
+      ctx.lineWidth = .009
+      ctx.fillRect(-.093, -.085, .186, .17)
+      ctx.strokeRect(-.093, -.085, .186, .17)
+      ctx.strokeStyle = white
+      ctx.strokeRect(-.048, -.026, .084, .045)
+      ctx.fillStyle = white
+      ctx.fillRect(.037, -.014, .012, .021)
+      for (let i = 0; i < 3; i++) ctx.fillRect(-.04 + i*.024, -.019, .017, .032)
+      ctx.restore()
+    }
     // The well-worn middle has paired rubber arcs where a wheel locked up.
     // Individual scratches cut through the court paint, catching a fine edge.
     ctx.lineCap = 'round'
@@ -580,12 +567,12 @@ function makeStage(arena) {
   const depth = arena ? 0.36 : 0.255
   const segments = arena ? 112 : 80
   const finish = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
-  const enamel = arena ? finish('#737f78', 0.36, 0.18) : finish('#363e41', 0.54, 0.49)
+  const enamel = arena ? finish('#505d6a', 0.36, 0.18) : finish('#363e41', 0.54, 0.49)
   const silver = finish(arena ? '#a3aba1' : '#8a9494', 0.34, 0.57)
   const rubber = finish('#354546', 0.86, 0.1)
-  const petrol = finish('#387269', 0.43, 0.32)
+  const petrol = finish('#46576c', 0.43, 0.32)
   const groove = finish('#263b3b', 0.59, 0.24)
-  const amber = finish('#d79345', 0.4, 0.22)
+  const amber = finish('#d37744', 0.4, 0.22)
   const housing = [],
     fittings = [],
     sourceShapes = new Set(),
@@ -750,9 +737,9 @@ function makeStage(arena) {
   if (arena) {
     const armour = finish('#455657', 0.56, 0.38),
       pad = finish('#293537', 0.87, 0.07)
-    const yellow = finish('#d7a93b', 0.53, 0.21),
-      teamTeal = finish('#3a9d92', 0.46, 0.22)
-    const teamOrange = finish('#ca7950', 0.46, 0.23)
+    const yellow = finish('#e8a744', 0.53, 0.21),
+      teamTeal = finish('#558fb9', 0.46, 0.22)
+    const teamOrange = finish('#db6832', 0.46, 0.23)
     ringFinishes.push(armour, pad, yellow, teamTeal, teamOrange)
     combatFittings(
       (geometry, material, x, y, z, angle, emission = 0) => {
@@ -776,6 +763,53 @@ function makeStage(arena) {
     hardware('Timing pod caps', new THREE.CylinderGeometry(0.091, 0.108, 0.045, 12), amber, six, (object, angle) =>
       bandPos(object, angle + 0.24, radius + 0.12, -depth + 0.12)
     )
+  }
+  if (arena) {
+    // Cable spans and turnbuckles all enter the existing hardware batch.
+    // Slender ropes stay below eye level even on the small chassis.
+    const span = new THREE.CylinderGeometry(1, 1, 1, 7)
+    const a = new THREE.Vector3(),
+      b = new THREE.Vector3(),
+      axis = new THREE.Vector3(0, 1, 0)
+    function cable(start, end, gauge, material) {
+      a.fromArray(start)
+      b.fromArray(end).sub(a)
+      const length = b.length()
+      dummy.position.copy(a).addScaledVector(b, 0.5)
+      dummy.quaternion.setFromUnitVectors(axis, b.divideScalar(length))
+      dummy.scale.set(gauge, length, gauge)
+      dummy.updateMatrix()
+      surface(fittings, span, material, dummy.matrix.clone())
+    }
+    const cornerPad = new THREE.BoxGeometry(0.14, 0.35, 0.19)
+    const foot = new THREE.BoxGeometry(0.25, 0.027, 0.28)
+    const at = (angle, radius, y) => [Math.sin(angle) * radius, y, Math.cos(angle) * radius]
+    for (let i = 0; i < 8; i++) {
+      const angle = ((i + 0.5) * TAU) / 8,
+        next = angle + TAU / 8,
+        radius = 4.44
+      const team = i < 4 ? amber : petrol
+      cable(at(angle, radius, -0.1), at(angle, radius, 0.73), 0.047, silver)
+      dummy.rotation.set(0, angle, 0)
+      dummy.scale.set(1, 1, 1)
+      dummy.position.fromArray(at(angle, radius, 0.212))
+      dummy.updateMatrix()
+      surface(fittings, foot, groove, dummy.matrix.clone())
+      dummy.position.fromArray(at(angle, radius - 0.057, 0.574))
+      dummy.updateMatrix()
+      surface(fittings, cornerPad, team, dummy.matrix.clone())
+      for (const [level, material] of [
+        [0.37, groove],
+        [0.53, silver],
+        [0.695, team]
+      ]) {
+        const start = at(angle, radius, level),
+          end = at(next, radius, level)
+        const middle = [(start[0] + end[0]) * 0.5, level - 0.034, (start[2] + end[2]) * 0.5]
+        cable(start, middle, 0.016, material)
+        cable(middle, end, 0.016, material)
+      }
+    }
   }
   // The enclosure and fixed fittings never move relative to one another.
   // Separate the two draws so tiny fasteners keep their original shadow flags.

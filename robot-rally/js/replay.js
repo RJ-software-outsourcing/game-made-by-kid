@@ -1,5 +1,4 @@
-import { rounds } from './catalog.js'
-import { createMatch, step, STEP, roundSeed, ORIGINAL_REFILL_RULES } from './match.js'
+import { createMatch, step, STEP, rivalBuild, roundSeed, partsForRules, ORIGINAL_REFILL_RULES } from './match.js'
 import { endurancePercent } from './endurance.js'
 
 // Keep only event metadata. Replaying the seeded simulation avoids a video
@@ -34,10 +33,11 @@ export function replayMoment(original, moment, seed) {
 // most 2.6 seconds. Dragging backwards never touches the formal match record.
 const copyState = (m) => ({
   ...m,
+  beams: m.beams.map(beam => ({ ...beam })),
   waves: m.waves.map((wave) => ({ ...wave })),
   shots: m.shots.map((shot) => ({ ...shot })),
   events: m.events.map((event) => ({ ...event })),
-  robots: m.robots.map((robot) => ({ ...robot, previousPose: { ...robot.previousPose } }))
+  robots: m.robots.map((robot) => ({ ...robot, lastImpact: { ...robot.lastImpact }, previousPose: { ...robot.previousPose } }))
 })
 export function seekMoment(clip, requested, visit) {
   const tick = Math.max(clip.start, Math.min(clip.until, Math.round(requested)))
@@ -61,16 +61,17 @@ export function explainMoment(moment, rival, own = 'Your bot') {
   if (moment.flanking) return attacker + ' got around the shield!'
   if (moment.kind === 'miss') {
     if (moment.evaded)
-      return defender + ' dodged ' + attacker + '’s ' + (moment.weapon === 2 ? 'bubble!' : 'swing!')
+      return defender + ' dodged ' + attacker + '’s ' + (moment.weapon === 2 ? 'rocket!' : 'swing!')
     if (moment.outOfReach) return attacker + ' swung. ' + defender + ' was out of reach.'
     return attacker + ' missed ' + defender + '.'
   }
   if (moment.weapon === 2)
     return (
-      attacker + ' hit ' + defender + ' with a bubble' + (moment.travel >= 1.55 ? ' from far away!' : '.')
+      attacker + ' hit ' + defender + ' with a rocket' + (moment.travel >= 1.55 ? ' from far away!' : '.')
     )
-  if (moment.weapon === 3) return 'The ring from ' + attacker + ' reached ' + defender + '.'
-  if (moment.weapon === 1) return attacker + ' swept in with its brush.'
+  if (moment.weapon === 3) return attacker + (moment.beamId ? ' landed a laser hit on ' : ' sent a wave into ') + defender + '.'
+  if (moment.weapon === 1 && moment.cornerRules) return attacker + ' swung the hammer into ' + defender + '.'
+  if (moment.weapon === 1) return attacker + ' swept in with its disc.'
   return attacker + ' landed a close bump.'
 }
 
@@ -86,7 +87,9 @@ export function findMatchMoment(match) {
 }
 
 export function recordedHighlight(record, stage) {
-  const final = createMatch(record.build, rounds[stage].build, roundSeed(stage), record.rules ?? ORIGINAL_REFILL_RULES)
+  const rules = record.rules ?? ORIGINAL_REFILL_RULES
+  if (!partsForRules(record.build, rules)) return null
+  const final = createMatch(record.build, rivalBuild(stage, rules), roundSeed(stage), rules)
   const contacts = []
   while (final.winner === null) {
     step(final)

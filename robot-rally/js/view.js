@@ -1,3 +1,5 @@
+import { factoryAngles, factoryView } from './factory-plates.js'
+import { weaponKind } from './catalog.js'
 import * as T from '../vendor/three.module.js'
 import { frames } from './catalog.js'
 import { BodyCards } from './body-cards.js'
@@ -5,11 +7,13 @@ import { createRobot } from './robot.js'
 import { WorkshopCamera } from './workshop-camera.js'
 import { createWorkshopFinish, createArenaFinish } from './workshop-finish.js'
 import { workshopProbe } from './workshop-light.js'
+import { addWorkshopSpotlight } from './workshop-spotlight.js'
 import { assembleHall } from './hall.js'
 import { ringsideLift } from './ringside.js'
 import { groundContact, contactTexture, landedContact } from './ground-contact.js'
 import { fallSupport } from './knockdown.js'
 import { HeadLabels } from './head-labels.js'
+import { createBatteryStations } from './battery-stations.js'
 import { framePortrait } from './model-outline.js'
 import { ToolRange } from './tool-range.js'
 import { WeaponEffects } from './weapon-fx.js'
@@ -24,14 +28,14 @@ import { createGuardPanels } from './guard-panel.js'
 import { LensField, verticalLensAngle } from './lens-field.js'
 import { TireMarks } from './tire-marks.js'
 import { palmHeight, contactPoint, bodyImpactHeight } from './bumper-contact.js'
-import { STEP } from './match.js'
+import { STEP, fightPace } from './match.js'
 
 export const cameras = ['Ringside', 'Chase', 'Overhead', 'Orbit', 'Bot cam']
-function lightScene(env, shadowExtent = 0) {
+function lightScene(env, shadowExtent = 0, keyIntensity = 2.33) {
   const s = new T.Scene()
   s.environment = env
-  s.add(new T.HemisphereLight(0xfff5de, 0x748d8e, 1.08))
-  const key = new T.DirectionalLight(0xffead4, 2.05)
+  s.add(new T.HemisphereLight(0xddedff, 0x596679, .98))
+  const key = new T.DirectionalLight(0xffe4cc, keyIntensity)
   key.position.set(-3, 6, 4)
   s.add(key)
   if (shadowExtent) {
@@ -51,7 +55,7 @@ function lightScene(env, shadowExtent = 0) {
     key.shadow.needsUpdate = true
     s.userData.key = key
   }
-  const rim = new T.DirectionalLight(0xc4eae6, 1.25)
+  const rim = new T.DirectionalLight(0x9bc8ff, 1.77)
   rim.position.set(3, 4, -4)
   s.add(rim)
   return s
@@ -171,9 +175,16 @@ export class View {
     })
     this.workshopFinish = createWorkshopFinish()
     this.arenaFinish = createArenaFinish()
+    this.workshopFinish.userData.factoryPrintReady?.then(loaded => {
+      if (!loaded) return
+      this.bodyCards.lightingChanged()
+      this.portraitDirty = this.resizePending = true
+      this.invalidate()
+    })
     env = unpackStudio(env, r)
     this.env = env
-    this.shop = lightScene(this.env, 2.1)
+    this.shop = lightScene(this.env, 0, .72)
+    this.hazeTime = addWorkshopSpotlight(this.shop)
     this.scout = lightScene(this.env)
     this.arena = lightScene(this.env, 4.4)
     this.shop.add(createPodium().group)
@@ -367,7 +378,11 @@ export class View {
     if (this.previewSlot === slot) return
     this.previewSlot = slot
     this.workshopCamera.reset()
-    if (!slot) this.focusMarker.hidden = true
+    if (!slot) {
+      this.focusMarker.hidden = true
+      this.angle = Math.atan2(2.5,4.53) - factoryAngles[this.garageChassis ?? 0].yaw
+      this.spinRemaining = 0
+    }
     this.wakeShop()
   }
   frameWorkbench(dt, now, spread) {
@@ -383,12 +398,13 @@ export class View {
       this.player.group.localToWorld(this.focusPoint)
     }
     if (blend > 0) this.shopTarget.lerp(this.focusPoint, blend * 0.4)
-    const dolly = (1 - 0.07 * blend) * Math.max(1, 0.99 / this.shopCam.aspect)
+    const smallTurntable = this.width < 620 && this.shopCam.aspect > 1.25
+    const dolly = (smallTurntable ? .85 : 1) * (1 - 0.07 * blend) * Math.max(1, 0.99 / this.shopCam.aspect)
     const lift = this.previewSlot === 'brain' ? 1.5 : this.previewSlot === 'motor' ? -0.35 : 0
     this.shopCam.position
       .set(
         (2.5 + spread * 0.69) * dolly,
-        (1.01 + lift * blend + spread * 0.53) * dolly,
+        (5.17 * Math.tan(factoryAngles[this.garageChassis ?? 0].lift) + lift * blend + spread * 0.53) * dolly,
         (4.53 + spread * 1.37) * dolly
       )
       .add(this.shopTarget)
@@ -459,7 +475,13 @@ export class View {
   setRobots(build, round, champion = this.champion) {
     this.shopActivity = performance.now()
     this.champion = champion
-    this.garageEyeHeight = frames[build.chassis ?? 0].center
+    const chassis = build.chassis ?? 0
+    if (this.garageChassis !== chassis) {
+      this.garageChassis = chassis
+      this.angle = Math.atan2(2.5,4.53) - factoryAngles[chassis].yaw
+      this.spinRemaining = 0
+    }
+    this.garageEyeHeight = frames[chassis].center
     if (champion && !this.trophy) {
       this.trophy = createTrophy()
       this.trophy.group.scale.setScalar(0.8)
@@ -491,7 +513,7 @@ export class View {
     this.player.group.rotation.x = this.enemy.group.rotation.x = 0
     this.player.group.position.set(0, 0, 0)
     this.enemy.group.position.set(0, 0, 0)
-    this.enemy.group.rotation.y = -0.32
+    this.enemy.group.rotation.y = 0
     this.invalidate()
   }
   *assembleArena() {
@@ -500,8 +522,10 @@ export class View {
     this.audience = createAudience()
     this.guardPanels = createGuardPanels()
     this.scuffs = new TireMarks()
-    this.arena.add(this.floor.group, this.audience.group, this.guardPanels.mesh, this.scuffs.mesh)
-    this.arena.background = new T.Color('#344a43')
+    this.batteryStations = createBatteryStations()
+    this.arena.add(this.floor.group, this.audience.group, this.guardPanels.mesh, this.scuffs.mesh, this.batteryStations.mesh)
+    this.arena.background = new T.Color('#101727')
+    this.arena.fog = new T.FogExp2(0x132033,.055)
     yield
     this.hall = yield* assembleHall()
     this.arena.add(this.hall.group)
@@ -610,8 +634,8 @@ export class View {
     this.hall.resetShow()
     this.scuffs.clear()
     this.weaponEffects.clear()
-    this.player.setFinishMaterial(this.arenaFinish, this.arenaFinish)
-    this.enemy.setFinishMaterial(this.arenaFinish, this.arenaFinish)
+    this.player.setFinishMaterial(this.workshopFinish, this.arenaFinish)
+    this.enemy.setFinishMaterial(this.workshopFinish, this.arenaFinish)
     this.arena.add(this.player.group, this.enemy.group)
     this.fx.clear()
     this.resizePending = true
@@ -704,21 +728,18 @@ export class View {
     return cameras[this.cam]
   }
   event(e) {
+    if (e.kind === 'beamFire') {
+      const contact = this.match.events.find(hit => hit.beamId === e.beamId && (hit.kind === 'hit' || hit.kind === 'guard'))
+      this.weaponEffects.fire(e, this.match.time, contact)
+    }
     if (e.kind === 'wave') this.weaponEffects.wave(e, this.match.time)
     if (e.flight) this.weaponEffects.arrive(e, this.match.time, !this.reduced)
     if (e.kind !== 'hit' && e.kind !== 'guard') return
     if (this.reduced) return
     if (e.flanking || e.reply > 0 || e.damage >= 15) this.hall.impactRails(this.match.time)
     this.cheer = e.kind === 'guard' || e.flanking ? 1 : 0.52
-    if (e.kind === 'guard' || e.weapon < 2 || e.weapon === undefined)
-      this.fx.spawn(
-        e.x,
-        e.z,
-        e.kind === 'guard',
-        e.heading,
-        T.MathUtils.clamp((e.damage ?? 12) / 14, 0.56, 1.5),
-        e.y
-      )
+    const force = T.MathUtils.clamp((e.damage ?? 12) / 14, .56, 1.5)
+    this.fx.spawn(e.x, e.z, e.kind === 'guard', e.heading, e.weapon === 2 ? force * 1.25 : force, e.y)
   }
   panFor(fighter) {
     if (this.cam === 4 && fighter === this.match?.robots[this.onboardSide]) return 0
@@ -809,11 +830,9 @@ export class View {
       this.portraitCanvas.width = pw
       this.portraitCanvas.height = ph
       this.scoutCam.aspect = pw / ph
-      this.scoutCam.position.set(0.8, 1.58, 4.32)
-      this.scoutCam.lookAt(0, 1, 0)
-      this.scoutCam.clearViewOffset()
-      this.scoutCam.updateProjectionMatrix()
-      this.enemy.update({ time: 1.2 })
+      const theirChassis = this.round.build.chassis ?? 0
+      factoryView(this.scoutCam, theirChassis, frames[theirChassis].center)
+      this.enemy.update({time: 1.25})
       framePortrait(this.enemy, this.scoutCam, pw, ph)
       this.snapshotScout(this.scoutCam, this.portraitCanvas)
       this.portraitDirty = false
@@ -879,6 +898,7 @@ export class View {
       this.shopShadow.rotation.y = this.angle
       this.player.group.rotation.y = this.angle
       const t = this.reduced ? 0 : now / 1000
+      if (!this.reduced && !this.frozen) this.hazeTime.value += dt
       this.assembly = this.reduced ? 0 : Math.max(0, this.assembly - dt * 2.4)
       if (this.trophy) this.trophy.group.visible = this.champion
       this.player.update({
@@ -990,7 +1010,7 @@ export class View {
       const charge = T.MathUtils.lerp(pose.charge, p.charge, alpha)
       let fire = Math.min(1, strike * 1.27),
         toolContact = null
-      if (p.build.weapon < 2) {
+      if (weaponKind(p.build.weapon) < 2) {
         if (p.charge > 0 && strike < 0.01) {
           this.reachPreview ??= { kind: 'hit' }
           this.reachPreview.kind = opponent.guard ? 'guard' : 'hit'
@@ -999,10 +1019,14 @@ export class View {
           fire = Math.max(fire, 0.63 * (1 - T.MathUtils.smoothstep(charge, 0, 0.14)))
         } else if (fire > 0) toolContact = this.palmTarget.set(p.palmX, p.palmY, p.palmZ)
       }
-      this.toolAim.set(opponent.x, bodyImpactHeight(opponent.build), opponent.z)
-      if (p.build.weapon === 2) {
+      this.toolAim.set(opponent.x, bodyImpactHeight(opponent.build, !!opponent.s.cornerBattery), opponent.z)
+      if (weaponKind(p.build.weapon) === 2) {
         const shot = m.shots.find((s) => s.side === i && time - s.start < 0.21)
         if (shot) this.toolAim.set(shot.tx, shot.height, shot.tz)
+      }
+      if (weaponKind(p.build.weapon) === 3) {
+        const beam = m.beams?.find((entry) => entry.side === i)
+        if (beam) this.toolAim.set(beam.tx,beam.height ?? this.toolAim.y,beam.tz)
       }
       const lateral = (p.x - p.prevX) * Math.cos(body) - (p.z - p.prevZ) * Math.sin(body)
       const impact = p.lastImpact
@@ -1055,17 +1079,28 @@ export class View {
     this.nextTarget.set(midX, 0.93, midZ)
     const drifting = !this.reduced && !this.frozen && !this.replayPaused && !this.holdingArena && m.time > 0
     if (this.cam === 0) {
-      if (drifting) this.ringsideYaw += dt * 0.105
+      const narrow = this.arenaCam.aspect < .8
+      if (narrow) {
+        // A three-quarter view puts some of the separation up the screen. A
+        // side-on camera on a phone otherwise backs through the grandstand.
+        const bearing = Math.atan2(rival.x - own.x, rival.z - own.z) - .53
+        const turn = .5 * Math.atan2(Math.sin(2 * (bearing - this.ringsideYaw)), Math.cos(2 * (bearing - this.ringsideYaw)))
+        if (this.cameraSnap) this.ringsideYaw += turn
+        else if (drifting) this.ringsideYaw += turn * (1 - Math.exp(-dt * 3))
+      } else if (drifting) this.ringsideYaw += dt * .105
       // Look down over the terraces, then settle at the rail before "Go".
       // A camera gesture takes ownership even while the clock is stopped.
       const opening = this.reduced ? 0 : T.MathUtils.smoothstep(this.openingTime, .48, 2.3)
       const yaw = this.ringsideYaw + opening * .21
-      const radius = distance * (1.07 + opening * .13)
+      const sideways = Math.abs((rival.x - own.x) * Math.cos(yaw) - (rival.z - own.z) * Math.sin(yaw))
+      const radius = narrow
+        ? Math.max(4 + dist * .37, this.fitArenaWidth(sideways + 1.4)) * (1 + opening * .08)
+        : distance * (1.07 + opening * .13)
       const lift = ringsideLift(rival.x - own.x, rival.z - own.z, yaw)
       this.ringsideLift = this.cameraSnap ? lift : T.MathUtils.damp(this.ringsideLift, lift, 3.5, dt)
       this.nextCamera.set(
         midX + radius * Math.sin(yaw),
-        1.95 + dist * 0.18 + this.ringsideLift + opening * 1.25,
+        (narrow ? .9 + radius * .5 : 1.95 + dist * .18) + this.ringsideLift + opening * 1.25,
         midZ + radius * Math.cos(yaw)
       )
     } else if (this.cam === 1) {
@@ -1154,6 +1189,7 @@ export class View {
     if (this.leanShadows && this.arena.userData.key.shadow.needsUpdate)
       for (const { proxy } of this.shadowModels) proxy.update()
     this.weaponEffects.update(m, time, this.player, this.enemy)
+    this.batteryStations.update(m, this.reduced)
     this.guardPanels.update(m, alpha)
     if (m.winner !== null) this.guardPanels.mesh.visible = false
     this.scuffs.show(time, this.quality >= 0.7)
@@ -1165,7 +1201,7 @@ export class View {
       }
       this.cheer = 0
     }
-    this.fx.update(this.replayPaused ? 0 : dt * this.replaySpeed, this.arenaCam)
+    this.fx.update(this.replayPaused ? 0 : dt * this.replaySpeed * fightPace(m.rules), this.arenaCam)
     this.renderer.render(this.arena, this.arenaCam)
     this.headLabels.update(
       m,

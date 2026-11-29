@@ -114,6 +114,11 @@ export function powerKit(p, c, t) {
   const w = [0.415, 0.478, 0.398, 0.392, 0.511, 0.443][c],
     h = [0.29, 0.244, 0.304, 0.351, 0.239, 0.268][c]
   const d = [0.223, 0.245, 0.235, 0.205, 0.227, 0.263][c]
+  for (const side of [-1,1]) {
+    const x = side*w*.39
+    p.rod([x,-h*.37,-d*.41],[x,h*.43,-d*.41],.013,brass,metal,6)
+    p.block([x,h*.36,-d*.43],[.043,.033,.031],.004,graphite,soft)
+  }
   if (t === 0) {
     housing(p, c, 'single power cassette', [0, 0, -0.029], w, h, d, p.paint, lacquer)
     const rear = -0.029 - d * 0.5
@@ -291,6 +296,9 @@ export function motorKit(p, c, t, side, r, width) {
   }
   const w = width * widthFactor[c],
     half = w * 0.5
+  const hubFace = side * (half + .078)
+  // The radial unlock key makes the wheel rotation visible from ringside.
+  p.block([hubFace, r*.27, 0],[.012,r*.23,r*.11],.003,brass,metal)
   const tire = p.template(
     'race tire ' + [t, r, w].join(','),
     () =>
@@ -448,9 +456,8 @@ const padProfiles = [
   ]
 ]
 export function toolNose(p, c, t) {
-  const gunmetalBrush = '#48565c'
-  const prof = padProfiles[c],
-    n = spokeCounts[c]
+  const rotorSteel = '#667486'
+  const prof = padProfiles[c]
   if (t === 0) {
     facePlate(p, 'frame-specific ram ' + c, prof, [0, 0, 0.106], 0.102, p.paint, lacquer)
     facePlate(
@@ -463,6 +470,8 @@ export function toolNose(p, c, t) {
       soft
     )
     if (c === 2 || c === 3 || c === 5) {
+      for (const x of [-0.115, 0.115])
+        p.block([x, 0, 0.253], [0.034, 0.124, 0.019], 0.004, steel, metal, [0, 0, 0.145])
       p.ring([0, 0.002, 0.251], 0.072, 0.009, p.paint.coat, 'z', lacquer)
       p.cylinder([0, 0.002, 0.256], 0.034, 0.012, darkSteel, 'z', metal, 6)
     } else {
@@ -478,7 +487,7 @@ export function toolNose(p, c, t) {
     }
   } else if (t === 1) {
     const groups = 8 + (c % 3)
-    p.cylinder([0, 0, 0.142], 0.126, 0.089, gunmetalBrush, 'z', metal, c === 4 ? 10 : 16)
+    p.cylinder([0, 0, 0.142], 0.126, 0.089, rotorSteel, 'z', metal, c === 4 ? 10 : 16)
     p.cylinder([0, 0, 0.194], 0.16, 0.063, p.paint, 'z', lacquer, groups * 2)
     p.ring([0, 0, 0.228], 0.138, 0.012, steel, 'z', metal)
     for (let i = 0; i < groups; i++) {
@@ -486,61 +495,55 @@ export function toolNose(p, c, t) {
         cs = Math.cos(a),
         sn = Math.sin(a)
       p.rod([cs * 0.08, sn * 0.08, 0.221], [cs * 0.143, sn * 0.143, 0.237], 0.018, darkSteel, metal, 8)
-      for (let j = 0; j < (p.compact ? 2 : 3); j++) {
-        const offset = (j - 1) * 0.013,
-          x = 0.15 * cs - offset * sn,
-          y = 0.15 * sn + offset * cs
-        p.rod(
-          [x, y, 0.213],
-          [x + cs * 0.032 - sn * 0.021, y + sn * 0.032 + cs * 0.021, 0.278 + (i % 2) * 0.01],
-          0.01,
-          graphite,
-          soft,
-          6
-        )
-      }
+      // Interlocking, blunt impact shoes form the spinning disc.
+      p.block([cs * 0.154, sn * 0.154, 0.249], [0.096, 0.061, 0.072], 0.008, i % 2 ? steel : rotorSteel, metal, [
+        0,
+        0,
+        a + 0.34
+      ])
     }
     p.cylinder([0, 0, 0.253], 0.082, 0.094, steel, 'z', metal, c === 4 ? 8 : 12)
-    p.cylinder([0, 0, 0.298], 0.048, 0.013, gunmetalBrush, 'z', metal, 6)
+    p.cylinder([0, 0, 0.298], 0.048, 0.013, rotorSteel, 'z', metal, 6)
   } else if (t === 2) {
-    const wide = c === 2 || c === 5 ? 0.142 : 0.12
-    p.cylinder([0, 0, 0.144], wide, 0.142, p.paint, 'z', lacquer, [8, 12, 20, 12, 6, 24][c])
-    for (const s of [-1, 1])
-      p.rod([s * wide * 0.84, -0.015, 0.104], [s * 0.088, 0.017, 0.31], 0.02, p.paint.coat, metal, 10)
-    p.cylinder([0, 0, 0.238], 0.072, 0.151, graphite, 'z', soft, 16)
-    p.ring([0, 0, 0.303], 0.077, 0.013, steel, 'z', metal)
-    p.ring([0, 0, 0.352], c === 1 ? 0.119 : 0.105, 0.021, p.paint.coat, 'z', lacquer)
-    p.block([wide * 0.66, 0.076, 0.146], [0.059, 0.049, 0.111], 0.011, cyan, glass)
-  } else {
-    revolved(
-      p,
-      'resonator shell ' + c,
-      [
-        [0.034, 0],
-        [0.087, 0.027],
-        [0.103, 0.094],
-        [0.135, 0.148],
-        [0.18, 0.194],
-        [0.188, 0.213],
-        [0.165, 0.216],
-        [0.125, 0.168],
-        [0.082, 0.094],
-        [0.044, 0.056]
-      ],
-      [0, 0, 0.112],
-      [c === 1 ? 1.11 : 1, 1, c === 3 ? 0.89 : 1],
-      p.paint.coat,
-      metal,
-      [Math.PI / 2, 0, 0],
-      c === 4 ? 10 : 30
-    )
-    for (let i = 0; i < n; i++) {
-      const a = (tau * i) / n,
-        xc = Math.cos(a),
-        yc = Math.sin(a)
-      p.rod([0.077 * xc, 0.077 * yc, 0.118], [0.165 * xc, 0.165 * yc, 0.309], 0.017, p.paint, metal, 8)
+    // A rectangular launch pod has three deep sockets and a visible nose
+    // cone in each. Offset racks give it a distinct silhouette from the laser.
+    armorCowl(p, 'pod ' + c, [0, 0, 0.192], 0.341, 0.282, -0.119, 0.107, 0.129, 0.037, p.paint, porcelain)
+    p.block([0, 0.004, 0.31], [0.327, 0.194, 0.041], 0.011, graphite, metal)
+    for (const [x, y] of [
+      [-0.092, -0.029],
+      [0.092, -0.029],
+      [0, 0.046]
+    ]) {
+      p.cylinder([x, y, 0.328], 0.054, 0.068, steel, 'z', metal, 10)
+      p.cylinder([x, y, 0.361], 0.043, 0.015, graphite, 'z', soft, 10)
+      p.cylinder([x, y, 0.367], 0.024, 0.016, brass, 'z', metal, 8)
     }
-    p.ring([0, 0, 0.326], 0.177, 0.011, steel, 'z', metal)
-    p.cylinder([0, 0, 0.238], 0.033, 0.09, graphite, 'z', soft, 8)
+    for (const side of [-1, 1])
+      p.block([side * 0.164, 0.037, 0.184], [0.031, 0.044, 0.202], 0.004, darkSteel, metal)
+  } else {
+    // Exposed cooling ribs frame a single long focusing channel. The lens
+    // sits between flat steel rails, visibly unlike the short triple pod.
+    armorCowl(
+      p,
+      'laser breech ' + c,
+      [0, 0, 0.082],
+      0.242,
+      0.178,
+      -0.096,
+      0.09,
+      0.108,
+      0.038,
+      p.paint.coat,
+      metal
+    )
+    p.cylinder([0, 0, 0.205], 0.071, 0.221, graphite, 'z', metal, 10)
+    for (let i = 0; i < 4; i++)
+      p.cylinder([0, 0, 0.123 + i * 0.047], 0.101 - i * 0.005, 0.021, i % 2 ? brass : darkSteel, 'z', metal, 8)
+    for (const side of [-1, 1]) {
+      p.block([side * 0.09, 0.019, 0.227], [0.037, 0.087, 0.223], 0.007, p.paint, porcelain)
+      p.block([side * 0.089, 0.067, 0.237], [0.019, 0.012, 0.126], 0.002, cyan, lit)
+    }
+    p.cylinder([0, 0, 0.316], 0.061, 0.031, steel, 'z', metal, 10)
+    p.cylinder([0, 0, 0.333], 0.043, 0.007, '#aef7ff', 'z', lit, 10)
   }
 }

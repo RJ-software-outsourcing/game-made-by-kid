@@ -25,7 +25,13 @@ function card(game) {
 
   const icon = document.createElement('div')
   icon.className = 'icon'
-  icon.textContent = game.icon ?? '🎲'
+  if (game.iconImage) {
+    const portrait = document.createElement('img')
+    portrait.src = game.iconImage
+    portrait.width = portrait.height = 52
+    portrait.alt = ''
+    icon.append(portrait)
+  } else icon.textContent = game.icon ?? '🎲'
   const title = document.createElement('h2')
   title.textContent = game.title
   const desc = document.createElement('p')

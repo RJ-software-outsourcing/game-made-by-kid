@@ -1,5 +1,5 @@
 import { slots, parts, partFor, quoteSwap } from './catalog.js'
-import { createMatch, step } from './match.js'
+import { createMatch, step, CORNER_RULES } from './match.js'
 import { endurancePercent } from './endurance.js'
 
 const margin = (m) => m.robots[0].hp / m.robots[0].s.hp - m.robots[1].hp / m.robots[1].s.hp
@@ -13,7 +13,7 @@ export async function findPitTip(final, budget, cancelled = () => false) {
   const [own, rival] = final.robots
   const changes = []
   for (const { id } of slots) {
-    for (let choice = -1; choice < parts[id].length; choice++) {
+    for (let choice = -1; choice < (final.rules < CORNER_RULES ? 4 : parts[id].length); choice++) {
       if (choice === own.build[id]) continue
       const { delta } = quoteSwap(own.build, id, choice, budget)
       changes.push({ id, choice, delta })
@@ -34,7 +34,7 @@ export async function findPitTip(final, budget, cancelled = () => false) {
         build = quote.next
       }
       if (!build) continue
-      const trial = createMatch(build, rival.build, final.seed)
+      const trial = createMatch(build, rival.build, final.seed, final.rules)
       while (trial.winner === null) {
         step(trial)
         if (trial.tick % 64 === 0 && performance.now() - slice >= 3) {

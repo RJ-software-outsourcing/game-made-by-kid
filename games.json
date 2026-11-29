@@ -3,10 +3,10 @@
     {
       "id": "robot-rally",
       "title": "Bolt Cup · Robot Rally",
-      "description": "Build a little robot, scout your rival and battle for the Bolt Cup.",
+      "description": "Build a steel fighter, choose its fight style and enter the ring.",
       "path": "robot-rally/",
-      "icon": "🤖🏆",
-      "colors": ["#174f47", "#be8435"],
+      "iconImage": "robot-rally/art/icon-180.png",
+      "colors": ["#202a33", "#694821"],
       "controls": "Tap to build · Drag to turn"
     },
     {

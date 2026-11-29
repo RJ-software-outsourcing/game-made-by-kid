@@ -1,6 +1,6 @@
 import { paintById } from './palette.js'
-import { rounds, cupRound, slots, validBuild } from './catalog.js'
-import { TIME_LIMIT, STEP, roundSeed, MATCH_RULES, supportedRules } from './match.js'
+import { cupRound, slots, validBuild, normalizeBuild } from './catalog.js'
+import { rivalBuild, partsForRules, STEEL_RULES, TIME_LIMIT, STEP, roundSeed, MATCH_RULES, supportedRules } from './match.js'
 const key = 'robot-rally.interrupted.v1'
 const devicePrefix = 'robot-rally.race.v1.'
 
@@ -27,11 +27,16 @@ function parse(raw) {
 function tickFor(data, cup, allowWorkshopChanges = false) {
   if (!data || cup.champion || data.edition !== cup.edition || data.round !== cup.round) return null
   if (!supportedRules(data.rules) || data.seed !== roundSeed(cup.round)) return null
-  if (!slots.every((s) => data.rival?.[s.id] === rounds[cup.round].build[s.id])) return null
-  if ((data.rival?.chassis ?? 0) !== (rounds[cup.round].build.chassis ?? 0)) return null
+  const rival = rivalBuild(cup.round, data.rules)
+  if (!slots.every((s) => data.rival?.[s.id] === rival[s.id])) return null
+  if ((data.rival?.chassis ?? 0) !== (rival.chassis ?? 0)) return null
   if (!Number.isSafeInteger(data.tick) || data.tick < 0 || data.tick > Math.ceil(TIME_LIMIT / STEP))
     return null
+  const modern = data.rules >= STEEL_RULES
+  if (modern && data.rival.mode !== rival.mode) return null
   if (!validBuild(data.build, cupRound(cup).budget)) return null
+  if (!partsForRules(data.build, data.rules)) return null
+  if (!allowWorkshopChanges && normalizeBuild(data.build).mode !== cup.build.mode) return null
   if (!allowWorkshopChanges && !slots.every((s) => data.build[s.id] === cup.build[s.id])) return null
   if (!allowWorkshopChanges && (data.build.chassis ?? 0) !== (cup.build.chassis ?? 0)) return null
   return data.tick
@@ -55,7 +60,7 @@ export function checkpoint(storage, cup, match, source) {
 }
 function snapshot(data, tick) {
   const paint = paintById(data.paint)
-  return { tick, build: data.build, ...(paint ? { paint: paint[0] } : {}),
+  return { tick, build: normalizeBuild(data.build), ...(paint ? { paint: paint[0] } : {}),
     ...(data.rules !== MATCH_RULES ? { rules: data.rules } : {}) }
 }
 export function interruptedTick(storage, cup) {

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { starter, rounds, makeBuild, cost, validBuild } from '../js/catalog.js'
-import { createMatch, step, roundSeed, STEP } from '../js/match.js'
+import { starter, rounds, makeBuild, cost, validBuild, frames, slots, bareBuild, basePoints } from '../js/catalog.js'
+import { createMatch, step, roundSeed, rivalBuild, STEP, STEEL_RULES } from '../js/match.js'
 import { readCup } from '../js/progress.js'
 import { compareLine, rating } from '../js/radar.js'
 
 test('the dotted test-drive range counts only time when the tool can start at that angle and distance', async () => {
-  const { startReach, startArc } = await import('../js/match.js')
+  const { startReach, startArc, fightPace } = await import('../js/match.js')
   const { openingScore, trialTicks } = await import('../js/trial-report.js')
   for (const weapon of [-1, 0, 1, 2, 3]) {
     const build = { ...starter, weapon, brain: 1 }
@@ -18,12 +18,14 @@ test('the dotted test-drive range counts only time when the tool can start at th
       const dx = rival.prevX - bot.prevX, dz = rival.prevZ - bot.prevZ
       const bearing = Math.atan2(dx, dz) - bot.heading
       const angle = Math.abs(Math.atan2(Math.sin(bearing), Math.cos(bearing)))
-      const inside = Math.hypot(dx, dz) < startReach(bot) && angle <= startArc(weapon)
+      const inside = !bot.rest && Math.hypot(dx, dz) < startReach(bot) && angle <= startArc(weapon)
       assert.equal(bot.inReach, inside)
       if (!before && bot.charge > 0) assert.ok(inside)
       if (inside) reachable++
     }
-    assert.equal(openingScore(build, 0).reachSeconds, Math.round(reachable * STEP * 10) / 10)
+    const report = openingScore(build, 0)
+    assert.equal(report.reachSeconds, Math.round(reachable * STEP / fightPace(bout.rules) * 10) / 10)
+    assert.equal(report.seconds, 8)
   }
 })
 
@@ -31,7 +33,7 @@ test('the same bot on either starting mark has the same result for every tool an
   for (let logic = 0; logic < 4; logic++) {
     for (let weapon = 0; weapon < 4; weapon++) {
       const bot = makeBuild(2, logic, 1, 1, 1, 1, weapon)
-      const match = createMatch(bot, { ...bot, chassis: 2 }, 433)
+      const match = createMatch(bot, bot, 433)
       while (match.winner === null) {
         step(match)
         const [a, b] = match.robots
@@ -70,7 +72,7 @@ test('bubbles fly across the ring and an opponent that moves off the line can av
   assert.equal(land(saved, true).kind, 'miss')
   assert.equal(saved.robots[1].hp, health)
 })
-test('the bell takes time to cross the ring and the brush has a short sweep', () => {
+test('the laser gives a warning before firing and the disc uses a short sweep', () => {
   const eventsFor = (weapon) => {
     const match = createMatch({ ...starter, weapon, cell: 3 }, rounds[0].build, 197),
       events = []
@@ -81,9 +83,9 @@ test('the bell takes time to cross the ring and the brush has a short sweep', ()
     return events
   }
   const bell = eventsFor(3),
-    wave = bell.find((e) => e.kind === 'wave')
+    wave = bell.find((e) => e.kind === 'beam')
   assert.ok(wave)
-  const sound = bell.find((e) => e.kind === 'hit' || e.kind === 'guard')
+  const sound = bell.find((e) => e.kind === 'beamFire' && e.beamId === wave.beamId)
   assert.ok(sound.t - wave.t > STEP * 2)
   const brush = eventsFor(1)
   assert.ok(brush.some((e) => e.kind === 'guard' || e.kind === 'hit'))
@@ -92,7 +94,7 @@ test('the bell takes time to cross the ring and the brush has a short sweep', ()
 test('strategy changes the physical route before any model is drawn', () => {
   const tracks = []
   for (let logic = 0; logic < 4; logic++) {
-    const m = createMatch({ ...starter, brain: logic }, rounds[0].build, 197)
+    const m = createMatch({ ...starter, mode: logic }, rounds[0].build, 197)
     let lateral = 0,
       guardTime = 0,
       reversals = 0,
@@ -135,7 +137,6 @@ test('an old six-part garage keeps its round and receives the starter tool and b
   assert.equal(cost(cup.build), 95)
 })
 test('each equipment category moves exactly its own radar axis on every chassis', () => {
-  const basic = rating(starter)
   for (const [axis, id] of ['brain', 'motor', 'cell', 'shell', 'lens', 'weapon'].entries()) {
     const blank = rating({ ...starter, [id]: -1 })
     const equipped = rating({ ...starter, [id]: 3 })
@@ -146,7 +147,10 @@ test('each equipment category moves exactly its own radar axis on every chassis'
     )
   }
   for (let chassis = 0; chassis < 6; chassis++) {
-    assert.deepEqual(rating({ ...starter, chassis }), basic)
+    const b = bareBuild(chassis), frame = frames[chassis]
+    assert.deepEqual(rating(b), slots.map(s => basePoints(s.id, chassis) / 100))
+    assert.ok(basePoints(frame.strong, chassis) > slots.find(s => s.id === frame.strong).base)
+    assert.ok(basePoints(frame.weak, chassis) < slots.find(s => s.id === frame.weak).base)
     assert.equal(cost({ ...starter, chassis }), cost(starter))
   }
 })
@@ -181,7 +185,7 @@ test('a shield holds space even with two robots pressed against the rail', async
 
 test('eight seconds of different software produces real dashes, side steps and shield blocks', async () => {
   const { openingScore, trialMove } = await import('../js/trial-report.js')
-  const [rush, orbit, anchor] = [0, 1, 2].map((logic) => openingScore({ ...starter, brain: logic }, 1))
+  const [rush, orbit, anchor] = [0, 1, 2].map((logic) => openingScore({ ...starter, cell: 2, mode: logic }, 1))
   assert.ok(rush.dashes > 1 && !orbit.dashes && !anchor.dashes)
   assert.ok(orbit.dodges > 1 && !anchor.dodges)
   assert.ok(anchor.blocks > 1 && !rush.blocks)
@@ -193,7 +197,7 @@ test('both Zigzag taps must land before the booth and log can call a double hit'
   const { fightLine } = await import('../js/fight-log.js')
   const observed = new Set()
   for (let weapon = 0; weapon < 4; weapon++) for (let stage = 0; stage < 4; stage++) {
-    const m = createMatch({ ...starter, brain: 3, motor: 1, weapon }, rounds[stage].build, roundSeed(stage))
+    const m = createMatch({ ...starter, mode: 3, motor: 1, weapon }, rounds[stage].build, roundSeed(stage))
     const contacts = new Map()
     let pairs = 0
     while (m.winner === null) {
@@ -227,7 +231,8 @@ test('ringside rises when a bot is behind the other in any direction', async () 
 })
 
 test('stepping aside avoids a live bubble that hits an otherwise identical bot', () => {
-  const m = createMatch(starter, rounds[1].build, roundSeed(1))
+  // This exact flight was captured in a rules-11 replay.
+  const m = createMatch(starter, rivalBuild(1, 11), roundSeed(1), 11)
   // Observe the approaching shot before the steering decision.
   while (m.tick < 164) step(m)
   const shot = m.shots.find((e) => e.side === 1).id
@@ -265,13 +270,18 @@ test('a near bubble can trigger a sidestep without earning a dodge for an alread
 })
 
 test('the Battle radar compares rolling speed with the fitted shell on', () => {
-  const build = { ...starter, brain: 0, motor: -1, cell: -1, shell: 3, lens: 0, weapon: 0 }
-  assert.equal(compareLine(build, rounds[0].build, 'Buckler'), 'Your light shell helps you keep up with Buckler.')
+  const build = { ...starter, chassis: 1, motor: 1, shell: 2 }
+  const rival = { ...build, chassis: 0, motor: 2, shell: 3 }
+  const line = compareLine(build, rival, 'Buckler')
+  assert.ok(!line.includes('Your bot can roll faster'))
+  assert.equal(compareLine(build, build, 'Buckler'), 'Your bots have similar stats.')
 })
 
-test('the same opponent gives the four cores genuinely two-dimensional runs, and fast ranged builds can kite', () => {
-  const track = (brain, motor, weapon) => {
-    const m = createMatch({ ...starter, brain, motor, weapon }, rounds[0].build, roundSeed(0))
+test('the same opponent gives the four fight styles genuinely two-dimensional runs, and fast ranged builds can kite', () => {
+  const track = (mode, motor, weapon) => {
+    const m = createMatch({ ...starter, mode, motor, weapon }, rounds[0].build, roundSeed(0))
+    // Isolate course planning from a forced trip to a battery corner.
+    for (const bot of m.robots) bot.energy = bot.s.capacity = 1000
     let xMin = Infinity,
       xMax = -Infinity,
       zMin = Infinity,
@@ -298,11 +308,11 @@ test('the same opponent gives the four cores genuinely two-dimensional runs, and
   }
   for (let brain = 0; brain < 4; brain++) {
     const route = track(brain, 0, 0)
-    assert.ok(route.width > 2.7 && route.depth > 2.15 && route.sectors >= 5)
+    assert.ok(Math.max(route.width, route.depth) > 2.7 && Math.min(route.width, route.depth) > 2.15 && route.sectors >= 5)
   }
-  const fast = track(1, 1, 2),
+  const fast = track(1, 3, 2),
     stock = track(1, 0, 2),
-    close = track(1, 1, 0)
+    close = track(1, 3, 0)
   assert.ok(fast.path > stock.path * 1.44)
   assert.ok(fast.gap > close.gap + 0.4)
 })
@@ -392,32 +402,32 @@ test('the rematch coach keeps its part advice tied to a real affordable improvem
 test('trying an empty slot can reveal a winning refit without selling the fitted part', async () => {
   const { bareBuild, quoteSwap } = await import('../js/catalog.js')
   const { findPitTip } = await import('../js/pit-tip.js')
-  const fitted = { ...bareBuild(), brain: 0, motor: 1, chassis: 3 }
+  const fitted = { ...bareBuild(3), mode: 0, brain: 2, motor: 1, cell: 2, shell: 1, weapon: 3 }
   const race = (build) => {
-    const match = createMatch(build, rounds[0].build, roundSeed(0))
+    const match = createMatch(build, rounds[2].build, roundSeed(2), STEEL_RULES)
     while (match.winner === null) step(match)
     return match
   }
-  const budget = rounds[0].budget
+  const budget = rounds[2].budget
   const lost = race(fitted)
   assert.equal(lost.winner, 1)
   const tip = await findPitTip(lost, budget)
-  assert.deepEqual([tip.id, tip.choice, tip.delta, tip.wins], ['brain', -1, -22, true])
-  assert.match(tip.evidence, /test without Rush Core/)
+  assert.deepEqual([tip.id, tip.choice, tip.delta, tip.wins], ['motor', -1, -22, true])
+  assert.match(tip.evidence, /test without Race Wheels/)
   const trial = quoteSwap(fitted, tip.id, tip.choice, budget)
-  assert.equal(trial.remaining, 102)
+  assert.equal(trial.remaining, 74)
   assert.equal(race(trial.next).winner, 0)
-  assert.equal(fitted.brain, 0)
-  assert.equal(budget - cost(fitted), 80)
+  assert.equal(fitted.motor, 1)
+  assert.equal(budget - cost(fitted), 52)
 })
 
 test('the coach tests an affordable pair only when a single change falls short', async () => {
   const { bareBuild, quoteSwap, slots } = await import('../js/catalog.js')
   const { findPitTip } = await import('../js/pit-tip.js')
-  const fitted = { ...bareBuild(), brain: 2, cell: 0, weapon: 2 }
-  const round = rounds[1]
+  const fitted = { ...bareBuild(2), mode: 0, brain: 0, motor: 0, cell: 0, shell: 3, weapon: 2 }
+  const round = rounds[3]
   function run(build) {
-    const match = createMatch(build, round.build, roundSeed(1))
+    const match = createMatch(build, round.build, roundSeed(3), STEEL_RULES)
     while (match.winner === null) step(match)
     return match
   }
@@ -439,4 +449,61 @@ test('the coach tests an affordable pair only when a single change falls short',
   assert.equal(first.shortfall + second.shortfall, 0)
   assert.equal(second.delta + first.delta, plan.delta)
   assert.equal(run(second.next).winner, 0)
+})
+
+test('a laser resolves against its original marked lane, including a rival who leaves before the flash', () => {
+  const start = createMatch({ ...starter, weapon: 3 }, rounds[0].build, roundSeed(0))
+  while (!start.beams.length && start.winner === null) step(start)
+  assert.ok(start.beams.length)
+  for (const [offset, expected] of [[0, 'hit'], [1.1, 'miss']]) {
+    const match = structuredClone(start), beam = match.beams[0], target = match.robots[1]
+    const dx = beam.tx - beam.x, dz = beam.tz - beam.z, length = Math.hypot(dx, dz)
+    let contact
+    while (!contact && match.winner === null) {
+      target.x = beam.x + dx * .65 + dz / length * offset
+      target.z = beam.z + dz * .65 - dx / length * offset
+      target.rest = true
+      target.energy = 0
+      step(match)
+      contact = match.events.find(e => e.beamId === beam.id && ['hit', 'guard', 'miss'].includes(e.kind))
+    }
+    assert.equal(contact.kind, expected)
+    assert.ok(match.time >= beam.end - 1e-8)
+  }
+})
+
+test('the garage radar keeps the actual rival while a part is tried or fitted', async () => {
+  const { loadoutRadar, radar } = await import('../js/radar.js')
+  const rival = rounds[1], next = { ...starter, weapon: 7 }
+  const points = (html, side) => html.match(new RegExp('class="'+side+'" points="([^"]+)"'))?.[1]
+  const equipped = loadoutRadar(starter, starter, rival.build, rival.rival)
+  const trying = loadoutRadar(starter, next, rival.build, rival.rival)
+  assert.equal(points(trying,'theirs'),points(radar(starter,rival.build,rival.rival),'theirs'))
+  assert.equal(points(equipped,'theirs'),points(trying,'theirs'))
+  assert.notEqual(points(equipped,'mine'),points(trying,'mine'))
+  assert.ok(trying.includes(rival.rival) && trying.includes('Trying') && trying.includes('dial-change'))
+  assert.match(equipped,/>You</)
+})
+
+test('reallocating the same coins can win a different matchup across three seeds', async () => {
+  const { cost, validBuild } = await import('../js/catalog.js')
+  const pairs = [
+    // Faster feet catch Whirl. Buying a faster timer instead leaves this hammer out of reach.
+    [1, { chassis: 3, mode: 1, weapon: 1, brain: 0, motor: 4, cell: 0, shell: 1, lens: 2 }, { motor: 1, brain: 4 }],
+    [2, { chassis: 4, mode: 3, weapon: 6, brain: 3, motor: 0, cell: 2, shell: 3, lens: 2 }, { weapon: 2, cell: 3 }],
+    [3, { chassis: 0, mode: 0, weapon: 0, brain: 4, motor: 2, cell: 3, shell: 2, lens: 1 }, { shell: 0, weapon: 8 }],
+    [1, { chassis: 5, mode: 3, weapon: 6, brain: 2, motor: -1, cell: 4, shell: 1, lens: -1 }, { cell: 3, brain: 4 }]
+  ]
+  for (const [stage, winner, change] of pairs) {
+    const other = { ...winner, ...change }
+    assert.equal(cost(winner), cost(other))
+    for (const [expected, build] of [winner, other].entries()) {
+      assert.ok(validBuild(build, rounds[stage].budget))
+      for (const shift of [0, 17, 48]) {
+        const m = createMatch(build, rounds[stage].build, roundSeed(stage) + shift)
+        while (m.winner === null) step(m)
+        assert.equal(m.winner, expected)
+      }
+    }
+  }
 })

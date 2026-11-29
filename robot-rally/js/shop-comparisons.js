@@ -4,232 +4,464 @@ export const shopComparisons = {
     "file": "shop-brain-swaps.mp3",
     "lines": [
       [
-        null,
         {
           "byteRanges": [
             [
               0,
-              10656
+              11664
             ],
             [
-              10656,
-              27936
+              11664,
+              13104
             ],
             [
-              38592,
-              16848
+              24768,
+              15408
             ]
           ],
-          "duration": 9.24,
-          "text": "Rush Core. 22 coins. Your tactics goes from 74 to 60. That's 14 fewer points. Swing to the side, then dash in for a hard hit."
+          "duration": 6.696,
+          "text": "Tap Timer. 22 coins. Already equipped. No change. Your weapon gets ready sooner after each hit."
         },
         {
           "byteRanges": [
             [
               0,
-              10656
+              11664
             ],
             [
-              55440,
-              26496
+              40176,
+              14400
             ],
             [
-              38592,
-              16848
+              24768,
+              15408
             ]
           ],
-          "duration": 9,
-          "text": "Rush Core. 22 coins. Your tactics goes from 64 to 60. That's 4 fewer points. Swing to the side, then dash in for a hard hit."
+          "duration": 6.912,
+          "text": "Tap Timer. 22 coins. Quick hits. 9 fewer points than your part. Your weapon gets ready sooner after each hit."
         },
         {
           "byteRanges": [
             [
               0,
-              10656
+              11664
             ],
             [
-              81936,
-              27936
+              54576,
+              15264
             ],
             [
-              38592,
-              16848
+              24768,
+              15408
             ]
           ],
-          "duration": 9.24,
-          "text": "Rush Core. 22 coins. Your tactics goes from 79 to 60. That's 19 fewer points. Swing to the side, then dash in for a hard hit."
+          "duration": 7.056,
+          "text": "Tap Timer. 22 coins. Quick hits. 13 fewer points than your part. Your weapon gets ready sooner after each hit."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              11664
+            ],
+            [
+              69840,
+              14256
+            ],
+            [
+              24768,
+              15408
+            ]
+          ],
+          "duration": 6.888,
+          "text": "Tap Timer. 22 coins. Quick hits. 10 fewer points than your part. Your weapon gets ready sooner after each hit."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              11664
+            ],
+            [
+              84096,
+              16272
+            ],
+            [
+              24768,
+              15408
+            ]
+          ],
+          "duration": 7.224,
+          "text": "Tap Timer. 22 coins. Quick hits. 26 fewer points than your part. Your weapon gets ready sooner after each hit."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              109872,
+              100368,
               10800
             ],
             [
-              120672,
-              27072
+              111168,
+              13392
             ],
             [
-              147744,
-              19008
+              124560,
+              13536
             ]
           ],
-          "duration": 9.48,
-          "text": "Orbit Core. 31 coins. Your tactics goes from 60 to 74. That's 14 more points. Race in a wide circle. Shoot or swipe as you pass."
-        },
-        null,
-        {
-          "byteRanges": [
-            [
-              109872,
-              10800
-            ],
-            [
-              166752,
-              26928
-            ],
-            [
-              147744,
-              19008
-            ]
-          ],
-          "duration": 9.456,
-          "text": "Orbit Core. 31 coins. Your tactics goes from 64 to 74. That's 10 more points. Race in a wide circle. Shoot or swipe as you pass."
+          "duration": 6.288,
+          "text": "Beat Timer. 31 coins. Quick hits. 9 more points than your part. Shorter waits let you swing again sooner."
         },
         {
           "byteRanges": [
             [
-              109872,
+              100368,
               10800
             ],
             [
-              193680,
-              28080
+              11664,
+              13104
             ],
             [
-              147744,
-              19008
+              124560,
+              13536
             ]
           ],
-          "duration": 9.648,
-          "text": "Orbit Core. 31 coins. Your tactics goes from 79 to 74. That's 5 fewer points. Race in a wide circle. Shoot or swipe as you pass."
+          "duration": 6.24,
+          "text": "Beat Timer. 31 coins. Already equipped. No change. Shorter waits let you swing again sooner."
+        },
+        {
+          "byteRanges": [
+            [
+              100368,
+              10800
+            ],
+            [
+              138096,
+              14112
+            ],
+            [
+              124560,
+              13536
+            ]
+          ],
+          "duration": 6.408,
+          "text": "Beat Timer. 31 coins. Quick hits. 4 fewer points than your part. Shorter waits let you swing again sooner."
+        },
+        {
+          "byteRanges": [
+            [
+              100368,
+              10800
+            ],
+            [
+              152208,
+              14112
+            ],
+            [
+              124560,
+              13536
+            ]
+          ],
+          "duration": 6.408,
+          "text": "Beat Timer. 31 coins. Quick hits. 1 fewer points than your part. Shorter waits let you swing again sooner."
+        },
+        {
+          "byteRanges": [
+            [
+              100368,
+              10800
+            ],
+            [
+              166320,
+              16128
+            ],
+            [
+              124560,
+              13536
+            ]
+          ],
+          "duration": 6.744,
+          "text": "Beat Timer. 31 coins. Quick hits. 17 fewer points than your part. Shorter waits let you swing again sooner."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              221760,
-              11808
+              182448,
+              12672
             ],
             [
-              233568,
-              25920
+              195120,
+              14256
             ],
             [
-              259488,
-              22608
+              209376,
+              11376
             ]
           ],
-          "duration": 10.056,
-          "text": "Anchor Core. 35 coins. Your tactics goes from 60 to 64. That's 4 more points. Move to an open lane. Turn your shield toward a hit and push back."
+          "duration": 6.384,
+          "text": "Flash Timer. 35 coins. Quick hits. 13 more points than your part. Get ready fast after each hit."
         },
         {
           "byteRanges": [
             [
-              221760,
-              11808
+              182448,
+              12672
             ],
             [
-              282096,
-              28080
+              220752,
+              13248
             ],
             [
-              259488,
-              22608
+              209376,
+              11376
             ]
           ],
-          "duration": 10.416,
-          "text": "Anchor Core. 35 coins. Your tactics goes from 74 to 64. That's 10 fewer points. Move to an open lane. Turn your shield toward a hit and push back."
+          "duration": 6.216,
+          "text": "Flash Timer. 35 coins. Quick hits. 4 more points than your part. Get ready fast after each hit."
         },
-        null,
         {
           "byteRanges": [
             [
-              221760,
-              11808
+              182448,
+              12672
             ],
             [
-              310176,
-              29232
+              11664,
+              13104
             ],
             [
-              259488,
-              22608
+              209376,
+              11376
             ]
           ],
-          "duration": 10.608,
-          "text": "Anchor Core. 35 coins. Your tactics goes from 79 to 64. That's 15 fewer points. Move to an open lane. Turn your shield toward a hit and push back."
+          "duration": 6.192,
+          "text": "Flash Timer. 35 coins. Already equipped. No change. Get ready fast after each hit."
+        },
+        {
+          "byteRanges": [
+            [
+              182448,
+              12672
+            ],
+            [
+              234000,
+              13392
+            ],
+            [
+              209376,
+              11376
+            ]
+          ],
+          "duration": 6.24,
+          "text": "Flash Timer. 35 coins. Quick hits. 3 more points than your part. Get ready fast after each hit."
+        },
+        {
+          "byteRanges": [
+            [
+              182448,
+              12672
+            ],
+            [
+              54576,
+              15264
+            ],
+            [
+              209376,
+              11376
+            ]
+          ],
+          "duration": 6.552,
+          "text": "Flash Timer. 35 coins. Quick hits. 13 fewer points than your part. Get ready fast after each hit."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              339408,
-              12096
+              247392,
+              12384
             ],
             [
-              351504,
-              27360
+              259776,
+              13248
             ],
             [
-              378864,
-              22320
+              273024,
+              11088
             ]
           ],
-          "duration": 10.296,
-          "text": "Zigzag Core. 32 coins. Your tactics goes from 60 to 79. That's 19 more points. Cut left, then right. Slip past a hit and tap twice."
+          "duration": 6.12,
+          "text": "Snap Timer. 32 coins. Quick hits. 10 more points than your part. Wind up fast for your next hit."
         },
         {
           "byteRanges": [
             [
-              339408,
-              12096
+              247392,
+              12384
             ],
             [
-              401184,
-              27648
+              284112,
+              13104
             ],
             [
-              378864,
-              22320
+              273024,
+              11088
             ]
           ],
-          "duration": 10.344,
-          "text": "Zigzag Core. 32 coins. Your tactics goes from 74 to 79. That's 5 more points. Cut left, then right. Slip past a hit and tap twice."
+          "duration": 6.096,
+          "text": "Snap Timer. 32 coins. Quick hits. 1 more points than your part. Wind up fast for your next hit."
         },
         {
           "byteRanges": [
             [
-              339408,
-              12096
+              247392,
+              12384
             ],
             [
-              428832,
-              28512
+              297216,
+              14112
             ],
             [
-              378864,
-              22320
+              273024,
+              11088
             ]
           ],
-          "duration": 10.488,
-          "text": "Zigzag Core. 32 coins. Your tactics goes from 64 to 79. That's 15 more points. Cut left, then right. Slip past a hit and tap twice."
+          "duration": 6.264,
+          "text": "Snap Timer. 32 coins. Quick hits. 3 fewer points than your part. Wind up fast for your next hit."
         },
-        null
+        {
+          "byteRanges": [
+            [
+              247392,
+              12384
+            ],
+            [
+              11664,
+              13104
+            ],
+            [
+              273024,
+              11088
+            ]
+          ],
+          "duration": 6.096,
+          "text": "Snap Timer. 32 coins. Already equipped. No change. Wind up fast for your next hit."
+        },
+        {
+          "byteRanges": [
+            [
+              247392,
+              12384
+            ],
+            [
+              311328,
+              15840
+            ],
+            [
+              273024,
+              11088
+            ]
+          ],
+          "duration": 6.552,
+          "text": "Snap Timer. 32 coins. Quick hits. 16 fewer points than your part. Wind up fast for your next hit."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              327168,
+              11232
+            ],
+            [
+              338400,
+              15552
+            ],
+            [
+              353952,
+              21888
+            ]
+          ],
+          "duration": 8.112,
+          "text": "Drum Timer. 48 coins. Quick hits. 26 more points than your part. Hit again in a flash. Fast hits use up your battery sooner."
+        },
+        {
+          "byteRanges": [
+            [
+              327168,
+              11232
+            ],
+            [
+              375840,
+              15120
+            ],
+            [
+              353952,
+              21888
+            ]
+          ],
+          "duration": 8.04,
+          "text": "Drum Timer. 48 coins. Quick hits. 17 more points than your part. Hit again in a flash. Fast hits use up your battery sooner."
+        },
+        {
+          "byteRanges": [
+            [
+              327168,
+              11232
+            ],
+            [
+              195120,
+              14256
+            ],
+            [
+              353952,
+              21888
+            ]
+          ],
+          "duration": 7.896,
+          "text": "Drum Timer. 48 coins. Quick hits. 13 more points than your part. Hit again in a flash. Fast hits use up your battery sooner."
+        },
+        {
+          "byteRanges": [
+            [
+              327168,
+              11232
+            ],
+            [
+              390960,
+              14688
+            ],
+            [
+              353952,
+              21888
+            ]
+          ],
+          "duration": 7.968,
+          "text": "Drum Timer. 48 coins. Quick hits. 16 more points than your part. Hit again in a flash. Fast hits use up your battery sooner."
+        },
+        {
+          "byteRanges": [
+            [
+              327168,
+              11232
+            ],
+            [
+              11664,
+              13104
+            ],
+            [
+              353952,
+              21888
+            ]
+          ],
+          "duration": 7.704,
+          "text": "Drum Timer. 48 coins. Already equipped. No change. Hit again in a flash. Fast hits use up your battery sooner."
+        }
       ]
     ]
   },
@@ -237,232 +469,464 @@ export const shopComparisons = {
     "file": "shop-motor-swaps.mp3",
     "lines": [
       [
-        null,
         {
           "byteRanges": [
             [
               0,
-              10368
+              10800
             ],
             [
-              10368,
-              25488
+              10800,
+              13104
             ],
             [
-              35856,
-              21744
+              23904,
+              13680
             ]
           ],
-          "duration": 9.6,
-          "text": "Button Wheels. 11 coins. Your speed goes from 83 to 50. That's 33 fewer points. Little wheels roll slowly. They leave coins for other parts."
+          "duration": 6.264,
+          "text": "Steel Wheels. 11 coins. Already equipped. No change. Roll a little faster on steel wheels."
         },
         {
           "byteRanges": [
             [
               0,
-              10368
+              10800
             ],
             [
-              57600,
-              23904
+              37584,
+              14112
             ],
             [
-              35856,
-              21744
+              23904,
+              13680
             ]
           ],
-          "duration": 9.336,
-          "text": "Button Wheels. 11 coins. Your speed goes from 47 to 50. That's 3 more points. Little wheels roll slowly. They leave coins for other parts."
+          "duration": 6.432,
+          "text": "Steel Wheels. 11 coins. Speed. 11 fewer points than your part. Roll a little faster on steel wheels."
         },
         {
           "byteRanges": [
             [
               0,
-              10368
+              10800
+            ],
+            [
+              51696,
+              14544
+            ],
+            [
+              23904,
+              13680
+            ]
+          ],
+          "duration": 6.504,
+          "text": "Steel Wheels. 11 coins. Speed. 18 fewer points than your part. Roll a little faster on steel wheels."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              10800
+            ],
+            [
+              66240,
+              15264
+            ],
+            [
+              23904,
+              13680
+            ]
+          ],
+          "duration": 6.624,
+          "text": "Steel Wheels. 11 coins. Speed. 29 fewer points than your part. Roll a little faster on steel wheels."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              10800
             ],
             [
               81504,
-              28080
+              15984
             ],
             [
-              35856,
-              21744
+              23904,
+              13680
             ]
           ],
-          "duration": 10.032,
-          "text": "Button Wheels. 11 coins. Your speed goes from 77 to 50. That's 27 fewer points. Little wheels roll slowly. They leave coins for other parts."
+          "duration": 6.744,
+          "text": "Steel Wheels. 11 coins. Speed. 37 fewer points than your part. Roll a little faster on steel wheels."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              109584,
-              10080
+              97488,
+              11376
             ],
             [
-              119664,
-              25056
+              108864,
+              13104
             ],
             [
-              144720,
-              20160
+              121968,
+              13536
             ]
           ],
-          "duration": 9.216,
-          "text": "Skates. 22 coins. Your speed goes from 50 to 83. That's 33 more points. Race around the ring. Great for a bubble bot that needs room."
-        },
-        null,
-        {
-          "byteRanges": [
-            [
-              109584,
-              10080
-            ],
-            [
-              164880,
-              27072
-            ],
-            [
-              144720,
-              20160
-            ]
-          ],
-          "duration": 9.552,
-          "text": "Skates. 22 coins. Your speed goes from 47 to 83. That's 36 more points. Race around the ring. Great for a bubble bot that needs room."
+          "duration": 6.336,
+          "text": "Race Wheels. 22 coins. Speed. 11 more points than your part. These light wheels help you chase a rival."
         },
         {
           "byteRanges": [
             [
-              109584,
-              10080
+              97488,
+              11376
             ],
             [
-              191952,
-              25776
+              10800,
+              13104
             ],
             [
-              144720,
-              20160
+              121968,
+              13536
             ]
           ],
-          "duration": 9.336,
-          "text": "Skates. 22 coins. Your speed goes from 77 to 83. That's 6 more points. Race around the ring. Great for a bubble bot that needs room."
+          "duration": 6.336,
+          "text": "Race Wheels. 22 coins. Already equipped. No change. These light wheels help you chase a rival."
+        },
+        {
+          "byteRanges": [
+            [
+              97488,
+              11376
+            ],
+            [
+              135504,
+              14256
+            ],
+            [
+              121968,
+              13536
+            ]
+          ],
+          "duration": 6.528,
+          "text": "Race Wheels. 22 coins. Speed. 7 fewer points than your part. These light wheels help you chase a rival."
+        },
+        {
+          "byteRanges": [
+            [
+              97488,
+              11376
+            ],
+            [
+              51696,
+              14544
+            ],
+            [
+              121968,
+              13536
+            ]
+          ],
+          "duration": 6.576,
+          "text": "Race Wheels. 22 coins. Speed. 18 fewer points than your part. These light wheels help you chase a rival."
+        },
+        {
+          "byteRanges": [
+            [
+              97488,
+              11376
+            ],
+            [
+              149760,
+              15264
+            ],
+            [
+              121968,
+              13536
+            ]
+          ],
+          "duration": 6.696,
+          "text": "Race Wheels. 22 coins. Speed. 26 fewer points than your part. These light wheels help you chase a rival."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              217728,
-              10080
+              165024,
+              11232
             ],
             [
-              227808,
-              24480
+              176256,
+              13392
             ],
             [
-              252288,
-              21888
+              189648,
+              14400
             ]
           ],
-          "duration": 9.408,
-          "text": "Grippers. 29 coins. Your speed goes from 50 to 47. That's 3 fewer points. Big treads push hard. They take longer to catch a fast bot."
+          "duration": 6.504,
+          "text": "Grip Tracks. 29 coins. Speed. 18 more points than your part. Fast tracks grip the floor and push hard."
         },
         {
           "byteRanges": [
             [
-              217728,
-              10080
+              165024,
+              11232
             ],
             [
-              274176,
-              27216
+              204048,
+              13248
             ],
             [
-              252288,
-              21888
+              189648,
+              14400
             ]
           ],
-          "duration": 9.864,
-          "text": "Grippers. 29 coins. Your speed goes from 83 to 47. That's 36 fewer points. Big treads push hard. They take longer to catch a fast bot."
+          "duration": 6.48,
+          "text": "Grip Tracks. 29 coins. Speed. 7 more points than your part. Fast tracks grip the floor and push hard."
         },
-        null,
         {
           "byteRanges": [
             [
-              217728,
-              10080
+              165024,
+              11232
             ],
             [
-              301392,
-              27504
+              10800,
+              13104
             ],
             [
-              252288,
-              21888
+              189648,
+              14400
             ]
           ],
-          "duration": 9.912,
-          "text": "Grippers. 29 coins. Your speed goes from 77 to 47. That's 30 fewer points. Big treads push hard. They take longer to catch a fast bot."
+          "duration": 6.456,
+          "text": "Grip Tracks. 29 coins. Already equipped. No change. Fast tracks grip the floor and push hard."
+        },
+        {
+          "byteRanges": [
+            [
+              165024,
+              11232
+            ],
+            [
+              37584,
+              14112
+            ],
+            [
+              189648,
+              14400
+            ]
+          ],
+          "duration": 6.624,
+          "text": "Grip Tracks. 29 coins. Speed. 11 fewer points than your part. Fast tracks grip the floor and push hard."
+        },
+        {
+          "byteRanges": [
+            [
+              165024,
+              11232
+            ],
+            [
+              217296,
+              14976
+            ],
+            [
+              189648,
+              14400
+            ]
+          ],
+          "duration": 6.768,
+          "text": "Grip Tracks. 29 coins. Speed. 19 fewer points than your part. Fast tracks grip the floor and push hard."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              328896,
-              10224
+              232272,
+              9648
             ],
             [
-              339120,
-              26784
+              241920,
+              14256
             ],
             [
-              365904,
-              23328
+              256176,
+              14976
             ]
           ],
-          "duration": 10.056,
-          "text": "Trail Wheels. 40 coins. Your speed goes from 50 to 77. That's 27 more points. Wide wheels run fast and push hard. They cost lots of coins."
+          "duration": 6.48,
+          "text": "Twin Drive. 40 coins. Speed. 29 more points than your part. Race across the ring on four fast wheels."
         },
         {
           "byteRanges": [
             [
-              328896,
-              10224
+              232272,
+              9648
             ],
             [
-              389232,
-              25920
+              176256,
+              13392
             ],
             [
-              365904,
-              23328
+              256176,
+              14976
             ]
           ],
-          "duration": 9.912,
-          "text": "Trail Wheels. 40 coins. Your speed goes from 83 to 77. That's 6 fewer points. Wide wheels run fast and push hard. They cost lots of coins."
+          "duration": 6.336,
+          "text": "Twin Drive. 40 coins. Speed. 18 more points than your part. Race across the ring on four fast wheels."
         },
         {
           "byteRanges": [
             [
-              328896,
-              10224
+              232272,
+              9648
             ],
             [
-              415152,
-              26640
+              108864,
+              13104
             ],
             [
-              365904,
-              23328
+              256176,
+              14976
             ]
           ],
-          "duration": 10.032,
-          "text": "Trail Wheels. 40 coins. Your speed goes from 47 to 77. That's 30 more points. Wide wheels run fast and push hard. They cost lots of coins."
+          "duration": 6.288,
+          "text": "Twin Drive. 40 coins. Speed. 11 more points than your part. Race across the ring on four fast wheels."
         },
-        null
+        {
+          "byteRanges": [
+            [
+              232272,
+              9648
+            ],
+            [
+              10800,
+              13104
+            ],
+            [
+              256176,
+              14976
+            ]
+          ],
+          "duration": 6.288,
+          "text": "Twin Drive. 40 coins. Already equipped. No change. Race across the ring on four fast wheels."
+        },
+        {
+          "byteRanges": [
+            [
+              232272,
+              9648
+            ],
+            [
+              271152,
+              12960
+            ],
+            [
+              256176,
+              14976
+            ]
+          ],
+          "duration": 6.264,
+          "text": "Twin Drive. 40 coins. Speed. 8 fewer points than your part. Race across the ring on four fast wheels."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              284112,
+              11088
+            ],
+            [
+              295200,
+              14976
+            ],
+            [
+              310176,
+              16128
+            ]
+          ],
+          "duration": 7.032,
+          "text": "Sprint Drive. 48 coins. Speed. 37 more points than your part. Catch a fast bot. Save coins for armor too."
+        },
+        {
+          "byteRanges": [
+            [
+              284112,
+              11088
+            ],
+            [
+              326304,
+              14544
+            ],
+            [
+              310176,
+              16128
+            ]
+          ],
+          "duration": 6.96,
+          "text": "Sprint Drive. 48 coins. Speed. 26 more points than your part. Catch a fast bot. Save coins for armor too."
+        },
+        {
+          "byteRanges": [
+            [
+              284112,
+              11088
+            ],
+            [
+              340848,
+              13968
+            ],
+            [
+              310176,
+              16128
+            ]
+          ],
+          "duration": 6.864,
+          "text": "Sprint Drive. 48 coins. Speed. 19 more points than your part. Catch a fast bot. Save coins for armor too."
+        },
+        {
+          "byteRanges": [
+            [
+              284112,
+              11088
+            ],
+            [
+              354816,
+              12240
+            ],
+            [
+              310176,
+              16128
+            ]
+          ],
+          "duration": 6.576,
+          "text": "Sprint Drive. 48 coins. Speed. 8 more points than your part. Catch a fast bot. Save coins for armor too."
+        },
+        {
+          "byteRanges": [
+            [
+              284112,
+              11088
+            ],
+            [
+              10800,
+              13104
+            ],
+            [
+              310176,
+              16128
+            ]
+          ],
+          "duration": 6.72,
+          "text": "Sprint Drive. 48 coins. Already equipped. No change. Catch a fast bot. Save coins for armor too."
+        }
       ]
     ]
   },
@@ -470,7 +934,6 @@ export const shopComparisons = {
     "file": "shop-cell-swaps.mp3",
     "lines": [
       [
-        null,
         {
           "byteRanges": [
             [
@@ -479,15 +942,15 @@ export const shopComparisons = {
             ],
             [
               9648,
-              25920
+              13104
             ],
             [
-              35568,
-              24480
+              22752,
+              13104
             ]
           ],
-          "duration": 10.008,
-          "text": "Pocket Cell. 10 coins. Your power goes from 37 to 32. That's 5 fewer points. A little battery for little jobs. It needs a rest after a few hits."
+          "duration": 5.976,
+          "text": "Spark Cell. 10 coins. Already equipped. No change. A small pack gets you back in the fight."
         },
         {
           "byteRanges": [
@@ -496,16 +959,16 @@ export const shopComparisons = {
               9648
             ],
             [
-              60048,
-              28224
+              35856,
+              13824
             ],
             [
-              35568,
-              24480
+              22752,
+              13104
             ]
           ],
-          "duration": 10.392,
-          "text": "Pocket Cell. 10 coins. Your power goes from 65 to 32. That's 33 fewer points. A little battery for little jobs. It needs a rest after a few hits."
+          "duration": 6.096,
+          "text": "Spark Cell. 10 coins. Battery. 10 fewer points than your part. A small pack gets you back in the fight."
         },
         {
           "byteRanges": [
@@ -514,188 +977,421 @@ export const shopComparisons = {
               9648
             ],
             [
-              88272,
-              28080
+              49680,
+              15696
             ],
             [
-              35568,
-              24480
+              22752,
+              13104
             ]
           ],
-          "duration": 10.368,
-          "text": "Pocket Cell. 10 coins. Your power goes from 74 to 32. That's 42 fewer points. A little battery for little jobs. It needs a rest after a few hits."
+          "duration": 6.408,
+          "text": "Spark Cell. 10 coins. Battery. 17 fewer points than your part. A small pack gets you back in the fight."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9648
+            ],
+            [
+              65376,
+              15696
+            ],
+            [
+              22752,
+              13104
+            ]
+          ],
+          "duration": 6.408,
+          "text": "Spark Cell. 10 coins. Battery. 29 fewer points than your part. A small pack gets you back in the fight."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9648
+            ],
+            [
+              81072,
+              15696
+            ],
+            [
+              22752,
+              13104
+            ]
+          ],
+          "duration": 6.408,
+          "text": "Spark Cell. 10 coins. Battery. 42 fewer points than your part. A small pack gets you back in the fight."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              116352,
+              96768,
               10224
             ],
             [
-              126576,
-              25056
+              106992,
+              12816
             ],
             [
-              151632,
-              21312
+              119808,
+              14256
             ]
           ],
-          "duration": 9.432,
-          "text": "Spring Cell. 20 coins. Your power goes from 32 to 37. That's 5 more points. It fills up fast. Your bot can use its tool again soon."
-        },
-        null,
-        {
-          "byteRanges": [
-            [
-              116352,
-              10224
-            ],
-            [
-              172944,
-              28368
-            ],
-            [
-              151632,
-              21312
-            ]
-          ],
-          "duration": 9.984,
-          "text": "Spring Cell. 20 coins. Your power goes from 65 to 37. That's 28 fewer points. It fills up fast. Your bot can use its tool again soon."
+          "duration": 6.216,
+          "text": "Coil Cell. 20 coins. Battery. 10 more points than your part. Carry more charge before a corner stop."
         },
         {
           "byteRanges": [
             [
-              116352,
+              96768,
               10224
             ],
             [
-              201312,
-              28944
+              9648,
+              13104
             ],
             [
-              151632,
-              21312
+              119808,
+              14256
             ]
           ],
-          "duration": 10.08,
-          "text": "Spring Cell. 20 coins. Your power goes from 74 to 37. That's 37 fewer points. It fills up fast. Your bot can use its tool again soon."
+          "duration": 6.264,
+          "text": "Coil Cell. 20 coins. Already equipped. No change. Carry more charge before a corner stop."
+        },
+        {
+          "byteRanges": [
+            [
+              96768,
+              10224
+            ],
+            [
+              134064,
+              14544
+            ],
+            [
+              119808,
+              14256
+            ]
+          ],
+          "duration": 6.504,
+          "text": "Coil Cell. 20 coins. Battery. 7 fewer points than your part. Carry more charge before a corner stop."
+        },
+        {
+          "byteRanges": [
+            [
+              96768,
+              10224
+            ],
+            [
+              148608,
+              15264
+            ],
+            [
+              119808,
+              14256
+            ]
+          ],
+          "duration": 6.624,
+          "text": "Coil Cell. 20 coins. Battery. 19 fewer points than your part. Carry more charge before a corner stop."
+        },
+        {
+          "byteRanges": [
+            [
+              96768,
+              10224
+            ],
+            [
+              163872,
+              15408
+            ],
+            [
+              119808,
+              14256
+            ]
+          ],
+          "duration": 6.648,
+          "text": "Coil Cell. 20 coins. Battery. 32 fewer points than your part. Carry more charge before a corner stop."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              230256,
-              13392
+              179280,
+              12096
             ],
             [
-              243648,
-              27216
+              191376,
+              14832
             ],
             [
-              270864,
-              23904
+              206208,
+              15552
             ]
           ],
-          "duration": 10.752,
-          "text": "Lunchbox Cell. 27 coins. Your power goes from 32 to 65. That's 33 more points. Start with lots of power. Great for a busy tool that taps twice."
+          "duration": 7.08,
+          "text": "Stack Cell. 27 coins. Battery. 17 more points than your part. A big pack lasts longer between swaps."
         },
         {
           "byteRanges": [
             [
-              230256,
+              179280,
+              12096
+            ],
+            [
+              221760,
               13392
             ],
             [
-              294768,
-              27648
-            ],
-            [
-              270864,
-              23904
+              206208,
+              15552
             ]
           ],
-          "duration": 10.824,
-          "text": "Lunchbox Cell. 27 coins. Your power goes from 37 to 65. That's 28 more points. Start with lots of power. Great for a busy tool that taps twice."
+          "duration": 6.84,
+          "text": "Stack Cell. 27 coins. Battery. 7 more points than your part. A big pack lasts longer between swaps."
         },
-        null,
         {
           "byteRanges": [
             [
-              230256,
-              13392
+              179280,
+              12096
             ],
             [
-              322416,
-              27936
+              9648,
+              13104
             ],
             [
-              270864,
-              23904
+              206208,
+              15552
             ]
           ],
-          "duration": 10.872,
-          "text": "Lunchbox Cell. 27 coins. Your power goes from 74 to 65. That's 9 fewer points. Start with lots of power. Great for a busy tool that taps twice."
+          "duration": 6.792,
+          "text": "Stack Cell. 27 coins. Already equipped. No change. A big pack lasts longer between swaps."
+        },
+        {
+          "byteRanges": [
+            [
+              179280,
+              12096
+            ],
+            [
+              235152,
+              14112
+            ],
+            [
+              206208,
+              15552
+            ]
+          ],
+          "duration": 6.96,
+          "text": "Stack Cell. 27 coins. Battery. 12 fewer points than your part. A big pack lasts longer between swaps."
+        },
+        {
+          "byteRanges": [
+            [
+              179280,
+              12096
+            ],
+            [
+              249264,
+              15840
+            ],
+            [
+              206208,
+              15552
+            ]
+          ],
+          "duration": 7.248,
+          "text": "Stack Cell. 27 coins. Battery. 25 fewer points than your part. A big pack lasts longer between swaps."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              350352,
+              265104,
               10944
             ],
             [
-              361296,
-              26784
+              276048,
+              14688
             ],
             [
-              388080,
-              21312
+              290736,
+              13824
             ]
           ],
-          "duration": 9.84,
-          "text": "Twin Cells. 39 coins. Your power goes from 32 to 74. That's 42 more points. Two full cells keep your tool humming. They fill up fast too."
+          "duration": 6.576,
+          "text": "Twin Cells. 39 coins. Battery. 29 more points than your part. Go longer before you need a fresh pack."
         },
         {
           "byteRanges": [
             [
-              350352,
+              265104,
               10944
             ],
             [
-              409392,
-              27936
+              304560,
+              14112
             ],
             [
-              388080,
-              21312
+              290736,
+              13824
             ]
           ],
-          "duration": 10.032,
-          "text": "Twin Cells. 39 coins. Your power goes from 37 to 74. That's 37 more points. Two full cells keep your tool humming. They fill up fast too."
+          "duration": 6.48,
+          "text": "Twin Cells. 39 coins. Battery. 19 more points than your part. Go longer before you need a fresh pack."
         },
         {
           "byteRanges": [
             [
-              350352,
+              265104,
               10944
             ],
             [
-              437328,
-              26928
+              318672,
+              13248
             ],
             [
-              388080,
-              21312
+              290736,
+              13824
             ]
           ],
-          "duration": 9.864,
-          "text": "Twin Cells. 39 coins. Your power goes from 65 to 74. That's 9 more points. Two full cells keep your tool humming. They fill up fast too."
+          "duration": 6.336,
+          "text": "Twin Cells. 39 coins. Battery. 12 more points than your part. Go longer before you need a fresh pack."
         },
-        null
+        {
+          "byteRanges": [
+            [
+              265104,
+              10944
+            ],
+            [
+              9648,
+              13104
+            ],
+            [
+              290736,
+              13824
+            ]
+          ],
+          "duration": 6.312,
+          "text": "Twin Cells. 39 coins. Already equipped. No change. Go longer before you need a fresh pack."
+        },
+        {
+          "byteRanges": [
+            [
+              265104,
+              10944
+            ],
+            [
+              331920,
+              14832
+            ],
+            [
+              290736,
+              13824
+            ]
+          ],
+          "duration": 6.6,
+          "text": "Twin Cells. 39 coins. Battery. 13 fewer points than your part. Go longer before you need a fresh pack."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              346752,
+              13248
+            ],
+            [
+              360000,
+              14688
+            ],
+            [
+              374688,
+              20880
+            ]
+          ],
+          "duration": 8.136,
+          "text": "Marathon Pack. 52 coins. Battery. 42 more points than your part. Stay in the fight longer. Snap in a fresh pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              346752,
+              13248
+            ],
+            [
+              395568,
+              14544
+            ],
+            [
+              374688,
+              20880
+            ]
+          ],
+          "duration": 8.112,
+          "text": "Marathon Pack. 52 coins. Battery. 32 more points than your part. Stay in the fight longer. Snap in a fresh pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              346752,
+              13248
+            ],
+            [
+              410112,
+              15120
+            ],
+            [
+              374688,
+              20880
+            ]
+          ],
+          "duration": 8.208,
+          "text": "Marathon Pack. 52 coins. Battery. 25 more points than your part. Stay in the fight longer. Snap in a fresh pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              346752,
+              13248
+            ],
+            [
+              425232,
+              13824
+            ],
+            [
+              374688,
+              20880
+            ]
+          ],
+          "duration": 7.992,
+          "text": "Marathon Pack. 52 coins. Battery. 13 more points than your part. Stay in the fight longer. Snap in a fresh pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              346752,
+              13248
+            ],
+            [
+              9648,
+              13104
+            ],
+            [
+              374688,
+              20880
+            ]
+          ],
+          "duration": 7.872,
+          "text": "Marathon Pack. 52 coins. Already equipped. No change. Stay in the fight longer. Snap in a fresh pack fast."
+        }
       ]
     ]
   },
@@ -703,232 +1399,464 @@ export const shopComparisons = {
     "file": "shop-shell-swaps.mp3",
     "lines": [
       [
-        null,
         {
           "byteRanges": [
             [
               0,
-              8496
+              9648
             ],
             [
-              8496,
-              24336
+              9648,
+              13104
             ],
             [
-              32832,
-              19008
+              22752,
+              12960
             ]
           ],
-          "duration": 8.64,
-          "text": "Eggshell. 10 coins. Your armor goes from 52 to 40. That's 12 fewer points. Your bot zips along. A hard bump can really shake it."
+          "duration": 5.952,
+          "text": "Steel Skin. 10 coins. Already equipped. No change. A thin plate takes the sting out of a hit."
         },
         {
           "byteRanges": [
             [
               0,
-              8496
+              9648
             ],
             [
-              51840,
-              27072
+              35712,
+              13824
             ],
             [
-              32832,
-              19008
+              22752,
+              12960
             ]
           ],
-          "duration": 9.096,
-          "text": "Eggshell. 10 coins. Your armor goes from 66 to 40. That's 26 fewer points. Your bot zips along. A hard bump can really shake it."
+          "duration": 6.072,
+          "text": "Steel Skin. 10 coins. Armor. 12 fewer points than your part. A thin plate takes the sting out of a hit."
         },
         {
           "byteRanges": [
             [
               0,
-              8496
+              9648
             ],
             [
-              78912,
-              26784
+              49536,
+              15264
             ],
             [
-              32832,
-              19008
+              22752,
+              12960
             ]
           ],
-          "duration": 9.048,
-          "text": "Eggshell. 10 coins. Your armor goes from 64 to 40. That's 24 fewer points. Your bot zips along. A hard bump can really shake it."
+          "duration": 6.312,
+          "text": "Steel Skin. 10 coins. Armor. 22 fewer points than your part. A thin plate takes the sting out of a hit."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9648
+            ],
+            [
+              64800,
+              15120
+            ],
+            [
+              22752,
+              12960
+            ]
+          ],
+          "duration": 6.288,
+          "text": "Steel Skin. 10 coins. Armor. 33 fewer points than your part. A thin plate takes the sting out of a hit."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9648
+            ],
+            [
+              79920,
+              15264
+            ],
+            [
+              22752,
+              12960
+            ]
+          ],
+          "duration": 6.312,
+          "text": "Steel Skin. 10 coins. Armor. 43 fewer points than your part. A thin plate takes the sting out of a hit."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              105696,
-              11088
+              95184,
+              10656
             ],
             [
-              116784,
-              23904
+              105840,
+              12960
             ],
             [
-              140688,
-              22896
+              118800,
+              12672
             ]
           ],
-          "duration": 9.648,
-          "text": "Bounce Vest. 22 coins. Your armor goes from 40 to 52. That's 12 more points. Soft pads soak up bumps. Your wheels can still move easily."
-        },
-        null,
-        {
-          "byteRanges": [
-            [
-              105696,
-              11088
-            ],
-            [
-              163584,
-              28224
-            ],
-            [
-              140688,
-              22896
-            ]
-          ],
-          "duration": 10.368,
-          "text": "Bounce Vest. 22 coins. Your armor goes from 66 to 52. That's 14 fewer points. Soft pads soak up bumps. Your wheels can still move easily."
+          "duration": 6.048,
+          "text": "Guard Plate. 22 coins. Armor. 12 more points than your part. A steel guard soaks up a harder hit."
         },
         {
           "byteRanges": [
             [
-              105696,
-              11088
+              95184,
+              10656
             ],
             [
-              191808,
-              26784
+              9648,
+              13104
             ],
             [
-              140688,
-              22896
+              118800,
+              12672
             ]
           ],
-          "duration": 10.128,
-          "text": "Bounce Vest. 22 coins. Your armor goes from 64 to 52. That's 12 fewer points. Soft pads soak up bumps. Your wheels can still move easily."
+          "duration": 6.072,
+          "text": "Guard Plate. 22 coins. Already equipped. No change. A steel guard soaks up a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              95184,
+              10656
+            ],
+            [
+              131472,
+              13536
+            ],
+            [
+              118800,
+              12672
+            ]
+          ],
+          "duration": 6.144,
+          "text": "Guard Plate. 22 coins. Armor. 10 fewer points than your part. A steel guard soaks up a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              95184,
+              10656
+            ],
+            [
+              145008,
+              15120
+            ],
+            [
+              118800,
+              12672
+            ]
+          ],
+          "duration": 6.408,
+          "text": "Guard Plate. 22 coins. Armor. 21 fewer points than your part. A steel guard soaks up a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              95184,
+              10656
+            ],
+            [
+              160128,
+              14976
+            ],
+            [
+              118800,
+              12672
+            ]
+          ],
+          "duration": 6.384,
+          "text": "Guard Plate. 22 coins. Armor. 31 fewer points than your part. A steel guard soaks up a harder hit."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              218592,
-              11664
+              175104,
+              10656
             ],
             [
-              230256,
-              26928
+              185760,
+              14256
             ],
             [
-              257184,
-              21168
+              200016,
+              18720
             ]
           ],
-          "duration": 9.96,
-          "text": "Turtle Armor. 32 coins. Your armor goes from 40 to 66. That's 26 more points. Thick plates stop big hits. Heavy armor slows your wheels."
+          "duration": 7.272,
+          "text": "Iron Wall. 32 coins. Armor. 22 more points than your part. Thick plates take big hits. Their weight slows you down."
         },
         {
           "byteRanges": [
             [
-              218592,
-              11664
+              175104,
+              10656
             ],
             [
-              278352,
-              27648
+              218736,
+              12528
             ],
             [
-              257184,
-              21168
+              200016,
+              18720
             ]
           ],
-          "duration": 10.08,
-          "text": "Turtle Armor. 32 coins. Your armor goes from 52 to 66. That's 14 more points. Thick plates stop big hits. Heavy armor slows your wheels."
+          "duration": 6.984,
+          "text": "Iron Wall. 32 coins. Armor. 10 more points than your part. Thick plates take big hits. Their weight slows you down."
         },
-        null,
         {
           "byteRanges": [
             [
-              218592,
-              11664
+              175104,
+              10656
             ],
             [
-              306000,
-              26784
+              9648,
+              13104
             ],
             [
-              257184,
-              21168
+              200016,
+              18720
             ]
           ],
-          "duration": 9.936,
-          "text": "Turtle Armor. 32 coins. Your armor goes from 64 to 66. That's 2 more points. Thick plates stop big hits. Heavy armor slows your wheels."
+          "duration": 7.08,
+          "text": "Iron Wall. 32 coins. Already equipped. No change. Thick plates take big hits. Their weight slows you down."
+        },
+        {
+          "byteRanges": [
+            [
+              175104,
+              10656
+            ],
+            [
+              231264,
+              14256
+            ],
+            [
+              200016,
+              18720
+            ]
+          ],
+          "duration": 7.272,
+          "text": "Iron Wall. 32 coins. Armor. 11 fewer points than your part. Thick plates take big hits. Their weight slows you down."
+        },
+        {
+          "byteRanges": [
+            [
+              175104,
+              10656
+            ],
+            [
+              145008,
+              15120
+            ],
+            [
+              200016,
+              18720
+            ]
+          ],
+          "duration": 7.416,
+          "text": "Iron Wall. 32 coins. Armor. 21 fewer points than your part. Thick plates take big hits. Their weight slows you down."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              332784,
-              11088
+              245520,
+              11232
             ],
             [
-              343872,
-              26064
+              256752,
+              14256
             ],
             [
-              369936,
-              18576
+              271008,
+              16128
             ]
           ],
-          "duration": 9.288,
-          "text": "Honey Shell. 43 coins. Your armor goes from 40 to 64. That's 24 more points. Little honeycomb pockets keep this shell strong and light."
+          "duration": 6.936,
+          "text": "Alloy Shell. 43 coins. Armor. 33 more points than your part. Strong, light plates help you keep moving."
         },
         {
           "byteRanges": [
             [
-              332784,
-              11088
+              245520,
+              11232
             ],
             [
-              388512,
-              25920
+              287136,
+              14112
             ],
             [
-              369936,
-              18576
+              271008,
+              16128
             ]
           ],
-          "duration": 9.264,
-          "text": "Honey Shell. 43 coins. Your armor goes from 52 to 64. That's 12 more points. Little honeycomb pockets keep this shell strong and light."
+          "duration": 6.912,
+          "text": "Alloy Shell. 43 coins. Armor. 21 more points than your part. Strong, light plates help you keep moving."
         },
         {
           "byteRanges": [
             [
-              332784,
-              11088
+              245520,
+              11232
             ],
             [
-              414432,
-              27360
+              301248,
+              13248
             ],
             [
-              369936,
-              18576
+              271008,
+              16128
             ]
           ],
-          "duration": 9.504,
-          "text": "Honey Shell. 43 coins. Your armor goes from 66 to 64. That's 2 fewer points. Little honeycomb pockets keep this shell strong and light."
+          "duration": 6.768,
+          "text": "Alloy Shell. 43 coins. Armor. 11 more points than your part. Strong, light plates help you keep moving."
         },
-        null
+        {
+          "byteRanges": [
+            [
+              245520,
+              11232
+            ],
+            [
+              9648,
+              13104
+            ],
+            [
+              271008,
+              16128
+            ]
+          ],
+          "duration": 6.744,
+          "text": "Alloy Shell. 43 coins. Already equipped. No change. Strong, light plates help you keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              245520,
+              11232
+            ],
+            [
+              131472,
+              13536
+            ],
+            [
+              271008,
+              16128
+            ]
+          ],
+          "duration": 6.816,
+          "text": "Alloy Shell. 43 coins. Armor. 10 fewer points than your part. Strong, light plates help you keep moving."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              314496,
+              13104
+            ],
+            [
+              327600,
+              14544
+            ],
+            [
+              342144,
+              17136
+            ]
+          ],
+          "duration": 7.464,
+          "text": "Fortress Plates. 53 coins. Armor. 43 more points than your part. Take big hits. These thick plates slow you down."
+        },
+        {
+          "byteRanges": [
+            [
+              314496,
+              13104
+            ],
+            [
+              359280,
+              13968
+            ],
+            [
+              342144,
+              17136
+            ]
+          ],
+          "duration": 7.368,
+          "text": "Fortress Plates. 53 coins. Armor. 31 more points than your part. Take big hits. These thick plates slow you down."
+        },
+        {
+          "byteRanges": [
+            [
+              314496,
+              13104
+            ],
+            [
+              287136,
+              14112
+            ],
+            [
+              342144,
+              17136
+            ]
+          ],
+          "duration": 7.392,
+          "text": "Fortress Plates. 53 coins. Armor. 21 more points than your part. Take big hits. These thick plates slow you down."
+        },
+        {
+          "byteRanges": [
+            [
+              314496,
+              13104
+            ],
+            [
+              218736,
+              12528
+            ],
+            [
+              342144,
+              17136
+            ]
+          ],
+          "duration": 7.128,
+          "text": "Fortress Plates. 53 coins. Armor. 10 more points than your part. Take big hits. These thick plates slow you down."
+        },
+        {
+          "byteRanges": [
+            [
+              314496,
+              13104
+            ],
+            [
+              9648,
+              13104
+            ],
+            [
+              342144,
+              17136
+            ]
+          ],
+          "duration": 7.224,
+          "text": "Fortress Plates. 53 coins. Already equipped. No change. Take big hits. These thick plates slow you down."
+        }
       ]
     ]
   },
@@ -936,232 +1864,300 @@ export const shopComparisons = {
     "file": "shop-lens-swaps.mp3",
     "lines": [
       [
-        null,
         {
           "byteRanges": [
             [
               0,
-              8928
+              9504
             ],
             [
-              8928,
-              27072
+              9504,
+              13104
             ],
             [
-              36000,
-              22176
+              22608,
+              12240
             ]
           ],
-          "duration": 9.696,
-          "text": "Button Eye. 9 coins. Your aim goes from 79 to 67. That's 12 fewer points. It sees what is straight ahead. A bot at your side may slip away."
+          "duration": 5.808,
+          "text": "Pin Sight. 9 coins. Already equipped. No change. Spot a rival right in front of you."
         },
         {
           "byteRanges": [
             [
               0,
-              8928
+              9504
             ],
             [
-              58176,
-              27648
+              34848,
+              12672
             ],
             [
-              36000,
-              22176
+              22608,
+              12240
             ]
           ],
-          "duration": 9.792,
-          "text": "Button Eye. 9 coins. Your aim goes from 91 to 67. That's 24 fewer points. It sees what is straight ahead. A bot at your side may slip away."
+          "duration": 5.736,
+          "text": "Pin Sight. 9 coins. Aim. 10 fewer points than your part. Spot a rival right in front of you."
         },
         {
           "byteRanges": [
             [
               0,
-              8928
+              9504
             ],
             [
-              85824,
-              28224
+              47520,
+              13824
             ],
             [
-              36000,
-              22176
+              22608,
+              12240
             ]
           ],
-          "duration": 9.888,
-          "text": "Button Eye. 9 coins. Your aim goes from 96 to 67. That's 29 fewer points. It sees what is straight ahead. A bot at your side may slip away."
+          "duration": 5.928,
+          "text": "Pin Sight. 9 coins. Aim. 18 fewer points than your part. Spot a rival right in front of you."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              61344,
+              14400
+            ],
+            [
+              22608,
+              12240
+            ]
+          ],
+          "duration": 6.024,
+          "text": "Pin Sight. 9 coins. Aim. 29 fewer points than your part. Spot a rival right in front of you."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              114048,
-              10512
+              75744,
+              11088
             ],
             [
-              124560,
-              26640
+              86832,
+              11664
             ],
             [
-              151200,
-              19008
+              98496,
+              11520
             ]
           ],
-          "duration": 9.36,
-          "text": "Wide Eyes. 19 coins. Your aim goes from 67 to 79. That's 12 more points. See left and right. Catch a bot that rolls around you."
-        },
-        null,
-        {
-          "byteRanges": [
-            [
-              114048,
-              10512
-            ],
-            [
-              170208,
-              25632
-            ],
-            [
-              151200,
-              19008
-            ]
-          ],
-          "duration": 9.192,
-          "text": "Wide Eyes. 19 coins. Your aim goes from 91 to 79. That's 12 fewer points. See left and right. Catch a bot that rolls around you."
+          "duration": 5.712,
+          "text": "Wide Sight. 19 coins. Aim. 10 more points than your part. See a rival coming from the side."
         },
         {
           "byteRanges": [
             [
-              114048,
-              10512
+              75744,
+              11088
             ],
             [
-              195840,
-              27936
+              9504,
+              13104
             ],
             [
-              151200,
-              19008
+              98496,
+              11520
             ]
           ],
-          "duration": 9.576,
-          "text": "Wide Eyes. 19 coins. Your aim goes from 96 to 79. That's 17 fewer points. See left and right. Catch a bot that rolls around you."
+          "duration": 5.952,
+          "text": "Wide Sight. 19 coins. Already equipped. No change. See a rival coming from the side."
+        },
+        {
+          "byteRanges": [
+            [
+              75744,
+              11088
+            ],
+            [
+              110016,
+              12240
+            ],
+            [
+              98496,
+              11520
+            ]
+          ],
+          "duration": 5.808,
+          "text": "Wide Sight. 19 coins. Aim. 8 fewer points than your part. See a rival coming from the side."
+        },
+        {
+          "byteRanges": [
+            [
+              75744,
+              11088
+            ],
+            [
+              122256,
+              13968
+            ],
+            [
+              98496,
+              11520
+            ]
+          ],
+          "duration": 6.096,
+          "text": "Wide Sight. 19 coins. Aim. 19 fewer points than your part. See a rival coming from the side."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              223776,
-              11088
+              136224,
+              11664
             ],
             [
-              234864,
-              27504
+              147888,
+              12672
             ],
             [
-              262368,
-              20304
+              160560,
+              14832
             ]
           ],
-          "duration": 9.816,
-          "text": "Hawk Eye. 27 coins. Your aim goes from 67 to 91. That's 24 more points. See a small target far ahead. Keep it in front of you."
+          "duration": 6.528,
+          "text": "Long Sight. 27 coins. Aim. 18 more points than your part. Aim well ahead. Watch out at the sides."
         },
         {
           "byteRanges": [
             [
-              223776,
-              11088
+              136224,
+              11664
             ],
             [
-              282672,
-              25200
+              175392,
+              11520
             ],
             [
-              262368,
-              20304
+              160560,
+              14832
             ]
           ],
-          "duration": 9.432,
-          "text": "Hawk Eye. 27 coins. Your aim goes from 79 to 91. That's 12 more points. See a small target far ahead. Keep it in front of you."
+          "duration": 6.336,
+          "text": "Long Sight. 27 coins. Aim. 8 more points than your part. Aim well ahead. Watch out at the sides."
         },
-        null,
         {
           "byteRanges": [
             [
-              223776,
-              11088
+              136224,
+              11664
             ],
             [
-              307872,
-              25488
+              9504,
+              13104
             ],
             [
-              262368,
-              20304
+              160560,
+              14832
             ]
           ],
-          "duration": 9.48,
-          "text": "Hawk Eye. 27 coins. Your aim goes from 96 to 91. That's 5 fewer points. See a small target far ahead. Keep it in front of you."
+          "duration": 6.6,
+          "text": "Long Sight. 27 coins. Already equipped. No change. Aim well ahead. Watch out at the sides."
+        },
+        {
+          "byteRanges": [
+            [
+              136224,
+              11664
+            ],
+            [
+              186912,
+              13392
+            ],
+            [
+              160560,
+              14832
+            ]
+          ],
+          "duration": 6.648,
+          "text": "Long Sight. 27 coins. Aim. 11 fewer points than your part. Aim well ahead. Watch out at the sides."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              333360,
-              9792
+              200304,
+              10512
             ],
             [
-              343152,
-              27936
+              210816,
+              13536
             ],
             [
-              371088,
-              22896
+              224352,
+              11808
             ]
           ],
-          "duration": 10.104,
-          "text": "Twin Eyes. 38 coins. Your aim goes from 67 to 96. That's 29 more points. Two sharp eyes see far and wide. It is hard to sneak past them."
+          "duration": 5.976,
+          "text": "Twin Sight. 38 coins. Aim. 29 more points than your part. Two sights aim well and see wide."
         },
         {
           "byteRanges": [
             [
-              333360,
-              9792
+              200304,
+              10512
             ],
             [
-              393984,
-              27072
+              236160,
+              12960
             ],
             [
-              371088,
-              22896
+              224352,
+              11808
             ]
           ],
-          "duration": 9.96,
-          "text": "Twin Eyes. 38 coins. Your aim goes from 79 to 96. That's 17 more points. Two sharp eyes see far and wide. It is hard to sneak past them."
+          "duration": 5.88,
+          "text": "Twin Sight. 38 coins. Aim. 19 more points than your part. Two sights aim well and see wide."
         },
         {
           "byteRanges": [
             [
-              333360,
-              9792
+              200304,
+              10512
             ],
             [
-              421056,
-              24768
+              249120,
+              12384
             ],
             [
-              371088,
-              22896
+              224352,
+              11808
             ]
           ],
-          "duration": 9.576,
-          "text": "Twin Eyes. 38 coins. Your aim goes from 91 to 96. That's 5 more points. Two sharp eyes see far and wide. It is hard to sneak past them."
+          "duration": 5.784,
+          "text": "Twin Sight. 38 coins. Aim. 11 more points than your part. Two sights aim well and see wide."
         },
-        null
+        {
+          "byteRanges": [
+            [
+              200304,
+              10512
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              224352,
+              11808
+            ]
+          ],
+          "duration": 5.904,
+          "text": "Twin Sight. 38 coins. Already equipped. No change. Two sights aim well and see wide."
+        }
       ]
     ]
   },
@@ -1169,232 +2165,2620 @@ export const shopComparisons = {
     "file": "shop-weapon-swaps.mp3",
     "lines": [
       [
-        null,
         {
           "byteRanges": [
             [
               0,
-              8928
+              9504
             ],
             [
-              8928,
-              26352
+              9504,
+              13104
             ],
             [
-              35280,
-              23616
+              22608,
+              14400
             ]
           ],
-          "duration": 9.816,
-          "text": "Bash Pad. 10 coins. Your attack goes from 59 to 78. That's 19 more points. Get close and bump! Strong wheels give this soft pad a big push."
+          "duration": 6.168,
+          "text": "Spring Glove. 10 coins. Already equipped. No change. A spring shoots a steel fist straight ahead."
         },
         {
           "byteRanges": [
             [
               0,
-              8928
+              9504
             ],
             [
-              58896,
-              27216
+              37008,
+              15264
             ],
             [
-              35280,
-              23616
+              22608,
+              14400
             ]
           ],
-          "duration": 9.96,
-          "text": "Bash Pad. 10 coins. Your attack goes from 55 to 78. That's 23 more points. Get close and bump! Strong wheels give this soft pad a big push."
+          "duration": 6.528,
+          "text": "Spring Glove. 10 coins. Hit strength. 6 fewer points than your part. A spring shoots a steel fist straight ahead."
         },
         {
           "byteRanges": [
             [
               0,
-              8928
+              9504
             ],
             [
-              86112,
-              26064
+              52272,
+              15696
             ],
             [
-              35280,
-              23616
+              22608,
+              14400
             ]
           ],
-          "duration": 9.768,
-          "text": "Bash Pad. 10 coins. Your attack goes from 73 to 78. That's 5 more points. Get close and bump! Strong wheels give this soft pad a big push."
+          "duration": 6.6,
+          "text": "Spring Glove. 10 coins. Hit strength. 19 more points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              67968,
+              15840
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.624,
+          "text": "Spring Glove. 10 coins. Hit strength. 14 more points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              83808,
+              15264
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.528,
+          "text": "Spring Glove. 10 coins. Hit strength. 10 fewer points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              99072,
+              16848
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.792,
+          "text": "Spring Glove. 10 coins. Hit strength. 16 fewer points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              115920,
+              14400
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.384,
+          "text": "Spring Glove. 10 coins. Hit strength. 9 more points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              130320,
+              14832
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.456,
+          "text": "Spring Glove. 10 coins. Hit strength. 5 more points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              145152,
+              17136
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.84,
+          "text": "Spring Glove. 10 coins. Hit strength. 17 fewer points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              162288,
+              16704
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.768,
+          "text": "Spring Glove. 10 coins. Hit strength. 19 fewer points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              178992,
+              14112
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.336,
+          "text": "Spring Glove. 10 coins. Hit strength. 2 more points than your part. A spring shoots a steel fist straight ahead."
+        },
+        {
+          "byteRanges": [
+            [
+              0,
+              9504
+            ],
+            [
+              193104,
+              14112
+            ],
+            [
+              22608,
+              14400
+            ]
+          ],
+          "duration": 6.336,
+          "text": "Spring Glove. 10 coins. Hit strength. 1 more points than your part. A spring shoots a steel fist straight ahead."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              112176,
-              10512
+              207216,
+              11376
             ],
             [
-              122688,
-              27792
+              218592,
+              14544
             ],
             [
-              150480,
-              22320
+              233136,
+              13536
             ]
           ],
-          "duration": 10.104,
-          "text": "Spin Brush. 18 coins. Your attack goes from 78 to 59. That's 19 fewer points. Spin past their side. The soft brush can reach around a shield."
-        },
-        null,
-        {
-          "byteRanges": [
-            [
-              112176,
-              10512
-            ],
-            [
-              172800,
-              25776
-            ],
-            [
-              150480,
-              22320
-            ]
-          ],
-          "duration": 9.768,
-          "text": "Spin Brush. 18 coins. Your attack goes from 55 to 59. That's 4 more points. Spin past their side. The soft brush can reach around a shield."
+          "duration": 6.576,
+          "text": "Forge Hammer. 18 coins. Hit strength. 6 more points than your part. Swing a heavy hammer across the rival."
         },
         {
           "byteRanges": [
             [
-              112176,
-              10512
+              207216,
+              11376
             ],
             [
-              198576,
-              28224
+              9504,
+              13104
             ],
             [
-              150480,
-              22320
+              233136,
+              13536
             ]
           ],
-          "duration": 10.176,
-          "text": "Spin Brush. 18 coins. Your attack goes from 73 to 59. That's 14 fewer points. Spin past their side. The soft brush can reach around a shield."
+          "duration": 6.336,
+          "text": "Forge Hammer. 18 coins. Already equipped. No change. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              246672,
+              16416
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.888,
+          "text": "Forge Hammer. 18 coins. Hit strength. 25 more points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              263088,
+              14832
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.624,
+          "text": "Forge Hammer. 18 coins. Hit strength. 20 more points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              277920,
+              15264
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.696,
+          "text": "Forge Hammer. 18 coins. Hit strength. 4 fewer points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              83808,
+              15264
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.696,
+          "text": "Forge Hammer. 18 coins. Hit strength. 10 fewer points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              293184,
+              15552
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.744,
+          "text": "Forge Hammer. 18 coins. Hit strength. 15 more points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              308736,
+              14976
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.648,
+          "text": "Forge Hammer. 18 coins. Hit strength. 11 more points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              323712,
+              15984
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.816,
+          "text": "Forge Hammer. 18 coins. Hit strength. 11 fewer points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              339696,
+              16416
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.888,
+          "text": "Forge Hammer. 18 coins. Hit strength. 13 fewer points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              356112,
+              13968
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.48,
+          "text": "Forge Hammer. 18 coins. Hit strength. 8 more points than your part. Swing a heavy hammer across the rival."
+        },
+        {
+          "byteRanges": [
+            [
+              207216,
+              11376
+            ],
+            [
+              370080,
+              14832
+            ],
+            [
+              233136,
+              13536
+            ]
+          ],
+          "duration": 6.624,
+          "text": "Forge Hammer. 18 coins. Hit strength. 7 more points than your part. Swing a heavy hammer across the rival."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              226800,
-              11808
+              384912,
+              11664
             ],
             [
-              238608,
-              28080
+              162288,
+              16704
             ],
             [
-              266688,
-              25344
+              396576,
+              12816
             ]
           ],
-          "duration": 10.872,
-          "text": "Bubble Popper. 26 coins. Your attack goes from 78 to 55. That's 23 fewer points. Send a bubble from far away. Fast wheels help you stay out of reach."
+          "duration": 6.864,
+          "text": "Rocket Pod. 26 coins. Hit strength. 19 fewer points than your part. Fire from far away and keep moving."
         },
         {
           "byteRanges": [
             [
-              226800,
-              11808
+              384912,
+              11664
             ],
             [
-              292032,
-              26208
+              409392,
+              17136
             ],
             [
-              266688,
-              25344
+              396576,
+              12816
             ]
           ],
-          "duration": 10.56,
-          "text": "Bubble Popper. 26 coins. Your attack goes from 59 to 55. That's 4 fewer points. Send a bubble from far away. Fast wheels help you stay out of reach."
+          "duration": 6.936,
+          "text": "Rocket Pod. 26 coins. Hit strength. 25 fewer points than your part. Fire from far away and keep moving."
         },
-        null,
         {
           "byteRanges": [
             [
-              226800,
-              11808
+              384912,
+              11664
             ],
             [
-              318240,
-              27936
+              9504,
+              13104
             ],
             [
-              266688,
-              25344
+              396576,
+              12816
             ]
           ],
-          "duration": 10.848,
-          "text": "Bubble Popper. 26 coins. Your attack goes from 73 to 55. That's 18 fewer points. Send a bubble from far away. Fast wheels help you stay out of reach."
+          "duration": 6.264,
+          "text": "Rocket Pod. 26 coins. Already equipped. No change. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              426528,
+              15552
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.672,
+          "text": "Rocket Pod. 26 coins. Hit strength. 5 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              442080,
+              16992
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.912,
+          "text": "Rocket Pod. 26 coins. Hit strength. 29 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              459072,
+              17280
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.96,
+          "text": "Rocket Pod. 26 coins. Hit strength. 35 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              83808,
+              15264
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.624,
+          "text": "Rocket Pod. 26 coins. Hit strength. 10 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              476352,
+              16848
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.888,
+          "text": "Rocket Pod. 26 coins. Hit strength. 14 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              493200,
+              17136
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.936,
+          "text": "Rocket Pod. 26 coins. Hit strength. 36 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              510336,
+              16560
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.84,
+          "text": "Rocket Pod. 26 coins. Hit strength. 38 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              145152,
+              17136
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.936,
+          "text": "Rocket Pod. 26 coins. Hit strength. 17 fewer points than your part. Fire from far away and keep moving."
+        },
+        {
+          "byteRanges": [
+            [
+              384912,
+              11664
+            ],
+            [
+              526896,
+              16272
+            ],
+            [
+              396576,
+              12816
+            ]
+          ],
+          "duration": 6.792,
+          "text": "Rocket Pod. 26 coins. Hit strength. 18 fewer points than your part. Fire from far away and keep moving."
         }
       ],
       [
         {
           "byteRanges": [
             [
-              346176,
-              10512
+              543168,
+              11952
             ],
             [
-              356688,
-              27072
+              476352,
+              16848
             ],
             [
-              383760,
-              25344
+              555120,
+              15408
             ]
           ],
-          "duration": 10.488,
-          "text": "Pulse Bell. 32 coins. Your attack goes from 78 to 73. That's 5 fewer points. Ring a bell to send out a wave. It shakes thick armor and needs lots of power."
+          "duration": 7.368,
+          "text": "Laser Cannon. 32 coins. Hit strength. 14 fewer points than your part. Mark a line, then fire a beam along it."
         },
         {
           "byteRanges": [
             [
-              346176,
-              10512
+              543168,
+              11952
             ],
             [
-              409104,
-              27216
+              570528,
+              15696
             ],
             [
-              383760,
-              25344
+              555120,
+              15408
             ]
           ],
-          "duration": 10.512,
-          "text": "Pulse Bell. 32 coins. Your attack goes from 59 to 73. That's 14 more points. Ring a bell to send out a wave. It shakes thick armor and needs lots of power."
+          "duration": 7.176,
+          "text": "Laser Cannon. 32 coins. Hit strength. 20 fewer points than your part. Mark a line, then fire a beam along it."
         },
         {
           "byteRanges": [
             [
-              346176,
-              10512
+              543168,
+              11952
             ],
             [
-              436320,
-              27216
+              130320,
+              14832
             ],
             [
-              383760,
-              25344
+              555120,
+              15408
             ]
           ],
-          "duration": 10.512,
-          "text": "Pulse Bell. 32 coins. Your attack goes from 55 to 73. That's 18 more points. Ring a bell to send out a wave. It shakes thick armor and needs lots of power."
+          "duration": 7.032,
+          "text": "Laser Cannon. 32 coins. Hit strength. 5 more points than your part. Mark a line, then fire a beam along it."
         },
-        null
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 6.744,
+          "text": "Laser Cannon. 32 coins. Already equipped. No change. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              586224,
+              16848
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.368,
+          "text": "Laser Cannon. 32 coins. Hit strength. 24 fewer points than your part. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              603072,
+              15696
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.176,
+          "text": "Laser Cannon. 32 coins. Hit strength. 30 fewer points than your part. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              426528,
+              15552
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.152,
+          "text": "Laser Cannon. 32 coins. Hit strength. 5 fewer points than your part. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              618768,
+              15408
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.128,
+          "text": "Laser Cannon. 32 coins. Hit strength. 9 fewer points than your part. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              634176,
+              16848
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.368,
+          "text": "Laser Cannon. 32 coins. Hit strength. 31 fewer points than your part. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              651024,
+              16992
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.392,
+          "text": "Laser Cannon. 32 coins. Hit strength. 33 fewer points than your part. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              668016,
+              15552
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.152,
+          "text": "Laser Cannon. 32 coins. Hit strength. 12 fewer points than your part. Mark a line, then fire a beam along it."
+        },
+        {
+          "byteRanges": [
+            [
+              543168,
+              11952
+            ],
+            [
+              339696,
+              16416
+            ],
+            [
+              555120,
+              15408
+            ]
+          ],
+          "duration": 7.296,
+          "text": "Laser Cannon. 32 coins. Hit strength. 13 fewer points than your part. Mark a line, then fire a beam along it."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              695232,
+              14256
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.104,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 10 more points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              726192,
+              14400
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.128,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 4 more points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              740592,
+              15984
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.392,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 29 more points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              756576,
+              15984
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.392,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 24 more points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 6.912,
+          "text": "Iron Knuckles. 22 coins. Already equipped. No change. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              37008,
+              15264
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.272,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 6 fewer points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              52272,
+              15696
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.344,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 19 more points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              293184,
+              15552
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.32,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 15 more points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              772560,
+              15840
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.368,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 7 fewer points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              618768,
+              15408
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.296,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 9 fewer points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              788400,
+              14688
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.176,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 12 more points than your part. A heavier spring fist punches through a small gap."
+        },
+        {
+          "byteRanges": [
+            [
+              683568,
+              11664
+            ],
+            [
+              308736,
+              14976
+            ],
+            [
+              709488,
+              16704
+            ]
+          ],
+          "duration": 7.224,
+          "text": "Iron Knuckles. 22 coins. Hit strength. 11 more points than your part. A heavier spring fist punches through a small gap."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              814032,
+              15840
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.608,
+          "text": "Siege Maul. 28 coins. Hit strength. 16 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              695232,
+              14256
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.344,
+          "text": "Siege Maul. 28 coins. Hit strength. 10 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              848736,
+              16416
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.704,
+          "text": "Siege Maul. 28 coins. Hit strength. 35 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              865152,
+              14832
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.44,
+          "text": "Siege Maul. 28 coins. Hit strength. 30 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              218592,
+              14544
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.392,
+          "text": "Siege Maul. 28 coins. Hit strength. 6 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.152,
+          "text": "Siege Maul. 28 coins. Already equipped. No change. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              246672,
+              16416
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.704,
+          "text": "Siege Maul. 28 coins. Hit strength. 25 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              879984,
+              15840
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.608,
+          "text": "Siege Maul. 28 coins. Hit strength. 21 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              895824,
+              15120
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.488,
+          "text": "Siege Maul. 28 coins. Hit strength. 1 fewer points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              910944,
+              15120
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.488,
+          "text": "Siege Maul. 28 coins. Hit strength. 3 fewer points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              926064,
+              15408
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.536,
+          "text": "Siege Maul. 28 coins. Hit strength. 18 more points than your part. A giant hammer hits hard. Its swing takes time."
+        },
+        {
+          "byteRanges": [
+            [
+              803088,
+              10944
+            ],
+            [
+              941472,
+              16128
+            ],
+            [
+              829872,
+              18864
+            ]
+          ],
+          "duration": 7.656,
+          "text": "Siege Maul. 28 coins. Hit strength. 17 more points than your part. A giant hammer hits hard. Its swing takes time."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              618768,
+              15408
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.44,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 9 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              986832,
+              16560
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.632,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 15 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              695232,
+              14256
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.248,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 10 more points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              130320,
+              14832
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.344,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 5 more points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              162288,
+              16704
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.656,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 19 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              409392,
+              17136
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.728,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 25 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.056,
+          "text": "Heavy Rocket. 38 coins. Already equipped. No change. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              277920,
+              15264
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.416,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 4 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              1003392,
+              16992
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.704,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 26 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              1020384,
+              16416
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.608,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 28 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              772560,
+              15840
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.512,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 7 fewer points than your part. A big rocket flies far and lands a harder hit."
+        },
+        {
+          "byteRanges": [
+            [
+              957600,
+              13248
+            ],
+            [
+              1036800,
+              14832
+            ],
+            [
+              970848,
+              15984
+            ]
+          ],
+          "duration": 7.344,
+          "text": "Heavy Rocket. 38 coins. Hit strength. 8 fewer points than your part. A big rocket flies far and lands a harder hit."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              426528,
+              15552
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.44,
+          "text": "Arc Laser. 42 coins. Hit strength. 5 fewer points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              323712,
+              15984
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.512,
+          "text": "Arc Laser. 42 coins. Hit strength. 11 fewer points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              67968,
+              15840
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.488,
+          "text": "Arc Laser. 42 coins. Hit strength. 14 more points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              115920,
+              14400
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.248,
+          "text": "Arc Laser. 42 coins. Hit strength. 9 more points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              986832,
+              16560
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.608,
+          "text": "Arc Laser. 42 coins. Hit strength. 15 fewer points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              1080720,
+              16704
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.632,
+          "text": "Arc Laser. 42 coins. Hit strength. 21 fewer points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              726192,
+              14400
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.248,
+          "text": "Arc Laser. 42 coins. Hit strength. 4 more points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.032,
+          "text": "Arc Laser. 42 coins. Already equipped. No change. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              1097424,
+              16848
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.656,
+          "text": "Arc Laser. 42 coins. Hit strength. 22 fewer points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              586224,
+              16848
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.656,
+          "text": "Arc Laser. 42 coins. Hit strength. 24 fewer points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              910944,
+              15120
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.368,
+          "text": "Arc Laser. 42 coins. Hit strength. 3 fewer points than your part. Long rails focus a stronger beam across the ring."
+        },
+        {
+          "byteRanges": [
+            [
+              1051632,
+              11520
+            ],
+            [
+              277920,
+              15264
+            ],
+            [
+              1063152,
+              17568
+            ]
+          ],
+          "duration": 7.392,
+          "text": "Arc Laser. 42 coins. Hit strength. 4 fewer points than your part. Long rails focus a stronger beam across the ring."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              941472,
+              16128
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.184,
+          "text": "Piston Fist. 32 coins. Hit strength. 17 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              308736,
+              14976
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 7.992,
+          "text": "Piston Fist. 32 coins. Hit strength. 11 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              1147248,
+              16416
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.232,
+          "text": "Piston Fist. 32 coins. Hit strength. 36 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              1163664,
+              15840
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.136,
+          "text": "Piston Fist. 32 coins. Hit strength. 31 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              370080,
+              14832
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 7.968,
+          "text": "Piston Fist. 32 coins. Hit strength. 7 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              193104,
+              14112
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 7.848,
+          "text": "Piston Fist. 32 coins. Hit strength. 1 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              1179504,
+              16272
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.208,
+          "text": "Piston Fist. 32 coins. Hit strength. 26 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              1195776,
+              15984
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.16,
+          "text": "Piston Fist. 32 coins. Hit strength. 22 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 7.68,
+          "text": "Piston Fist. 32 coins. Already equipped. No change. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              1211760,
+              15120
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.016,
+          "text": "Piston Fist. 32 coins. Hit strength. 2 fewer points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              52272,
+              15696
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.112,
+          "text": "Piston Fist. 32 coins. Hit strength. 19 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        },
+        {
+          "byteRanges": [
+            [
+              1114272,
+              11664
+            ],
+            [
+              926064,
+              15408
+            ],
+            [
+              1125936,
+              21312
+            ]
+          ],
+          "duration": 8.064,
+          "text": "Piston Fist. 32 coins. Hit strength. 18 more points than your part. A huge fist hits hard. Each punch uses lots of charge."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              52272,
+              15696
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.824,
+          "text": "Pile Hammer. 36 coins. Hit strength. 19 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              1258128,
+              15408
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.776,
+          "text": "Pile Hammer. 36 coins. Hit strength. 13 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              1273536,
+              15696
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.824,
+          "text": "Pile Hammer. 36 coins. Hit strength. 38 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              1289232,
+              16128
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.896,
+          "text": "Pile Hammer. 36 coins. Hit strength. 33 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              115920,
+              14400
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.608,
+          "text": "Pile Hammer. 36 coins. Hit strength. 9 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              1305360,
+              14400
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.608,
+          "text": "Pile Hammer. 36 coins. Hit strength. 3 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              1319760,
+              15696
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.824,
+          "text": "Pile Hammer. 36 coins. Hit strength. 28 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              756576,
+              15984
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.872,
+          "text": "Pile Hammer. 36 coins. Hit strength. 24 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              178992,
+              14112
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.56,
+          "text": "Pile Hammer. 36 coins. Hit strength. 2 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.392,
+          "text": "Pile Hammer. 36 coins. Already equipped. No change. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              879984,
+              15840
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.848,
+          "text": "Pile Hammer. 36 coins. Hit strength. 21 more points than your part. One big swing hits hardest. It takes time to lift."
+        },
+        {
+          "byteRanges": [
+            [
+              1226880,
+              11808
+            ],
+            [
+              263088,
+              14832
+            ],
+            [
+              1238688,
+              19440
+            ]
+          ],
+          "duration": 7.68,
+          "text": "Pile Hammer. 36 coins. Hit strength. 20 more points than your part. One big swing hits hardest. It takes time to lift."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              1211760,
+              15120
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.544,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 2 fewer points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              1036800,
+              14832
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.496,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 8 fewer points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              941472,
+              16128
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.712,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 17 more points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              788400,
+              14688
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.472,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 12 more points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              668016,
+              15552
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.616,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 12 fewer points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              526896,
+              16272
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.736,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 18 fewer points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              370080,
+              14832
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.496,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 7 more points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              1305360,
+              14400
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.424,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 3 more points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              162288,
+              16704
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.808,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 19 fewer points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              1080720,
+              16704
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.808,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 21 fewer points than your part. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.208,
+          "text": "Longshot Rocket. 46 coins. Already equipped. No change. Shoot from across the ring. Wait longer for the next shot."
+        },
+        {
+          "byteRanges": [
+            [
+              1335456,
+              15696
+            ],
+            [
+              895824,
+              15120
+            ],
+            [
+              1351152,
+              20448
+            ]
+          ],
+          "duration": 8.544,
+          "text": "Longshot Rocket. 46 coins. Hit strength. 1 fewer points than your part. Shoot from across the ring. Wait longer for the next shot."
+        }
+      ],
+      [
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              895824,
+              15120
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.136,
+          "text": "Rail Laser. 51 coins. Hit strength. 1 fewer points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              772560,
+              15840
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.256,
+          "text": "Rail Laser. 51 coins. Hit strength. 7 fewer points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              926064,
+              15408
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.184,
+          "text": "Rail Laser. 51 coins. Hit strength. 18 more points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              1258128,
+              15408
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.184,
+          "text": "Rail Laser. 51 coins. Hit strength. 13 more points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              323712,
+              15984
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.28,
+          "text": "Rail Laser. 51 coins. Hit strength. 11 fewer points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              145152,
+              17136
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.472,
+          "text": "Rail Laser. 51 coins. Hit strength. 17 fewer points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              356112,
+              13968
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 7.944,
+          "text": "Rail Laser. 51 coins. Hit strength. 8 more points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              726192,
+              14400
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.016,
+          "text": "Rail Laser. 51 coins. Hit strength. 4 more points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              526896,
+              16272
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.328,
+          "text": "Rail Laser. 51 coins. Hit strength. 18 fewer points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              570528,
+              15696
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 8.232,
+          "text": "Rail Laser. 51 coins. Hit strength. 20 fewer points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              193104,
+              14112
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 7.968,
+          "text": "Rail Laser. 51 coins. Hit strength. 1 more points than your part. A long, straight beam hits hard. It drains the pack fast."
+        },
+        {
+          "byteRanges": [
+            [
+              1371600,
+              11376
+            ],
+            [
+              9504,
+              13104
+            ],
+            [
+              1382976,
+              22320
+            ]
+          ],
+          "duration": 7.8,
+          "text": "Rail Laser. 51 coins. Already equipped. No change. A long, straight beam hits hard. It drains the pack fast."
+        }
       ]
     ]
   }

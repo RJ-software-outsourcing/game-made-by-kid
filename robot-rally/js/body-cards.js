@@ -1,9 +1,11 @@
+import { factoryView } from './factory-plates.js'
 import { PerspectiveCamera } from '../vendor/three.module.js'
 import { slots, frames } from './catalog.js'
+import { framePortrait } from './model-outline.js'
 import { createRobot } from './robot.js'
 
-// Capture one body per workshop frame. The pictures use the installed parts
-// and paint, and stay valid when the child switches between body shapes.
+// Stock bodies use the illustrated factory lineup. Once parts are fitted,
+// capture the six live rigs so a player can compare the same kit on each body.
 export class BodyCards {
   constructor() {
     this.camera = new PerspectiveCamera(27, 1.28, 0.05, 30)
@@ -14,9 +16,18 @@ export class BodyCards {
   }
   open(build, paint, host) {
     this.host = host
-    this.active = build ? { build, paint } : null
+    const fitted = build && slots.some(({ id }) => build[id] >= 0)
+    this.active = fitted ? { build, paint } : null
     this.pending = null
-    if (!build) return
+    if (!this.active) {
+      if (build) {
+        for (const mount of host.querySelectorAll('.body-art.live-body')) {
+          mount.replaceChildren()
+          mount.classList.remove('live-body')
+        }
+      }
+      return
+    }
     const key = paint + slots.map((s) => build[s.id]).join(':')
     let pictures = this.sets.get(key)
     if (pictures) this.sets.delete(key)
@@ -69,10 +80,8 @@ export class BodyCards {
       model.update({ time: 1.25 })
       view.scout.add(model.group)
       view.enemy.group.visible = false
-      const y = i === 5 ? 0.6 : frames[i].center
-      const distance = i === 5 ? 0.84 : 1
-      this.camera.position.set(2.11 * distance, y + 1.2 * distance, 3.73 * distance)
-      this.camera.lookAt(0, y, 0)
+      factoryView(this.camera,i,frames[i].center)
+      framePortrait(model, this.camera, canvas.width, canvas.height)
       view.snapshotScout(this.camera, canvas)
       this.pictures[i] = canvas
       this.attach(i)

@@ -1,17 +1,20 @@
+import { ringName, weaponKind } from './catalog.js'
 import { Quaternion, Vector3 } from '../vendor/three.module.js'
 import { supportPoints } from './model-outline.js'
 import { endurancePercent, finishPrecision } from './endurance.js'
-import { ringName } from './catalog.js'
+import { pitPhase, swapProgress } from './drive.js'
+
+export const pitMessages = { empty: 'No power!', swap: 'New battery', ready: 'Full!' }
 
 export function liveAction(p) {
   if (p.win) return 'Winner'
   if (p.defeated || p.hp <= 0) return 'Down'
+  if (p.rest) return p.s.cornerBattery ? (p.swapping ? 'Battery swap' : 'To corner') : 'Refill'
   if (p.maneuver === 'dash') return 'Dash'
   if (p.maneuver === 'dodge') return 'Dodge'
-  if (p.rest) return 'Refill'
   if (p.counter > 0.19) return 'Push back'
   if (p.guard) return 'Shield'
-  if (p.charge > 0) return p.build.weapon === 2 ? 'Aiming' : p.build.weapon === 3 ? 'Ring' : 'Wind up'
+  if (p.charge > 0) return weaponKind(p.build.weapon) === 2 ? 'Aiming' : weaponKind(p.build.weapon) === 3 ? 'Aim laser' : 'Wind up'
   return p.tactic || ''
 }
 
@@ -35,7 +38,10 @@ export class HeadLabels {
       const node = document.createElement('div')
       node.className = 'head-label team-' + i
       node.innerHTML =
-        '<div><b></b><strong></strong></div><i><u></u></i><div class="charge-strip"><span>ϟ</span><i><u></u></i></div><small></small><em></em>'
+        '<div><b></b><strong></strong></div><i><u></u></i><div class="charge-strip"><span>ϟ</span><i><u></u></i></div>' +
+        '<span class="pit-badge" hidden><svg viewBox="0 0 48 30" aria-hidden="true"><rect x="2" y="4" width="38" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="3"/>' +
+        '<path d="M43 11h3v8h-3z" fill="currentColor"/><rect class="pack-fill" x="6" y="8" width="30" height="14" rx="1" fill="currentColor"/>' +
+        '<path class="pack-alert" d="M22 9v7m0 4v1" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg><span></span></span><small></small><em></em>'
       root.append(node)
       return {
         node,
@@ -43,6 +49,9 @@ export class HeadLabels {
         hp: node.querySelector('strong'),
         bar: node.querySelector('u'),
         charge: node.querySelector('.charge-strip u'),
+        badge: node.querySelector('.pit-badge'),
+        message: node.querySelector('.pit-badge span'),
+        level: node.querySelector('.pack-fill'),
         tag: node.querySelector('small'),
         line: node.querySelector('em')
       }
@@ -58,7 +67,7 @@ export class HeadLabels {
       const model = models[i]
       lane.name.textContent = names[i]
       const bot = match.robots[i]
-      lane.charge.parentElement.style.setProperty('--ready-mark', (100 * bot.readyEnergy / bot.s.capacity) + '%')
+      lane.charge.parentElement.style.setProperty('--ready-mark', (bot.s.cornerBattery ? 100 : 100 * bot.readyEnergy / bot.s.capacity) + '%')
       lane.crown = supportPoints(model, crownDirections)
       lane.anchor = model.getPartPosition('brain', new Vector3())
       lane.lastEnergy = lane.lastHP = lane.lastAction = lane.lastTransform = lane.lastLine = undefined
@@ -105,6 +114,18 @@ export class HeadLabels {
       if (!lane.show) continue
       const hp = endurancePercent(p, places),
         state = liveAction(p)
+      const phase = pitPhase(p, match)
+      if (lane.phase !== phase) {
+        lane.phase = phase
+        lane.badge.hidden = !phase
+        lane.node.dataset.pit = phase
+        lane.message.textContent = pitMessages[phase] || ''
+      }
+      if (phase) {
+        const units = phase === 'swap' ? Math.round(30 * swapProgress(p)) : phase === 'ready' ? 30 : 3
+        if (units !== lane.units) lane.level.setAttribute('width', units)
+        lane.units = units
+      }
       const action =
         state === 'Refill' ? 'Refill ' + Math.round((100 * p.energy) / p.s.capacity) + '%' : state
       const energy = Math.round((100 * p.energy) / p.s.capacity)
@@ -121,15 +142,16 @@ export class HeadLabels {
       if (action !== lane.lastAction) {
         lane.tag.dataset.state = state
         lane.tag.textContent = action
-        lane.tag.hidden = !action
         lane.lastAction = action
       }
+      lane.tag.hidden = !!phase || !action
+      lane.plateHeight = phase ? 85 : action ? 58 : 39
       lane.tipX = ((1 + ax) * w) / 2
       lane.tipY = ((1 - ay) * h) / 2
       lane.x = clamp(lane.tipX, edge, w - edge)
       lane.y = clamp(
         ((1 - top) * h) / 2 - Math.max(9, h * 0.019),
-        this.hudBottom + (action ? 52 : 35),
+        this.hudBottom + lane.plateHeight,
         h - 62
       )
     }
@@ -138,8 +160,9 @@ export class HeadLabels {
       const dx = b.x - a.x,
         dy = Math.abs(a.y - b.y)
       // Keep left/right assignments steady while the two centers coincide.
-      if (Math.abs(dx) > width + 6 || dy > 52) this.order = Math.sign(dx) || this.order
-      if (dy < 51 && Math.abs(dx) < width + 8) {
+      const overlap = dy < (a.y > b.y ? a.plateHeight : b.plateHeight)
+      if (Math.abs(dx) > width + 6 || !overlap) this.order = Math.sign(dx) || this.order
+      if (overlap && Math.abs(dx) < width + 8) {
         const half = (width + 8) / 2
         const center = clamp((a.x + b.x) / 2, edge + half, w - edge - half)
         a.x = center - this.order * half
