@@ -63,7 +63,7 @@ export class WeaponEffects {
         color: 0xffffff,
         toneMapped: false
       }),
-      96
+      144
     )
     this.lasers = visualBatch(
       scene,
@@ -75,8 +75,27 @@ export class WeaponEffects {
         opacity: 0.94,
         toneMapped: false
       }),
-      12
+      24
     )
+    this.lightRings = visualBatch(scene,new T.TorusGeometry(1,.095,5,24),new T.MeshBasicMaterial({
+      color:0xffffff,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false
+    }),20)
+    this.halos = visualBatch(scene,new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:`varying vec2 disc; varying vec3 tint;
+        void main(){disc=uv*2.-1.;tint=instanceColor;
+          vec4 center=modelViewMatrix*instanceMatrix[3];
+          center.xy+=position.xy*length(instanceMatrix[0].xyz);
+          gl_Position=projectionMatrix*center;}`,
+      fragmentShader:`varying vec2 disc; varying vec3 tint;
+        void main(){float r=dot(disc,disc);
+          float glow=exp(-5.*r)*(1.-smoothstep(.5,1.,r));
+          float star=exp(-24.*min(abs(disc.x),abs(disc.y)))*exp(-4.*r);
+          gl_FragColor=vec4(tint,glow+.21*star);}`
+    }),24)
+    this.halos.setColorAt(0,new T.Color())
+    this.halos.name='Muzzle bloom and impact afterglow'
+    this.muzzle = new T.Vector3()
     this.zAxis = new T.Vector3(0, 0, 1)
     this.yAxis = new T.Vector3(0, 1, 0)
     this.vector = new T.Vector3()
@@ -101,7 +120,8 @@ export class WeaponEffects {
     this.pops = []
     this.origins.clear()
     this.flashes = []
-    for (const batch of [this.rockets, this.plumes, this.lasers, this.waveMesh]) {
+    this.ignitions = []
+    for (const batch of [this.rockets, this.plumes, this.lasers, this.lightRings, this.halos, this.waveMesh]) {
       batch.count = 0
       batch.visible = false
     }
@@ -124,7 +144,7 @@ export class WeaponEffects {
     // between steps, so finish that last piece of the flight on screen.
     const end = e.contactTime ?? time
     this.arrivals.push({ shot: e.flight, begin: time - STEP, end, x: e.x, z: e.z, y: e.y })
-    if (!spray) return
+    if (!spray || e.kind === 'miss') return
     if (this.pops.length >= 6) this.pops.shift()
     this.pops.push({ x: e.x, z: e.z, y: e.y ?? 0.86, time: end, angle: e.heading || 0 })
   }
@@ -152,7 +172,7 @@ export class WeaponEffects {
     const duration = shot.end - shot.start
     d.quaternion.setFromUnitVectors(
       this.zAxis,
-      this.vector.set(shot.tx - shot.x, 0, shot.tz - shot.z).normalize()
+      this.vector.set(shot.tx - origin.x, (shot.height ?? .86) - origin.y, shot.tz - origin.z).normalize()
     )
     for (let bead = 0; bead < 5; bead++) {
       const at = time - bead * Math.min(0.022, duration * 0.075)
@@ -183,7 +203,7 @@ export class WeaponEffects {
     batch.setMatrixAt(batch.count++, this.dummy.matrix)
   }
   fire(beam, time, contact) {
-    const flash = { ...beam, fired: time }
+    const flash = { ...beam, fired: time, landed:Boolean(contact) }
     if (contact && contact.kind !== 'miss') Object.assign(flash, { tx: contact.x, tz: contact.z, height: contact.y })
     this.flashes.push(flash)
   }
@@ -198,20 +218,50 @@ export class WeaponEffects {
     d.scale.set(width, length, width)
     this.mark(this.lasers, tint)
   }
-  beamLine(beam, models, width, tint) {
-    let muzzle = beam.origin
-    if (!muzzle) {
-      muzzle = this.dummy.position
-      models[beam.side].getToolRay(muzzle, this.ray)
-      if (beam.fired !== undefined) beam.origin = muzzle.clone()
+  launch(shot,time) {
+    this.ignitions.push({side:shot.side,id:shot.shotId,time})
+  }
+  ring(point,axis,r,tint) {
+    const d=this.dummy
+    d.position.copy(point)
+    d.quaternion.setFromUnitVectors(this.zAxis,axis)
+    d.scale.setScalar(r)
+    this.mark(this.lightRings,tint)
+  }
+  glow(point,r,tint) {
+    this.dummy.position.copy(point)
+    this.dummy.scale.setScalar(r*.53)
+    this.mark(this.plumes,tint)
+    this.dummy.scale.setScalar(r*2.85)
+    this.mark(this.halos,tint)
+  }
+  beamLine(beam,models,progress,fired) {
+    const tint=beam.side?'#ff7538':'#30d9ff'
+    models[beam.side].getToolRay(this.muzzle,this.ray)
+    const from=this.muzzle, to=this.endPoint ??= new T.Vector3()
+    to.set(beam.tx,beam.height ?? from.y,beam.tz)
+    const strength=fired?1-progress:progress
+    this.glow(from,.046+strength*.094,tint)
+    this.ring(from,this.ray,.07+strength*.12,tint)
+    if(!fired) {
+      this.beamSegment(from.x,from.y,from.z,to.x,to.y,to.z,.007,tint)
+      return
     }
-    this.beamSegment(muzzle.x, muzzle.y, muzzle.z, beam.tx, beam.height ?? muzzle.y, beam.tz, width, tint)
+    this.beamSegment(from.x,from.y,from.z,to.x,to.y,to.z,.024+.034*strength,tint)
+    this.beamSegment(from.x,from.y,from.z,to.x,to.y,to.z,.008+.011*strength,'#ffffff')
+    const pulse=this.wavePoint ??= new T.Vector3()
+    pulse.lerpVectors(from,to,Math.min(1,progress*3.2))
+    this.ring(pulse,this.ray,.065+.04*strength,'#eaffff')
+    if(beam.landed) {
+      this.glow(to,.06+strength*.105,'#fff3bd')
+      this.ring(to,this.ray,.08+progress*.27,tint)
+    }
   }
   update(match, time, player, enemy) {
     const d = this.dummy,
       models = [player, enemy]
     d.rotation.set(0, 0, 0)
-    this.rockets.count = this.plumes.count = this.lasers.count = 0
+    this.rockets.count = this.plumes.count = this.lasers.count = this.lightRings.count = this.halos.count = 0
     for (let i = this.arrivals.length - 1; i >= 0; i--) {
       const arrival = this.arrivals[i]
       if (time >= arrival.end) this.arrivals.splice(i, 1)
@@ -221,6 +271,14 @@ export class WeaponEffects {
     for (const id of this.origins.keys())
       if (!match.shots.some((s) => s.id === id) && !this.arrivals.some((a) => a.shot.id === id))
         this.origins.delete(id)
+    for(let i=this.ignitions.length-1;i>=0;i--) {
+      const flash=this.ignitions[i], age=time-flash.time
+      if(age>.17){this.ignitions.splice(i,1);continue}
+      if(age<0) continue
+      models[flash.side].getToolRay(this.muzzle,this.ray)
+      this.ring(this.muzzle,this.ray,.09+age*.97,'#ffaf48')
+      this.glow(this.muzzle,.152*(1-age/.18),'#fff4bb')
+    }
     d.quaternion.identity()
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const pop = this.pops[i],
@@ -230,6 +288,10 @@ export class WeaponEffects {
         continue
       }
       if (age < 0) continue
+      const impact = this.endPoint ??= new T.Vector3()
+      impact.set(pop.x,pop.y,pop.z)
+      this.glow(impact,.21*(1-age/.32),'#ff9b33')
+      this.ring(impact,this.yAxis,.09+age*.92,'#ffac59')
       for (let j = 0; j < 7; j++) {
         const angle = pop.angle + (j * tau) / 7,
           reach = age * (1.2 + j * 0.17)
@@ -246,7 +308,7 @@ export class WeaponEffects {
     for (const beam of match.beams ?? []) {
       if (time < beam.start || time > beam.end) continue
       const t = T.MathUtils.clamp((time - beam.start) / (beam.end - beam.start), 0, 1)
-      this.beamLine(beam, models, 0.009 + 0.015 * t, '#ff6651')
+      this.beamLine(beam, models, t, false)
     }
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const beam = this.flashes[i],
@@ -256,12 +318,12 @@ export class WeaponEffects {
         continue
       }
       if (age < 0) {
-        this.beamLine(beam, models, 0.022, '#ff6651')
+        this.beamLine(beam, models, 1, false)
       } else {
-        this.beamLine(beam, models, 0.069 * (1 - age / 0.19) + 0.006, age < 0.05 ? '#fff8d3' : '#59dcff')
+        this.beamLine(beam, models, age/.19, true)
       }
     }
-    for (const batch of [this.rockets, this.plumes, this.lasers]) {
+    for (const batch of [this.rockets, this.plumes, this.lasers,this.lightRings,this.halos]) {
       batch.visible = batch.count > 0
       if (batch.visible) {
         batch.instanceMatrix.needsUpdate = true

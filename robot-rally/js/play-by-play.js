@@ -212,7 +212,7 @@ export class PlayByPlay {
       ['Speed', p.s.speed > q.s.speed * 1.05 && theirs.some(e => e.evaded)],
       ['Power', myHit > theirHit * 1.1 && theirHit > 0 && power(p) > power(q) * 1.08],
       ['Battery', p.s.capacity > q.s.capacity * 1.05 && mine.some(e => e.clean && e.duringSwap)],
-      ['Armor', p.s.armor > q.s.armor + .025 && theirs.some(e => e.saved >= 1 && e.clean)],
+      ['Armor', p.s.armor > q.s.armor + .025 && theirs.some(e => e.saved >= 1 && (e.kind === 'hit' || e.kind === 'guard'))],
       ['Aim', p.s.aim > q.s.aim && trackingChance(p,q) > trackingChance(q,p) + .04 &&
         theirs.some(e => e.missedAim && !e.evaded) && mine.some(e => e.clean && e.weapon >= 2)],
       ['Quick', p.s.tempo > q.s.tempo && readyHitsPerSecond(p.build,p.s) > readyHitsPerSecond(q.build,q.s) * 1.05 &&

@@ -58,8 +58,9 @@ export function lineFor(cue) {
   }
   const index = duelKinds.indexOf(cue.kind)
   if (index >= 0 && (cue.side === 0 || cue.side === 1)) {
-    const id = pairTrack(cue.names)
-    const take = duelClips[id]?.[index * 2 + cue.side]
+    const forward = pairTrack(cue.names)
+    const id = forward || duelKey(cue.names[1],cue.names[0])
+    const take = duelClips[id]?.[index * 2 + (forward ? cue.side : 1-cue.side)]
     if (take) {
       const [start, length, variant] = take
       return {

@@ -1,7 +1,11 @@
+import { altitude, rivalStyle } from './rival-styles.js'
+import { createRivalRobot } from './rival-robot.js'
+import { WreckEffects, wreckStyle } from './wreck-effects.js'
+import { ringLights } from './ring-lights.js'
 import { factoryAngles, factoryView } from './factory-plates.js'
 import { weaponKind } from './catalog.js'
 import * as T from '../vendor/three.module.js'
-import { frames } from './catalog.js'
+import { frames, rounds } from './catalog.js'
 import { BodyCards } from './body-cards.js'
 import { createRobot } from './robot.js'
 import { WorkshopCamera } from './workshop-camera.js'
@@ -186,7 +190,9 @@ export class View {
     this.shop = lightScene(this.env, 0, .72)
     this.hazeTime = addWorkshopSpotlight(this.shop)
     this.scout = lightScene(this.env)
-    this.arena = lightScene(this.env, 4.4)
+    this.arena = lightScene(this.env, 4.4, .94)
+    for (const light of this.arena.children) if(light.isHemisphereLight || (light.isDirectionalLight && !light.castShadow)) light.intensity *= .44
+    this.arena.environmentIntensity = .63
     this.shop.add(createPodium().group)
     this.portraitCanvas = document.createElement('canvas')
     this.portraitCanvas.className = 'scout-portrait'
@@ -501,7 +507,8 @@ export class View {
     }
     if (this.round?.build !== round.build || this.round.color !== round.color) {
       this.enemy?.dispose()
-      this.enemy = createRobot(round.build, round.color)
+      const stage = Math.max(0,rounds.findIndex(r=>r.rival===round.rival))
+      this.enemy = createRivalRobot(round.build, round.style ?? rivalStyle(stage,round.build.chassis))
       this.portraitDirty = true
       this.resizePending = true
     }
@@ -540,6 +547,8 @@ export class View {
       () => {}
     )
     this.weaponEffects = new WeaponEffects(this.arena)
+    this.followSpots = ringLights(this.arena)
+    this.wreckEffects = new WreckEffects(this.arena)
     yield
     if (this.renderer.extensions.has('KHR_parallel_shader_compile')) {
       this.renderer.compileAsync(this.arena, this.arenaCam).catch(() => {})
@@ -664,6 +673,7 @@ export class View {
     this.toolRange.fit(fighter)
   }
   releaseArenaModels() {
+    this.wreckEffects?.clear()
     this.player?.releaseArenaSkin()
     this.enemy?.releaseArenaSkin()
     this.reducedMeshes = false
@@ -736,10 +746,12 @@ export class View {
     return cameras[this.cam]
   }
   event(e) {
+    if (e.kind === 'launch') this.weaponEffects.launch(e,this.match.time)
     if (e.kind === 'beamFire') {
       const contact = this.match.events.find(hit => hit.beamId === e.beamId && (hit.kind === 'hit' || hit.kind === 'guard'))
       this.weaponEffects.fire(e, this.match.time, contact)
     }
+    if(e.kind==='clash' && !this.reduced) this.fx.spawn(e.x,e.z,false,e.heading,.72,e.y)
     if (e.kind === 'wave') this.weaponEffects.wave(e, this.match.time)
     if (e.flight) this.weaponEffects.arrive(e, this.match.time, !this.reduced)
     if (e.kind !== 'hit' && e.kind !== 'guard') return
@@ -748,7 +760,7 @@ export class View {
     if (e.flanking || e.reply > 0 || e.damage >= 15) this.hall.impactRails(this.match.time)
     this.cheer = e.kind === 'guard' || e.flanking ? 1 : 0.52
     const force = T.MathUtils.clamp((e.damage ?? 12) / 14, .56, 1.5)
-    this.fx.spawn(e.x, e.z, e.kind === 'guard', e.heading, e.weapon === 2 ? force * 1.25 : force, e.y)
+    this.fx.spawn(e.x, e.z, e.kind === 'guard', e.heading, e.weapon < 3 ? force * 1.38 : force, e.y)
   }
   panFor(fighter) {
     if (this.cam === 4 && fighter === this.match?.robots[this.onboardSide]) return 0
@@ -982,7 +994,8 @@ export class View {
       const x = T.MathUtils.lerp(p.prevX, p.x, alpha),
         z = T.MathUtils.lerp(p.prevZ, p.z, alpha)
       const turn = Math.atan2(Math.sin(p.heading - p.prevHeading), Math.cos(p.heading - p.prevHeading))
-      model.group.position.set(x, 0, z)
+      const flight = altitude(p,Math.min(m.time,time))
+      model.group.position.set(x, flight, z)
       const gaze = p.prevHeading + turn * alpha
       if (!i) followHeading = gaze
       const body = p.prevBodyHeading + (p.bodyHeading - p.prevBodyHeading) * alpha
@@ -1010,7 +1023,7 @@ export class View {
           })
           this.fallFloor = fallSupport(model)
         }
-        model.group.position.y = this.fallFloor(tilt)
+        model.group.position.y = this.fallFloor(tilt) + flight*(1-down)
       }
 
       const opponent = m.robots[1 - i],
@@ -1029,16 +1042,18 @@ export class View {
           fire = Math.max(fire, T.MathUtils.smoothstep(wind, .56, 1))
         } else if (fire > 0) toolContact = this.palmTarget.set(p.palmX, p.palmY, p.palmZ)
       }
-      this.toolAim.set(opponent.x, bodyImpactHeight(opponent.build, !!opponent.s.cornerBattery), opponent.z)
+      this.toolAim.set(opponent.x, (opponent.special !== undefined ? .70 : bodyImpactHeight(opponent.build, !!opponent.s.cornerBattery)) + altitude(opponent,time), opponent.z)
       if (weaponKind(p.build.weapon) === 2) {
         const shot = m.shots.find((s) => s.side === i && time - s.start < 0.21)
         if (shot) this.toolAim.set(shot.tx, shot.height, shot.tz)
       }
       if (weaponKind(p.build.weapon) === 3) {
-        const beam = m.beams?.find((entry) => entry.side === i)
+        const beam = this.weaponEffects.flashes.find(entry => entry.side === i && time < entry.fired + .19) ?? m.beams?.find((entry) => entry.side === i)
         if (beam) this.toolAim.set(beam.tx,beam.height ?? this.toolAim.y,beam.tz)
       }
       const lateral = (p.x - p.prevX) * Math.cos(body) - (p.z - p.prevZ) * Math.sin(body)
+      const along = (p.x-p.prevX)*Math.sin(body)+(p.z-p.prevZ)*Math.cos(body)
+      const travel = Math.hypot(lateral,along)
       const impact = p.lastImpact
       const impactAngle = impact.bearing - body
       const stagger = T.MathUtils.clamp(8 * impact.points / p.s.hp, 0.2, 1.35)
@@ -1053,6 +1068,11 @@ export class View {
         bank: ((1 - celebrate) * T.MathUtils.clamp(lateral / STEP, -3, 3)) / 3,
         wheelLeft: T.MathUtils.lerp(p.prevLeftTravel, p.leftTravel, alpha),
         wheelRight: T.MathUtils.lerp(p.prevRightTravel, p.rightTravel, alpha),
+        strideTravel: p.strideTravel===undefined ? undefined : T.MathUtils.lerp(p.prevStride,p.strideTravel,alpha),
+        stepAcross: p.strideTravel!==undefined && travel>.0001 ? lateral/travel : 0,
+        stepForward: p.strideTravel!==undefined && travel>.0001 ? along/travel : 1,
+        damage: 1 - p.hp / p.s.hp,
+        wreck: down * (wreckStyle(m,i) === 1 ? 1 : .47),
         look: Math.atan2(Math.sin(gaze - body), Math.cos(gaze - body)),
         move: m.winner !== null ? 0 : T.MathUtils.lerp(p.previousPose.move, p.move, alpha),
         attack: T.MathUtils.lerp(p.previousPose.attack, p.attack, alpha) * (1 - celebrate),
@@ -1081,7 +1101,8 @@ export class View {
     }
     const own = this.player.group.position,
       rival = this.enemy.group.position
-    this.hall.lightBout(own, rival, m.winner, this.victoryTime, this.reduced)
+    this.followSpots(own,rival)
+    this.wreckEffects.update(m,this.labelModels,time,this.victoryTime,this.reduced)
     const midX = (own.x + rival.x) * 0.5,
       midZ = (own.z + rival.z) * 0.5,
       dist = Math.hypot(own.x - rival.x, own.z - rival.z)

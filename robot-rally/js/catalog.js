@@ -1,3 +1,5 @@
+import { walks } from './footprint.js'
+import { rivalStyle } from './rival-styles.js'
 import { rivalKits } from './cup-draw.js'
 export const modes = [
   { name: 'Rush in', fit: 'Close range', icon: 'rush', line: 'Dash up close.', good: 'Hits hard', weak: 'No shield' },
@@ -77,7 +79,22 @@ const bare = {
 // Saved slots keep their indices. Both grades of a weapon share a combat motion.
 export const weaponKind = index => index >= 0 ? index % 4 : -1
 export const weaponRange = index => weaponKind(index) >= 2 ? 'long' : 'close'
-export const partFor = (id, index) => parts[id]?.[index] ?? { ...bare[id], price: 0 }
+const legSets = [
+  ['Steel Legs', 'Strong knees help you take bigger steps.'],
+  ['Runner Legs', 'Light feet help you chase a fast bot.'],
+  ['Grip Boots', 'Wide boots grip the floor when you push.'],
+  ['Power Knees', 'Twin pistons drive each step.'],
+  ['Sprint Legs', 'Long, fast steps carry you across the ring.']
+]
+export function driveSlots(chassis) {
+  return walks(chassis) ? slots.map(s => s.id === 'motor' ? {...s, name:'Drive legs', short:'Legs', icon:'leg'} : s) : slots
+}
+export function partFor(id, index, chassis) {
+  const item = parts[id]?.[index] ?? { ...bare[id], price: 0 }
+  if (id !== 'motor' || !walks(chassis)) return item
+  const [name, description] = legSets[index] ?? ['Stock legs', 'Standard walking legs.']
+  return { ...item, name, description }
+}
 export const statScales = Object.fromEntries(slots.map(({ id, stat, base }) =>
   [id, [stat, base, parts[id].map(p => p.gain ?? p.price)]]))
 export const partGain = (id, index) => parts[id]?.[index]?.gain ?? parts[id]?.[index]?.price ?? 0
@@ -102,8 +119,8 @@ export function comparePart(id, index, fitted, chassis = 0) {
   const from = base + partGain(id, fitted), to = base + gain
   return { stat: statScales[id][0], gain, from, to, delta: to - from }
 }
-export function partReading(id, index, fitted = -1) {
-  const item = parts[id][index]
+export function partReading(id, index, fitted = -1, chassis) {
+  const item = partFor(id,index,chassis)
   const { stat, gain, delta } = comparePart(id, index, fitted)
   let change = `${stat}. Plus ${gain} points.`
   if (index === fitted) change = 'Already equipped. No change.'
@@ -115,7 +132,7 @@ export function partReading(id, index, fitted = -1) {
   }
   return [`${item.name}. ${item.price} coins.`, change, item.description]
 }
-export const readPart = (id, index, fitted) => partReading(id, index, fitted).join(' ')
+export const readPart = (id, index, fitted, chassis) => partReading(id, index, fitted, chassis).join(' ')
 export const makeBuild = (_cpu, brain, motor, cell, shell, lens, weapon = 0, chassis = 0) =>
   normalizeBuild({ brain, motor, cell, shell, lens, weapon, chassis })
 const letters =
@@ -179,7 +196,7 @@ export const frames = [
 export function guideReading(section, index) {
   if (section === 'body') {
     const f = frames[index]
-    return `${f.name}. ${f.good}. Watch out! ${f.trade}.`
+    return `${f.name}. Strong ${statScales[f.strong][0]}. ${f.good}. Low ${statScales[f.weak][0]}. ${f.trade}.`
   }
   const m = modes[index]
   return `${m.name}. ${m.line} ${m.good}. Watch out! ${m.weak}. Try this with ${['a close-range bot', 'a long-range bot', 'heavy armor', 'an all-round bot'][index]}.`
@@ -316,16 +333,18 @@ const tournamentKits = rivalKits.map((heat, stage) => heat.map((kit, chassis) =>
   const ranked = [...slots].sort((a,b) => ability(build,b.id) - ability(build,a.id))
   const strong = ranked.slice(0, [1,2,3,3][stage]).map(s => s.id)
   const weak = ranked.slice(-[3,3,2,1][stage]).map(s => s.id)
-  return { build, strong, weak, focus: weak[0],
-    habit: frames[chassis].name + ' frame · ' + modes[mode].name + ' · ' + partFor('weapon',weapon).name,
-    hint: ['Beat one low stat.', 'Beat two low stats.', 'Beat both low stats. Keep up in one strong stat.',
+  const style = rivalStyle(stage,chassis)
+  return { build, style, strong, weak, focus: weak[0],
+    habit: style.name + ' · ' + modes[mode].name + ' · ' + partFor('weapon',weapon).name,
+    hint: ['Beat one low stat.', 'This bot flies! Fit a rocket or laser. Beat two low stats.', 'This bot jumps! Swing when it lands, or shoot. Beat both low stats. Keep up in one strong stat.',
       'Beat the low stat. Keep up in two strong stats.'][stage] }
 }))
 
-export function scoutPlan(build, round, stage) {
+export function scoutPlan(build, round, stage, specials = true) {
   if (!round.weak) return null
   const leads = round.weak.filter(id => ability(build,id) >= Math.max(56, ability(round.build,id) + 12))
   const covered = round.strong.filter(id => ability(build,id) >= ability(round.build,id) - 10)
   const need = [1,2,2,1][stage], cover = [0,0,1,2][stage]
-  return { leads, covered, need, cover, ready: leads.length >= need && covered.length >= cover }
+  const needsRange = specials && round.style?.ability === 'flight' && weaponRange(build.weapon) !== 'long'
+  return { leads, covered, need, cover, needsRange, ready: !needsRange && leads.length >= need && covered.length >= cover }
 }

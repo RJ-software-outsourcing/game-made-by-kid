@@ -85,7 +85,9 @@ try {
         bot.group.updateMatrixWorld(true)
         const item = new T.Group()
         let pieces = bot.shadowParts().filter(piece => piece.part === id)
-        if (id === 'motor') {
+        if (id === 'motor' && [0,3,4].includes(chassis)) {
+          pieces = pieces.filter(piece => piece.node.parent.position.x > 0)
+        } else if (id === 'motor') {
           // Photograph the outer hub of the leading right wheel. Mirrored and
           // trailing copies in the same kit would hide the tire detail.
           const wheels = pieces.filter(part => part.node.name === 'Tire, rim and hub')
@@ -138,7 +140,8 @@ try {
   const packer = fileURLToPath(new URL('pack-part-palettes.py', import.meta.url))
   const files = []
   for (const [index, name] of frames.entries()) {
-    if (process.argv[3] && process.argv[3] !== name) continue
+    const selected = process.argv.slice(3)
+    if (selected.length && !selected.includes(name)) continue
     const source = join(scratch, name)
     await mkdir(source)
     const variants = await page.evaluate(i => window.bake(i), index)

@@ -73,17 +73,17 @@ export function cornerLesson(match, ownName, rivalName) {
       'Try a bigger battery so you can stay and fight longer.')
   if (rival.s.tool.reach > own.s.tool.reach)
     add(rival.outsideReach, 'motor', rivalName + ' hit from far away. ' + ownName + ' had to get closer.',
-      'Try faster wheels to catch up before the next shot.')
+      'Try a faster drive to catch up before the next shot.')
   if (rival.s.armor > own.s.armor)
     add(rival.savedByShell - own.savedByShell, 'weapon', rivalName + ' had thicker armor. It saved about ' + Math.round(rival.savedByShell) + ' health.',
       'Try a harder hit to get through that armor.')
   add(rival.flankBonus, 'motor', rivalName + ' got past ' + ownName + '’s shield and landed ' + hits(rival.flanks) + ' from the side.',
-    'Try faster wheels to move out of the way.')
+    'Try a faster drive to move out of the way.')
   add(rival.savedByGuard - own.savedByGuard, 'motor', rivalName + ' blocked ' + hits(rival.blocks) + ' from ' + ownName + '.',
-    'Try faster wheels and circle to hit the open side.')
+    'Try a faster drive and circle to hit the open side.')
   if (rival.s.speed > own.s.speed && rival.evades > 0)
     add(rival.evades * Math.max(8, ownBlow), 'motor', rivalName + ' was faster and dodged ' + hits(rival.evades) + '.',
-      'Try faster wheels to keep up.')
+      'Try a faster drive to keep up.')
   if (rival.cleanHits > own.cleanHits && own.misses > rival.misses && rival.s.aim > own.s.aim)
     add((own.misses - rival.misses) * Math.max(6,ownBlow * .5), 'lens',
       rivalName + ' aimed better. ' + ownName + ' missed ' + hits(own.misses) + '.', 'Try a better sight to land more hits.')
@@ -106,33 +106,40 @@ export function cornerLesson(match, ownName, rivalName) {
   return next ? { ...best, stat: next[0], next: next[1] } : best
 }
 
-export function roundDebrief(match,names) {
-  if (match.winner === 2) return ''
-  const win = match.winner, lose = 1 - win
-  const a = match.robots[win], b = match.robots[lose]
-  const mean = p => p.cleanDamage / (p.cleanHits || 1)
-  const evidence = [
-    ['weapon', (mean(a)-mean(b))*Math.min(a.cleanHits,b.cleanHits), 'Each clear hit took about ' + Math.round(mean(a)) + ' health.'],
-    ['cell', a.openDamage, 'It landed ' + a.openHits + ' hits while the other bot needed a battery.'],
-    ['shell', a.savedByShell-b.savedByShell, 'Its armor saved about ' + Math.round(a.savedByShell) + ' health.'],
-    ['lens', (b.misses-a.misses)*6, names[lose] + ' missed ' + b.misses + ' times.'],
-    ['brain', (a.hits-b.hits)*6, 'It landed ' + a.hits + ' hits to ' + b.hits + '.'],
-    ['motor', a.evades*9, 'It got out of the way ' + a.evades + ' times.']
-  ].filter(([id,weight]) => weight > 0 && ability(a.build,id) >= ability(b.build,id) + 5 &&
-    (id !== 'motor' || a.s.speed > b.s.speed) && (id !== 'cell' || a.rests < b.rests)).sort((x,y) => y[1]-x[1])
-  const top = evidence[0]
-  let line
-  if (top) {
-    const id = top[0], stat = slots.find(s => s.id === id).stat
-    line = stat + ': ' + names[win] + ' had ' + ability(a.build,id) + '. ' + names[lose] + ' had ' + ability(b.build,id) + '. ' + top[2].replace(/^It /,names[win]+' ')
-  } else {
-    const lesson = cornerLesson({...match, robots:[b,a], winner:1},names[lose],names[win])
-    line = lesson.why
-    const gap = slots.map(s => ({ slot:s, points:ability(a.build,s.id)-ability(b.build,s.id) }))
-      .sort((x,y) => y.points-x.points)[0]
-    if (gap.points >= 5) line += ' ' + gap.slot.stat + ' was ' + ability(a.build,gap.slot.id) +
-      ' for ' + names[win] + ' and ' + ability(b.build,gap.slot.id) + ' for ' + names[lose] + '.'
-  }
-  if (a.planDamage >= 1) line += ' The fight plan added ' + Math.round(a.planDamage) + ' damage.'
-  return line
+const upgrades = {
+  brain:'a faster hit timer', motor:'a faster drive', cell:'a bigger battery',
+  shell:'thicker armor', lens:'a better sight', weapon:'a stronger weapon'
+}
+
+function equipmentGaps(match) {
+  const [own,rival]=match.robots
+  return slots.map(({id,stat})=>({id,stat,gap:ability(own.build,id)-ability(rival.build,id)})).sort((a,b)=>b.gap-a.gap)
+}
+export function upgradeFocus(match, descending=equipmentGaps(match)) {
+  const [own,rival]=match.robots
+  if (rival.special==='flight' && (own.build.weapon ?? -1)%4 < 2) return slots.find(s=>s.id==='weapon')
+  return [...descending].reverse().find(x => parts[x.id].some((_,i) => partGain(x.id,i)>partGain(x.id,own.build[x.id])))
+}
+
+export function roundDebrief(match, names) {
+  const [own, rival] = match.robots
+  if (rival.special === 'flight' && own.s.tool && (own.build.weapon ?? -1) % 4 < 2)
+    return names[1] + ' could fly above your hits. Fit a rocket or laser to reach it.'
+  const descending = equipmentGaps(match)
+  const winner = match.winner === 1 ? rival : own, otherBot = winner === own ? rival : own
+  const mean = bot => bot.cleanDamage / (bot.cleanHits || 1)
+  const plays = [
+    ['weapon',(mean(winner)-mean(otherBot))*Math.min(winner.cleanHits,otherBot.cleanHits)],
+    ['shell',winner.savedByShell-otherBot.savedByShell], ['cell',winner.openDamage-otherBot.openDamage],
+    ['motor',(winner.evades-otherBot.evades)*8], ['lens',(otherBot.misses-winner.misses)*5],
+    ['brain',(winner.cleanHits-otherBot.cleanHits)*6]
+  ].filter(([id,weight]) => weight>0 && ability(winner.build,id)>ability(otherBot.build,id))
+  plays.sort((a,b)=>b[1]-a[1])
+  const edge = descending.find(x=>x.id===plays[0]?.[0]) ?? (match.winner===1?descending.at(-1):descending[0])
+  const better = edge.gap > 0 ? 0 : 1, other = 1-better
+  const next = upgradeFocus(match,descending)
+  const line = edge.gap ? names[better] + ' had better ' + edge.stat + ' than ' + names[other] + ' (' +
+    ability(match.robots[better].build,edge.id) + ' to ' + ability(match.robots[other].build,edge.id) + ').' :
+    names[0] + ' and ' + names[1] + ' matched on ' + edge.stat + '.'
+  return line + (next ? ' Try ' + upgrades[next.id] + ' to raise your ' + next.stat + '.' : '')
 }

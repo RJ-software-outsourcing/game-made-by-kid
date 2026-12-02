@@ -1,4 +1,4 @@
-import { parts, slots, partFor, comparePart, partReading, weaponRange } from './catalog.js'
+import { parts, driveSlots, slots, partFor, comparePart, partReading, weaponRange } from './catalog.js'
 import { icon } from './icons.js'
 import { partArt } from './part-art.js'
 import { rating, compareLine } from './radar.js'
@@ -10,10 +10,10 @@ export const wallet = (amount) =>
 export function inventory(build, activeSlot) {
   return (
     '<div class="loadout-list"><strong>On your bot</strong>' +
-    slots
+    driveSlots(build.chassis)
       .map(({ id, short, icon: glyph }) => {
         const fitted = build[id] >= 0,
-          item = partFor(id, build[id])
+          item = partFor(id, build[id], build.chassis)
         return (
           '<div class="gear-row"' +
           (id === activeSlot ? ' data-selected' : '') +
@@ -45,8 +45,8 @@ export function inventory(build, activeSlot) {
 export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
   const id = shelf.id,
     fitted = build[id],
-    item = parts[id][choice]
-  const categories = slots
+    item = partFor(id,choice,build.chassis)
+  const categories = driveSlots(build.chassis)
     .map(
       (s) =>
         '<button data-slot="' +
@@ -61,10 +61,10 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
     .join('')
   const range = id === 'weapon' ? weaponRange(choice) : null
   const ranges = range ? '<div class="weapon-ranges" role="group" aria-label="Weapon range">' +
-    [['close','Close range','Heavy hits'],['long','Long range','Fire on the move']].map(([key,title,hint]) =>
+    [['close','Close range','Heavy hits'],['long','Long range','Reach flying bots']].map(([key,title,hint]) =>
       `<button data-range="${key}" aria-pressed="${key === range}"><b>${title}</b><small>${hint}</small></button>`).join('') + '</div>' : ''
   const deltaLabel = (delta) => delta < 0 ? '−' + Math.abs(delta) : '+' + delta
-  const cards = parts[id].map((p, i) => ({ p, i })).filter(({i}) => !range || weaponRange(i) === range).sort((a, b) => a.p.price - b.p.price)
+  const cards = parts[id].map((_, i) => ({ p:partFor(id,i,build.chassis), i })).filter(({i}) => !range || weaponRange(i) === range).sort((a, b) => a.p.price - b.p.price)
     .map(
       ({ p, i }) =>
         '<button class="kit-card" data-change="' + (i === fitted ? 'same' : comparePart(id,i,fitted).delta < 0 ? 'down' : 'up') + '" data-choice="' +
@@ -72,7 +72,7 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
         '" aria-pressed="' +
         (i === choice) +
         '" aria-label="' +
-        partReading(id, i, fitted).slice(0, 2).join(' ') +
+        partReading(id, i, fitted,build.chassis).slice(0, 2).join(' ') +
         (fitted === i ? ' Equipped.' : '') +
         '">' +
         (fitted === i ? '<i class="fitted-mark" aria-label="Equipped">' + icon('check', 15) + '</i>' : '') +
@@ -98,6 +98,9 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
     '</div><div class="shelf-tabs">' +
     categories +
     '</div>' +
+    (fitted >= 0 ? '<div class="fitted-sale"><span>On your bot <b>' + partFor(id,fitted,build.chassis).name +
+      '</b></span><button data-sell="' + id + '" data-fitted="' + fitted + '">Sell · +' +
+      coins(partFor(id,fitted).price) + '</button></div>' : '') +
     '<div class="shelf-items">' + ranges + '<div class="kit-select">' +
     cards +
     '</div></div><article class="shop-detail"><div class="kit-title"><h3>' +
@@ -130,7 +133,7 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
 export function previewStats(before, after, rival, name, compare, activeSlot) {
   const mine = rating(after), theirs = rating(rival)
   const trying = slots.some(({ id }) => before[id] !== after[id])
-  const helps = ['Hit again sooner', 'Roll faster', 'Fight longer before a swap', 'Take bigger hits', 'Miss less', 'Hit harder']
+  const helps = ['Hit again sooner', 'Move faster', 'Fight longer before a swap', 'Take bigger hits', 'Miss less', 'Hit harder']
   const rows = slots.map(({ stat, icon: glyph }, i) => {
     const value = Math.round(mine[i] * 100), other = Math.round(theirs[i] * 100)
     return `<div class="ability-row">${icon(glyph, 19)}<div><b>${stat}</b><small>${helps[i]}</small>

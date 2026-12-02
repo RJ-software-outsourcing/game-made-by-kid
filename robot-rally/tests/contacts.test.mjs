@@ -234,7 +234,7 @@ test('each rocket reaches its measured impact between fixed steps', async () => 
   assert.deepEqual([...kinds].sort(), ['guard', 'hit', 'miss'])
 })
 
-test('the laser is a single straight segment and its flash stays put when the shooter moves', async () => {
+test('both laser layers run straight from the live muzzle to the same locked contact', async () => {
   const { Group, Matrix4 } = await import('../vendor/three.module.js')
   const { WeaponEffects } = await import('../js/weapon-fx.js')
   const effects = new WeaponEffects(new Group())
@@ -243,12 +243,14 @@ test('the laser is a single straight segment and its flash stays put when the sh
   const beam = { side: 0, x: -1, z: 0, tx: 1, tz: 1, height: .58, start: 1, end: 1.2 }
   const match = { shots: [], beams: [beam] }
   const matrix = new Matrix4()
-  function laneAt(time, start, target) {
+  function laneAt(time, start, target, layers = 1) {
     effects.update(match, time, rig, rig)
-    assert.equal(effects.lasers.count, 1)
-    effects.lasers.getMatrixAt(0, matrix)
+    assert.equal(effects.lasers.count, layers)
+    for(let layer=layers-1;layer>=0;layer--) {
+    effects.lasers.getMatrixAt(layer, matrix)
     for (const [y, point] of [[-.5, start], [.5, target]]) {
       assert.ok(new Vector3(0, y, 0).applyMatrix4(matrix).distanceTo(point) < 1e-5)
+    }
     }
   }
   laneAt(1.06, muzzle, new Vector3(beam.tx, beam.height, beam.tz))
@@ -257,10 +259,10 @@ test('the laser is a single straight segment and its flash stays put when the sh
   const fired = muzzle.clone(), hit = new Vector3(.71, .63, .86)
   match.beams.length = 0
   effects.fire(beam, 1.2, { kind: 'guard', x: hit.x, y: hit.y, z: hit.z })
-  laneAt(1.22, fired, hit)
+  laneAt(1.22, fired, hit, 2)
   assert.ok(new Vector3().setFromMatrixColumn(matrix, 0).length() > sightWidth * 2)
   muzzle.set(0, 1, -1)
-  laneAt(1.33, fired, hit)
+  laneAt(1.33, muzzle, hit, 2)
   effects.update(match, 1.42, rig, rig)
   assert.equal(effects.lasers.count, 0)
 })

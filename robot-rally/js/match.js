@@ -1,3 +1,5 @@
+import { walks } from './footprint.js'
+import { altitude } from './rival-styles.js'
 import { legacyStats, steelStats } from './legacy-stats.js'
 import { chooseLane } from './positioning.js'
 import { settleBots, ringScale } from './court-motion.js'
@@ -26,7 +28,8 @@ export const CORNER_RULES = 13
 export const ENDURANCE_RULES = 14
 export const PIT_RULES = 15
 export const SCOUT_RULES = 16
-export const MATCH_RULES = SCOUT_RULES
+export const SHOW_RULES = 17
+export const MATCH_RULES = SHOW_RULES
 // Keep fixed simulation ticks reproducible. Current bouts show three ticks
 // in the time older bouts showed four, including travel, shots and pit stops.
 export const fightPace = (rules = MATCH_RULES) => rules >= PIT_RULES ? .75 : 1
@@ -112,11 +115,13 @@ export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
   const stage = b.scoutStage
   const opponent = rules >= SCOUT_RULES && Number.isInteger(stage)
     ? cupRound({ draw: 1 + b.chassis * 6 ** stage }, stage) : null
-  const plan = opponent && scoutPlan(a, opponent, stage)
+  const plan = opponent && scoutPlan(a, opponent, stage, rules >= SHOW_RULES)
+  const robots = [fighter(a, -1, seed, rules), fighter(b, 1, seed, rules)]
+  if (rules >= SHOW_RULES && opponent) robots[1].special = opponent.style.ability
   return {
     plan,
     rules,
-    robots: [fighter(a, -1, seed, rules), fighter(b, 1, seed, rules)],
+    robots,
     time: 0,
     tick: 0,
     seed: seed >>> 0 || 1,
@@ -251,9 +256,10 @@ export function step(m) {
     const p = pair[i],
       q = pair[1 - i],
       target = intents[1 - i]
-    if (!accuracy || !inRange) {
+    const tooHigh = weapon < 2 && altitude(q,m.time) > .38
+    if (!accuracy || !inRange || tooHigh) {
       p.misses++
-      m.events.push({ kind: 'miss', side: i, weapon })
+      m.events.push({ kind: 'miss', side: i, weapon, ...(tooHigh ? { airborne:true } : {}) })
       return
     }
     const error = source
@@ -288,7 +294,7 @@ export function step(m) {
     if (blocked) {
       q.blocks++
       shieldCost[1 - i] += shieldEnergy(q)
-      if (intents[i].dist <= 1.95) {
+      if (intents[i].dist <= 1.95 && altitude(p,m.time) <= .38) {
         reply = q.s.force * 0.43 * (1 - p.s.armor)
         pending[i] += reply
         q.damage += reply
@@ -338,6 +344,11 @@ export function step(m) {
     p.prevZ = p.z
     p.prevHeading = p.heading
     const pose = p.previousPose
+    if (m.rules >= SHOW_RULES && weaponKind(p.build.weapon) === 3 &&
+        !p.rest && (p.charge > 0 || m.time < (p.bracedUntil || 0))) {
+      v.vx = 0
+      v.vz = 0
+    }
     pose.move = p.move
     pose.attack = p.attack
     pose.hit = p.hit
@@ -376,8 +387,14 @@ export function step(m) {
     e.x = touch?.x ?? shot.tx
     e.z = touch?.z ?? shot.tz
     e.travel = Math.hypot(e.x - shot.x, e.z - shot.z)
+    if (e.weapon < 2 && e.damage && pair[1-e.side].special !== undefined) {
+      e.y = (e.kind === 'guard' ? guardImpactHeight : .70) + altitude(pair[1-e.side],m.time)
+      pair[e.side].palmY = e.y
+    }
     if (e.kind === 'hit' && e.travel >= 1.55) pair[shot.side].longHits++
     e.y = e.kind === 'guard' ? guardImpactHeight : bodyImpactHeight(q.build, !!q.s.cornerBattery)
+    if (q.special !== undefined && e.kind !== 'guard') e.y = .70
+    e.y += altitude(q,e.contactTime)
     e.heading = Math.atan2(shot.x - q.x, shot.z - q.z)
   }
   for (let n = m.beams.length - 1; n >= 0; n--) {
@@ -398,6 +415,8 @@ export function step(m) {
     if (beam.burst) contact.burst = beam.burst
     if (landed) {
       surfaceContact(beam.x, beam.z, target, contact)
+      if (target.special !== undefined && contact.kind !== 'guard') contact.y = .70
+      contact.y += altitude(target,m.time)
       if (contact.kind === 'hit' && contact.travel >= 1.55) pair[beam.side].longHits++
       rangedImpulse(contact, dx, dz)
     } else Object.assign(contact, { x: beam.tx, z: beam.tz, y: beam.height })
@@ -443,7 +462,7 @@ export function step(m) {
           z: p.z + v.uz * 0.59,
           tx: q.x + target.vx * lead - v.uz * miss,
           tz: q.z + target.vz * lead + v.ux * miss,
-          height: bodyImpactHeight(q.build, !!q.s.cornerBattery),
+          height: (q.special !== undefined ? .70 : bodyImpactHeight(q.build, !!q.s.cornerBattery)) + altitude(q,m.time),
           aimed: accurate
         }
         m.shots.push(shot)
@@ -452,11 +471,12 @@ export function step(m) {
       } else if (weapon === 3 && m.rules >= STEEL_RULES) {
         const x = p.x + v.ux * .53, z = p.z + v.uz * .53
         const delay = .2
+        if (m.rules >= SHOW_RULES) p.bracedUntil = m.time + delay + .19
         const dx = q.x + target.vx * delay * p.s.aim - x, dz = q.z + target.vz * delay * p.s.aim - z
         const heading = Math.atan2(dx, dz) + (accurate ? 0 : p.hand * .35)
         const reach = p.s.tool.reach - .53
         const beam = { id: ++m.shotId, side: i, weapon, x, z, aimed: accurate, start: m.time, end: m.time + delay,
-          tx: x + reach * Math.sin(heading), tz: z + reach * Math.cos(heading), height: bodyImpactHeight(q.build, !!q.s.cornerBattery) }
+          tx: x + reach * Math.sin(heading), tz: z + reach * Math.cos(heading), height: (q.special !== undefined ? .70 : bodyImpactHeight(q.build, !!q.s.cornerBattery)) + altitude(q,m.time) }
         if (burst) beam.burst = burst
         m.beams.push(beam)
         m.events.push({ ...beam, kind: 'beam', beamId: beam.id })
@@ -490,6 +510,11 @@ export function step(m) {
   pair.forEach((p, i) => {
     const v = intents[i]
     rollWheels(p, v, STEP)
+    if (m.rules >= SHOW_RULES && !i && walks(p.build.chassis)) {
+      const dx=v.vx*STEP, dz=v.vz*STEP, turn=p.bodyHeading-p.prevBodyHeading
+      p.prevStride=p.strideTravel ?? 0
+      p.strideTravel=p.prevStride+Math.hypot(dx,dz,.30*turn)
+    }
     p.energy = Math.max(0, p.energy - shieldCost[i])
     if (pending[i]) {
       p.hp = Math.max(0, p.hp - pending[i])
@@ -508,7 +533,13 @@ export function step(m) {
     p.pushZ *= 0.87
   })
   const [a, b] = pair
-  settleBots(pair, intents)
+  const contactGap = settleBots(pair, intents)
+  if (m.rules >= SHOW_RULES && contactGap > .025 && (m.lastClash ?? -60) < m.tick - 17 &&
+      altitude(b,m.time) < .35) {
+    m.lastClash = m.tick
+    m.events.push({kind:'clash', side:0, x:(a.x+b.x)/2, z:(a.z+b.z)/2, y:.42,
+      heading:Math.atan2(b.x-a.x,b.z-a.z)})
+  }
   for (const e of m.events) {
     if (e.kind === 'hit' && e.burst) {
       const bot = pair[e.side]
@@ -521,6 +552,10 @@ export function step(m) {
     }
     if (e.weapon < 2 && ['hit', 'guard', 'miss'].includes(e.kind))
       locateContact(pair[e.side], pair[1 - e.side], e)
+    if (e.weapon < 2 && e.damage && pair[1-e.side].special !== undefined) {
+      e.y = (e.kind === 'guard' ? guardImpactHeight : .70) + altitude(pair[1-e.side],m.time)
+      pair[e.side].palmY = e.y
+    }
     if (e.kind === 'hit' && e.travel > pair[1 - e.side].s.tool.reach + .2)
       pair[e.side].outsideReach += e.damage
     if (e.damage > 0) {

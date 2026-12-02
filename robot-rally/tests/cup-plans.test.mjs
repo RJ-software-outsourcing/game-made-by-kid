@@ -25,9 +25,11 @@ test('all 24 opponent kits have the promised strengths, openings and affordable 
     // stock parts. Only pay for shelves that actually help meet a target.
     const feasible = frames.some((_,chassis) => {
       const build = bareBuild(chassis)
+      if (r.style.ability === 'flight') build.weapon = 2
       const scores = [...r.weak,...r.strong].map(id => {
         const goal = r.weak.includes(id) ? Math.max(56,ability(r.build,id)+12) : ability(r.build,id)-10
-        const options = [-1,...parts[id].keys()].filter(tier => ability({...build,[id]:tier},id) >= goal)
+        const options = [-1,...parts[id].keys()].filter(tier =>
+          (id !== 'weapon' || r.style.ability !== 'flight' || tier % 4 >= 2) && ability({...build,[id]:tier},id) >= goal)
         options.sort((x,y) => (parts[id][x]?.price || 0)-(parts[id][y]?.price || 0))
         return {id,tier:options[0],price:parts[id][options[0]]?.price || 0}
       }).filter(o => o.tier !== undefined).sort((a,b)=>a.price-b.price)
@@ -65,5 +67,6 @@ test('a named drawn rival replays its scored plan and debrief from the same hits
   const report=roundDebrief(m,['Rivet','Buckler'])
   assert.match(report,/Rivet/)
   assert.match(report,/Buckler/)
-  if(m.winner===0) assert.match(report,/fight plan added [1-9]/)
+  assert.match(report,/Try .+ to raise your /)
+  assert.doesNotMatch(report,/damage|saved.*health|health.*hit/i)
 })

@@ -1,3 +1,4 @@
+import { altitude } from './rival-styles.js'
 import * as T from '../vendor/three.module.js'
 import { contacts, footprint } from './footprint.js'
 import { tireWidths } from './wheel-motion.js'
@@ -65,6 +66,7 @@ export class TireMarks {
   record(match) {
     let changed = false
     for (const p of match.robots) {
+      if (altitude(p,match.time) > .1) continue
       const skid = p.maneuver==='dodge' ? 1.25 : p.maneuver==='dash' ? .8 : 0
       const slide = Math.max(skid, Math.hypot(p.pushX, p.pushZ))
       if (slide < 0.48 || (!skid && p.hit < 0.25)) continue

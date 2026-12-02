@@ -401,3 +401,12 @@ rally-part-picture.part-art canvas { position:static; display:block; width:100%;
 .plan-goal { display: flex; justify-content: space-between; gap: .5em; padding: .18em 0 }
 .plan-goal span { font-variant-numeric: tabular-nums }
 .plan-link { padding: .45em .65em; border: 1px solid #ad8850; background: #332d24; color: #ffe4ab; font-weight: 700 }
+
+.fitted-sale { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; background:#202a30; border:1px solid #46535e; border-radius:4px; }
+.fitted-sale span { color:#ccd5d8; }
+.fitted-sale b { color:#fff; }
+#garage .fitted-sale button { display:inline-flex; align-items:center; gap:5px; min-height:44px; padding:4px 10px; color:#ffda92; border:1px solid #bd9454; background:#252a2f; }
+#garage .frame-option .trait b { color:inherit; }
+#garage .frame-option .body-art:not(.live-body) { border-top:5px solid #151e25; box-sizing:border-box; }
+#garage[data-mode='body'] .frame-option .trait small { display:block; color:#c1cbd1; font-size:clamp(12px,1vw,15px); line-height:1.16; font-weight:500; }
+#garage[data-mode='body'] .frame-option .trait b { font-weight:750; }

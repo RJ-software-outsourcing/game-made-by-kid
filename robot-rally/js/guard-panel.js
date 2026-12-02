@@ -1,3 +1,4 @@
+import { altitude } from './rival-styles.js'
 import * as T from '../vendor/three.module.js'
 import { GUARD_HALF_ANGLE } from './match.js'
 import { guardRadius } from './bumper-contact.js'
@@ -97,7 +98,7 @@ export function createGuardPanels() {
         const rise = 0.24 + 0.76 * guard
         pose.position.set(
           T.MathUtils.lerp(p.prevX, p.x, alpha),
-          0.56 * (1 - rise),
+          0.56 * (1 - rise) + altitude(p,match.time),
           T.MathUtils.lerp(p.prevZ, p.z, alpha)
         )
         pose.scale.set(1, rise, 1)

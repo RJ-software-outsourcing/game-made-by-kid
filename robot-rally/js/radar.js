@@ -6,7 +6,7 @@ export function rating(build) {
 }
 const comparisons = [
   ['Your weapon gets ready sooner.', ' can hit again sooner.'],
-  ['Your bot can roll faster.', ' can roll faster.'],
+  ['Your bot can move faster.', ' can move faster.'],
   ['Your battery lasts longer.', ' can fight longer before a battery swap.'],
   ['Your shell can take more bumps.', ' can take more bumps.'],
   ['Your eyes can aim better head-on.', ' can aim better head-on.'],
@@ -21,7 +21,7 @@ export function compareLine(build, rival, name) {
   if (i === 1 || i === 4) {
     const you = { build, s: stats(build) }, other = { build: rival, s: stats(rival) }
     if (i === 1 && (ahead ? you.s.speed <= other.s.speed : other.s.speed <= you.s.speed))
-      return ahead ? 'Your heavy shell slows your wheels.' : 'Your light shell helps you keep up with ' + name + '.'
+      return ahead ? 'Your heavy shell slows you down.' : 'Your light shell helps you keep up with ' + name + '.'
     if (i === 4) {
       const gap = trackingChance(you, other) - trackingChance(other, you)
       if (Math.abs(gap) < 0.01) return 'Both bots aim about as well head-on.'

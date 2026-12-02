@@ -465,6 +465,18 @@ export function legSections(p, c, s, tier) {
     [-0.29, s * 0.045, 0],
     { mirror: s > 0 }
   )
+  if (tier === 0) p.block([f[0], f[1]+.11, f[2]+.12],[.15,.18,.06],.022,edge,metal)
+  if (tier === 1 || tier === 4) {
+    for(let n=0;n<(tier === 4 ? 6 : 3);n++)
+      p.ring([f[0]+s*.097,f[1]+.10+n*.033,f[2]-.05],.043,.012,brass,'y',metal)
+    if(tier === 4) ram(p,[s*.10,-.01,-.10],[f[0]+s*.097,f[1]+.10,f[2]-.05],.044,iron)
+  }
+  if(tier === 2) for(const side of [-1,1]) {
+    p.block([f[0]+side*.13,f[1]-.045,f[2]+.05],[.07,.055,.34],.012,black,soft)
+    for(const z of [-.06,.04,.14]) p.block([f[0]+side*.14,f[1]-.031,f[2]+z],[.073,.045,.037],.007,edge,metal)
+  }
+  if(tier === 3) for(const side of [-1,1])
+    ram(p,[side*.122,-.024,.008],[f[0]+side*.102,f[1]+.06,f[2]+.047],.044,brass)
   if (heavy)
     casting(
       p,

@@ -80,7 +80,7 @@ export class BodyCards {
       view.scout.add(model.group)
       view.enemy.group.visible = false
       factoryView(this.camera,i,frames[i].center)
-      framePortrait(model, this.camera, canvas.width, canvas.height)
+      framePortrait(model, this.camera, canvas.width, canvas.height, .043)
       view.snapshotScout(this.camera, canvas)
       this.pictures[i] = canvas
       this.attach(i)

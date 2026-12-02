@@ -4,7 +4,7 @@ import {
   weaponRange,
   parts,
   rounds,
-  cupRound, scoutPlan, ability,
+  cupRound, scoutPlan, ability, driveSlots, statScales,
   frames,
   guideReading,
   modes,
@@ -57,7 +57,7 @@ import { partShelf, previewStats, wallet } from './equipment.js'
 import { paints, paintById } from './palette.js'
 
 import { findPitTip } from './pit-tip.js'
-import { cornerLesson, roundDebrief, coachingTip, attemptSummary, compareAttempts } from './coach.js'
+import { upgradeFocus, roundDebrief, coachingTip, attemptSummary, compareAttempts } from './coach.js'
 import { explainMoment, findMatchMoment, replayMoment } from './replay.js'
 import { ReplayTrails } from './replay-trails.js'
 import { draw as tournamentDraw } from './tournament-draw.js'
@@ -77,7 +77,7 @@ const disk = sparring ? null : store('localStorage'),
   session = sparring ? null : store('sessionStorage')
 const receipt = garageReceipts(disk)
 let cup = sparring ? {
-    ...freshCup(), round: 1,
+    ...freshCup(1 + 4 * 6), round: 1,
     build: { chassis: 3, brain: 2, motor: 1, cell: 2, shell: 2, lens: 0, weapon: 3, mode: 2 }
   } : readCup(disk),
   view,
@@ -159,6 +159,7 @@ function hearGarageChoice() {
   silenceVoice()
   const generation = voiceGeneration
   const section = mode, build = cup.build
+  if (section === 'body' || (section === 'pick' && slot === 'motor' && driveSlots(build.chassis)[1].short === 'Legs')) return hear(spoken)
   const play = section === 'pick' ? partReader.play(slot, choice, build[slot]) :
     partReader.play(section, section === 'body' ? build.chassis : build.mode)
   play.then((played) => {
@@ -208,10 +209,10 @@ function draw() {
   text('round-name', cup.champion ? 'Cup champion' : 'Round ' + (cup.round + 1) + ' of 4 · ' + r.stage)
   text('bot-name', nameOf(b))
   $('trying-part').hidden = !(mode === 'pick' && trying && cup.build[slot] !== choice)
-  if (!$('trying-part').hidden) text('trying-part', 'Trying ' + partFor(slot, choice).name)
+  if (!$('trying-part').hidden) text('trying-part', 'Trying ' + partFor(slot, choice, cup.build.chassis).name)
   text('rival-name', r.rival)
   $('inspect').setAttribute('aria-label', 'Scout ' + r.rival)
-  text('rival-habit', sparring && cup.round === 1 && b.weapon === 3 ? 'Your laser vs. Whirl’s rockets.' : r.habit)
+  text('rival-habit', sparring && cup.round === 1 && b.weapon === 3 ? 'Your laser vs. Whirl’s flying Rocket Pod.' : (r.style?.ability==='flight' ? 'Flying · Bring a rocket or laser. ' : r.style?.ability==='jump' ? 'Jumps · Watch for the landing. ' : '') + r.habit)
   document.querySelector('#home .eyebrow').textContent = cup.champion ? 'FINAL RIVAL' : 'NEXT RIVAL'
   if (home) {
     $('cup-draw').innerHTML = '<div class="bout-card"><i>' + marks('flag', 28) +
@@ -266,7 +267,7 @@ function drawBay(b) {
   let html = ''
   if (mode === 'pick' || mode === 'parts') {
     const shelf = slots.find((s) => s.id === slot)
-    const reading = readPart(slot, choice, cup.build[slot])
+    const reading = readPart(slot, choice, cup.build[slot], b.chassis)
     if (spoken && reading !== spoken) silenceVoice()
     spoken = reading
     html = partShelf(cup.build, shelf, choice, bank, true, enamel[0]) + planCard(b,round())
@@ -279,8 +280,8 @@ function drawBay(b) {
         const f = frames[i]
         return `<button class="frame-option" data-frame="${i}" aria-pressed="${b.chassis === i}">
           <i class="body-art" style="--body-x:${i * 20}%"></i><span class="frame-copy">
-          <strong>${f.name}</strong><span class="trait good"><i>+</i>${f.good}</span>
-          <span class="trait weak"><i>−</i>${f.trade}</span></span></button>`
+          <strong>${f.name}</strong><span class="trait good"><i>+</i><span><b>${statScales[f.strong][0]}</b><small>${f.good}</small></span></span>
+          <span class="trait weak"><i>−</i><span><b>${statScales[f.weak][0]}</b><small>${f.trade}</small></span></span></span></button>`
       }).join('') + '</div>' + nextStep('tactics', 'Pick fight style')
   } else if (mode === 'tactics') {
     spoken = guideReading('tactics', b.mode)
@@ -433,13 +434,20 @@ function planCard(b, r, detail = false) {
       slots.find(s => s.id === id).stat + '</b><span>Them ' + ability(r.build,id) + ' · You ' + ability(b,id) + ' · Goal ' + goal + '</span></div>'
   }).join('')
   const total = Math.min(plan.leads.length,plan.need) + Math.min(plan.covered.length,plan.cover)
-  const label = plan.ready ? '✓ Fight plan ready' : 'Fight plan · ' + total + ' of ' + (plan.need + plan.cover)
+  const label = plan.needsRange ? 'Flying rival · Fit a rocket or laser' : plan.ready ? '✓ Fight plan ready' : 'Fight plan · ' + total + ' of ' + (plan.need + plan.cover)
   return detail ? '<section class="fight-plan"><h3>' + label + '</h3><p>' + r.hint +
     ' Finish the plan for 55% more damage on hits that get past the shield.</p><strong>Their low stats · beat ' +
     plan.need + '</strong>' + rows(r.weak,plan.leads,true) + '<strong>Their strong stats' +
     (plan.cover ? ' · keep up in ' + plan.cover : '') + '</strong>' +
     (plan.cover ? rows(r.strong,plan.covered,false) : r.strong.map(id => slots.find(s => s.id === id).stat).join(', ')) +
     '</section>' : '<button class="plan-link" data-act="scout">' + label + ' ›</button>'
+}
+function openFlyingShelf() {
+  hide()
+  changeMode('pick','weapon')
+  choice = weaponRange(cup.build.weapon) === 'long' ? cup.build.weapon : 2
+  trying = choice !== cup.build.weapon
+  draw()
 }
 function scout() {
   const r = round()
@@ -509,7 +517,7 @@ function winningBuild(stage) {
         '<div class="spec-row"><span>' +
         s.short +
         '</span><b>' +
-        partFor(s.id, record.build[s.id]).name +
+        partFor(s.id, record.build[s.id], record.build.chassis).name +
         '</b></div>'
     )
     .join('')
@@ -714,8 +722,8 @@ function practiceResult() {
   view.freeze(true)
   audio.ambience(false)
   const id = practice.slot
-  const oldPart = partFor(id, practice.fitted[id]).name,
-    newPart = partFor(id, practice.build[id]).name
+  const oldPart = partFor(id, practice.fitted[id],practice.fitted.chassis).name,
+    newPart = partFor(id, practice.build[id],practice.build.chassis).name
   const same = oldPart === newPart
   const seen = trialScore(match, practice.run)
   const other = same ? seen : openingScore(practice.candidate ? practice.fitted : practice.build, matchStage, match.robots[1].build)
@@ -726,7 +734,7 @@ function practiceResult() {
   const column = (which, name, v) =>
     `<div class="trial-column"><small>${which}${short ? ' · ' + v.seconds + ' sec' : ''}</small><b>${name}</b>${routeMap(v.route)}${rows.map((row) => '<span>' + row(v) + '</span>').join('')}</div>`
   const summary = trialSummary(pair ? 'pair' : id, before, after, oldPart, newPart)
-  const names = (build) => [id, pair].map((s) => partFor(s, build[s]).name).join(' + ')
+  const names = (build) => [id, pair].map((s) => partFor(s, build[s], build.chassis).name).join(' + ')
   show(
     'practice',
     '8-SECOND TEST DRIVE',
@@ -777,8 +785,8 @@ function practiceCaption() {
   const choice = match.robots[0].build[slot]
   let label
   if (secondSlot) label = candidate ? 'Trying both changes' : 'Fitted bot'
-  else if (candidate && choice < 0) label = 'Without ' + partFor(slot, fitted[slot]).name
-  else label = (candidate ? 'Trying ' : 'Fitted ') + partFor(slot, choice).name
+  else if (candidate && choice < 0) label = 'Without ' + partFor(slot, fitted[slot],fitted.chassis).name
+  else label = (candidate ? 'Trying ' : 'Fitted ') + partFor(slot, choice, cup.build.chassis).name
   const dots = view.weaponTrial && paths && view.cam !== 4
   text('practice-label', 'Test drive · ' + label + (dots ? ' · Dots show reach' : ''))
 }
@@ -803,6 +811,10 @@ function setPaths(on, reset = false) {
 }
 function startRace(resumed = null, asReplay = false, trial = null) {
   if (!view) return
+  if (!resumed && !asReplay && !trial && scoutPlan(cup.build,round(),cup.round)?.needsRange)
+    return show('flight','QUARTERFINAL', 'This rival flies!', '<p class="copy">Gloves and hammers cannot reach ' +
+      round().rival + '. Fit a rocket or laser. Swap or sell parts to get coins back.</p><div class="modal-row">' +
+      btn('flying-parts','Pick a long-range weapon','dark-action') + '</div>')
   hide()
   if (!trial) offer = null
   mode = 'home'
@@ -1070,7 +1082,6 @@ function resultScreen() {
     a = match.robots[0],
     won = match.winner === 0
   const ownName = ringName(a.build, r.rival)
-  const advice = !won && cornerLesson(match, ownName, r.rival)
   const title = won
     ? matchStage === 3
       ? 'Cup champion!'
@@ -1082,27 +1093,21 @@ function resultScreen() {
     ? matchStage === 3
       ? 'Four wins! Your bot takes home the Bolt Cup.'
       : 'Next up is ' + round().rival + '. You can now spend ' + round().budget + ' coins.'
-    : advice.why
-  const lesson = won ? (savedResult.change || savedResult.tip) : advice.next
+    : ''
   const debrief = roundDebrief(match, [ownName,r.rival])
-  const extra = debrief.startsWith(note) ? '' : note
-  spoken = [title, debrief, extra, lesson].filter(Boolean).join(' ').replaceAll(' → ', ' to ')
+  spoken = [title, debrief, note].filter(Boolean).join(' ').replaceAll(' → ', ' to ')
   show(
     'result',
     r.stage.toUpperCase(),
     title,
     (debrief ? '<div class="corner-lesson"><strong>What made the difference?</strong><p>' +
-      escapeText(debrief) + '</p></div>' : '') + (won ? '<p class="copy">' + escapeText(note) + '</p>' :
-      '<div class="corner-lesson">' + (extra ? '<strong>' + (match.winner === 2 ? 'What happened' : 'How ' + escapeText(r.rival) + ' won') +
-      '</strong><p>' + escapeText(extra) + '</p>' : '') + '<strong>Try next · ' + slots.find(item => item.id === advice.stat).stat +
-      '</strong><p>' + escapeText(lesson) + '</p></div>') +
+      escapeText(debrief) + '</p></div>' : '') + (won ? '<p class="copy">' + escapeText(note) + '</p>' : '') +
       finishPanel(match, [ownName, r.rival]) +
-      (won && lesson ? '<p class="small">' + escapeText(lesson) + '</p>' : '') +
       (!won && savedResult.refit
         ? '<details class="pit-test"><summary>See a tested change</summary><p>' +
           escapeText(savedResult.refit.evidence) + '</p>' + btn('try-tip', savedResult.refit.nextChange ? 'Test both changes' : savedResult.refit.choice < 0
-          ? 'Try without ' + partFor(savedResult.refit.id, a.build[savedResult.refit.id]).name
-          : 'Try ' + partFor(savedResult.refit.id, savedResult.refit.choice).name, 'coach-link') + '</details>'
+          ? 'Try without ' + partFor(savedResult.refit.id, a.build[savedResult.refit.id],a.build.chassis).name
+          : 'Try ' + partFor(savedResult.refit.id, savedResult.refit.choice,a.build.chassis).name, 'coach-link') + '</details>'
         : '') +
       '<div class="result-actions">' +
       (!won ? btn('result-parts', marks('wrench') + ' Change parts', 'primary') : '') +
@@ -1298,6 +1303,7 @@ function runAction(act) {
     if (act === 'rival-radar') $('overlay').querySelector('[data-act="rival-radar"]')?.focus({ preventScroll: true })
     return
   }
+  if (act === 'flying-parts') return openFlyingShelf()
   if (act === 'enter-ring') return startRace()
   if (act === 'bracket') return bracketScreen()
   if (act === 'cup') return cupMap()
@@ -1305,6 +1311,7 @@ function runAction(act) {
   if (act === 'scout-parts') {
     hide()
     const r = round(), plan = scoutPlan(preview(),r,cup.round)
+    if (plan?.needsRange) return openFlyingShelf()
     const focus = plan && plan.leads.length < plan.need ? r.weak.find(id => !plan.leads.includes(id)) :
       plan && plan.covered.length < plan.cover ? r.strong.find(id => !plan.covered.includes(id)) : r.focus
     return focus === 'tactics' ? changeMode('tactics') : changeMode('pick', focus)
@@ -1337,9 +1344,7 @@ function runAction(act) {
     return
   }
   if (act === 'result-parts' && modal === 'result') {
-    const rival = rounds[matchStage].rival
-    const advice = cornerLesson(match, ringName(match.robots[0].build, rival), rival)
-    return backToGarage('parts', advice.stat)
+    return backToGarage('parts', upgradeFocus(match)?.id ?? 'weapon')
   }
   if (act === 'garage') return backToGarage()
   if (act === 'highlight') return startHighlight()
@@ -1393,7 +1398,7 @@ document.addEventListener('click', (e) => {
   if (n.dataset.sell) {
     const id = n.dataset.sell,
       fitted = Number(n.dataset.fitted),
-      sold = partFor(id, fitted)
+      sold = partFor(id, fitted, cup.build.chassis)
     return editGarage(
       (build) => (build[id] === fitted ? sellPart(build, id) : null),
       () => {

@@ -49,7 +49,7 @@ export function supportPoints(robot, directions) {
 
 // Frame the fitted silhouette instead of leaving extra space for a taller
 // chassis. The camera keeps its perspective and the whole tool stays visible.
-export function framePortrait(robot, camera, width, height) {
+export function framePortrait(robot, camera, width, height, lower = 0) {
   robot.group.updateWorldMatrix(true, true)
   camera.updateMatrixWorld()
   const clip = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -65,6 +65,6 @@ export function framePortrait(robot, camera, width, height) {
   const size = Math.max((right - left) / 1.84, (top - bottom) / 1.78)
   if (size <= 0 || !Number.isFinite(size)) return
   const x = width * (1 + (left + right) / 2 - size) / 2
-  const y = height * (1 - (top + bottom) / 2 - size) / 2
+  const y = height * ((1 - (top + bottom) / 2 - size) / 2 - lower * size)
   camera.setViewOffset(width, height, x, y, width * size, height * size)
 }

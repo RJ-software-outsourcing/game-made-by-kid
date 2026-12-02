@@ -1,10 +1,11 @@
+import { walkLeg, shoeProfile } from './stride.js'
 import { ImpactScars } from './impact-scars.js'
 import { forms, handPlan, wristStroke, foundryArm, assembleWeapon, slideTravel, foundryModule, roadWheel, undercarriage, toolReach } from './foundry-hardware.js'
 import * as THREE from '../vendor/three.module.js'
 import { coatFor } from './palette.js'
 import { palmRest, restReach } from './bumper-contact.js'
 import { foundryChest, foundryHead, externalArmor, legSections } from './foundry-rigs.js'
-import { walks, legHeight, hipWidth, kneePoint } from './footprint.js'
+import { walks, legHeight, hipWidth, kneePoint, soleOffset } from './footprint.js'
 import { weaponKind, parts } from './catalog.js'
 import { bakeSurfaces, paintSpans, acquireSurfaceMaterial, releaseSurfaceMaterial } from './surface-batch.js'
 
@@ -104,7 +105,7 @@ function roundedBlock(w, h, d, r, steps) {
   return geometry
 }
 
-class Parts {
+export class Parts {
   constructor(cache, paint, compact) {
     this.cache = cache
     this.paint = paint
@@ -452,6 +453,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     wheelMeshes = [],
     rearWheels = [],
     rearRims = [],
+    bootProfiles = [],
     paintedMeshes = []
   for (const s of [-1, 1]) {
     const wheel = joint(group, 'Drive wheel', s * form.axle[0], radii[0] * form.wheelScale, form.axle[1])
@@ -568,7 +570,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   function positionToolSocket(slot, spring, spread) {
     const hand = form.toolHand
     const socket = form.handSocket ?? [0.04, -0.363, 0.193]
-    if (hand && active.weapon >= 0) {
+    if (weaponKind(active.weapon) >= 2) {
+      const high = walks(chassis)
+      toolMount.position.set(high ? .38 : 0, high ? .47 : .32, high ? .19 : .26)
+    } else if (hand && active.weapon >= 0) {
       const i = hand < 0 ? 0 : 1,
         arm = arms[i]
       const travel = arm.children[0].morphTargetInfluences[0] * wristStroke
@@ -687,6 +692,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
             const [upper, lower] = legSections(p, chassis, side, tier)
             replaceGeometry(wheelMeshes[i], upper)
             rim.geometry = lower
+            bootProfiles[i] = { hull:shoeProfile(lower), knee:kneePoint(chassis,side), sole:soleOffset(chassis,side) }
           } else {
             roadWheel(p, chassis, side, r, tier)
             replaceGeometry(wheelMeshes[i], p.geometry())
@@ -718,6 +724,13 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
           tier >= 0 ? assembleWeapon(p, tier) : p.geometry()
         )
         toolMesh.updateMorphTargets()
+        if (weaponKind(tier) >= 2) {
+          const x = walks(chassis) ? .38 : 0, y = walks(chassis) ? .47 : .32, z = walks(chassis) ? .19 : .26
+          p.cylinder([x,y-.10,z],.112,.18,graphite,'y',metal,14)
+          p.cylinder([x,y-.025,z],.136,.052,steel,'y',metal,16)
+        }
+        bodyBatch.set('gunBearing',p.geometry())
+        bodyDirty = true
       } else {
         if (slot === 'cell' && tier >= 0) mountParts(p, form.battery, () => foundryModule(p, 'cell', chassis, tier))
         if (slot === 'shell' && tier >= 0) externalArmor(p, chassis, tier)
@@ -758,6 +771,9 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     dash = 0,
     wheelLeft,
     wheelRight,
+    strideTravel,
+    stepAcross=0,
+    stepForward=1,
     look = 0,
     attack = 0,
     fire = attack,
@@ -773,6 +789,8 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     win = 0,
     energy = 1,
     rest = false,
+    damage = 0,
+    wreck = 0,
     windup = 0,
     assemble = 0,
     slot = '',
@@ -799,6 +817,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     const sleepy = rest && !win ? clamp((0.75 - energy) * 1.8, 0, 1) : 0
     const bodyBump = !walks(chassis) && active.weapon < 0
     const reach = palmTarget ? (bodyBump ? 0.29 : 0.115) * lift : 0
+    chest.scale.set(1 + wreck*.14, 1 - damage*.13 - wreck*.34, 1 - damage*.08)
     chest.position.x = Math.sin(look) * reach
     chest.position.z = Math.cos(look) * reach
     const hammer = weaponKind(active.weapon) === 1
@@ -806,7 +825,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     chest.rotation.y = clamp(look, -0.76, 0.76) * lift +
       (hammer ? swingSide * (.48 * drawBack - .26 * Math.sin(PI * lift)) : -.17 * swingSide * drawBack)
     chest.position.y =
-      form.bodyY +
+      form.bodyY - damage*.035 - wreck*.12 +
       idle * (walks(chassis) ? .013 : .005) +
       move * Math.abs(stride) * 0.017 +
       win * Math.abs(cheer) * 0.07 -
@@ -844,17 +863,12 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       const distance = i === 0 ? wheelLeft : wheelRight
       const roll =
         distance === undefined ? wheelAngle : distance / (runningRadius(active.motor) * form.wheelScale)
-      wheels[i].rotation.x = roll + s * wheelFit * 0.53
+      wheels[i].rotation.set(roll + s * wheelFit * 0.53,0,0)
       rearWheels[i].rotation.x = wheels[i].rotation.x
       if (walks(chassis)) {
-        const phase = (distance ?? time * move) * 5.3 + i * PI
-        const step = Math.sin(phase) * move
-        const pitch = -.40 * step + .13 * drawBack * (s === swingSide ? 1 : -1)
-        const k = kneePoint(chassis, s), hip = wheels[i].position
-        wheels[i].rotation.x = pitch
-        rearWheels[i].position.set(hip.x+k[0], hip.y+k[1]*Math.cos(pitch)-k[2]*Math.sin(pitch),
-          hip.z+k[1]*Math.sin(pitch)+k[2]*Math.cos(pitch))
-        rearWheels[i].rotation.x = .37*step + .24*Math.max(0,Math.cos(phase))*move
+        const boot = bootProfiles[i]
+        walkLeg(wheels[i], rearWheels[i], boot.knee, boot.sole, boot.hull, legHeight(chassis),
+          strideTravel ?? distance ?? time * move, s, Math.min(1,move*2.8), stepAcross,stepForward)
       }
       let extension = 0
       {
@@ -950,12 +964,12 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       bearing += swingSide * ((.38 + .61 * drawBack) * free - .5 * Math.sin(PI*pulse))
     }
     const loaded = melee && Boolean(toolContact)
-    const yaw = loaded ? Math.PI : melee ? 1.24 : 1.43
+    const yaw = loaded ? Math.PI : melee ? 1.24 : Math.PI
     toolMount.rotation.set(
       -clamp(
         elevation,
-        loaded ? -Math.PI / 2 : melee ? -0.68 : -0.49,
-        loaded ? Math.PI / 2 : hammer ? 1.45 : melee ? 0.79 : 0.63
+        melee && !loaded ? -.68 : -Math.PI / 2,
+        loaded || !melee ? Math.PI / 2 : hammer ? 1.45 : .79
       ),
       clamp(bearing, -yaw, yaw),
       0,
@@ -963,7 +977,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     )
     toolAction.position.z = melee ? compression : (toolStroke[weapon] ?? 0) * pulse
     toolAction.rotation.z = weapon === 1 ? hand*.22*follow : 0
-    toolAction.rotation.x = weapon === 3 ? Math.sin(time * 32) * pulse * 0.24 : 0
+    toolAction.rotation.x = 0
     if (melee) {
       const progress = toolExtension / slideTravel[weapon]
       toolMesh.morphTargetInfluences[0] = progress
@@ -1131,7 +1145,8 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   function scar(heading, damage) {
     if (!damage) return
     if (!scars) scars = new ImpactScars(chest)
-    scars.strike(bodyBatch.mesh,heading,damage)
+    const body = arenaSkin?.reduced ? arenaSkin.pairs.find(pair=>pair.original===bodyBatch.mesh).mesh : bodyBatch.mesh
+    scars.strike(body,heading,damage)
   }
   function clearScars() { scars?.clear() }
   function pickPart(ray) {
@@ -1198,7 +1213,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   return {
     [fitPanels]: positionParts,
     shadowParts,
-    pickPart, scar, clearScars,
+    pickPart, scar, clearScars, weaponAssembly:toolAction,
     group,
     setBuild,
     setPaint,

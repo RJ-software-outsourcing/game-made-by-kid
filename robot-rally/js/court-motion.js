@@ -42,4 +42,5 @@ export function settleBots(pair, intents) {
   a.z = mz - nz * half
   b.x = mx + nx * half
   b.z = mz + nz * half
+  return push
 }

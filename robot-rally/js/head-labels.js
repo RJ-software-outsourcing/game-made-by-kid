@@ -1,3 +1,4 @@
+import { altitude } from './rival-styles.js'
 import { ringName, weaponKind } from './catalog.js'
 import { Quaternion, Vector3 } from '../vendor/three.module.js'
 import { supportPoints } from './model-outline.js'
@@ -127,7 +128,8 @@ export class HeadLabels {
         lane.units = units
       }
       const action =
-        state === 'Refill' ? 'Refill ' + Math.round((100 * p.energy) / p.s.capacity) + '%' : state
+        !phase && !p.defeated && p.special==='flight' ? 'Flying' :
+        !phase && altitude(p,match.time)>.38 ? 'Jump!' : state === 'Refill' ? 'Refill ' + Math.round((100 * p.energy) / p.s.capacity) + '%' : state
       const energy = Math.round((100 * p.energy) / p.s.capacity)
       if (energy !== lane.lastEnergy) {
         lane.charge.style.transform = 'scaleX(' + energy / 100 + ')'

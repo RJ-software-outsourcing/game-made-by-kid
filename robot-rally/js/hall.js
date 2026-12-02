@@ -987,39 +987,12 @@ export function* assembleHall() {
   const floor = new T.Mesh(floorGeometry(), floorMaterial)
   floor.name = 'Sealed concrete floor'
   group.add(floor)
-  // One roof flood covers both contestants. Its aperture follows their
-  // separation and settles on the winner while the rail fireworks fire.
-  const focus = new T.SpotLight(0xfff2dc, 57, 18, 0.72, 0.64, 2)
-  focus.name = 'Ring flood'
-  focus.position.fromArray(radial(centerAngle(4), 0, 5.28, 6.06))
-  focus.target.position.set(0, 0.25, 0)
-  group.add(focus, focus.target)
   const show = createArenaShow()
   group.add(show.group)
   let disposed = false
   return {
     group,
     updateShow: show.update,
-    lightBout(own, rival, winner, victorySeconds, reduced) {
-      const celebrate = winner === 0 || winner === 1
-        ? T.MathUtils.smoothstep(victorySeconds, .15, 1.48) : 0
-      const midX = (own.x + rival.x) * .5, midZ = (own.z + rival.z) * .5
-      const subject = winner === 1 ? rival : own
-      const aim = focus.target.position
-      // Keep both silhouettes in soft light as the beam moves to the podium.
-      // Reduced Motion keeps a steady wide wash across the entire floor.
-      if (reduced) {
-        aim.set(0, .25, 0)
-        focus.angle = .72
-        focus.intensity = 57
-        return
-      }
-      aim.set(T.MathUtils.lerp(midX, subject.x, celebrate), .48,
-        T.MathUtils.lerp(midZ, subject.z, celebrate))
-      const radius = T.MathUtils.lerp(1.85 + .64 * Math.hypot(own.x - rival.x, own.z - rival.z), 2.05, celebrate)
-      focus.angle = T.MathUtils.clamp(Math.atan2(radius, focus.position.distanceTo(aim)), .22, .77)
-      focus.intensity = 74 + 17 * celebrate
-    },
     impactRails:show.impact,
     resetShow:show.clear,
     dispose() {
@@ -1033,7 +1006,6 @@ export function* assembleHall() {
       }
       for (const material of [solid, painted, glazing, glow, fanPaint, floorMaterial]) material.dispose()
       for (const map of textures) map.dispose()
-      focus.dispose()
       show.dispose()
       group.clear()
     }
