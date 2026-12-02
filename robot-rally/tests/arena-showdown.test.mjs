@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Raycaster, Vector3 } from '../vendor/three.module.js'
+import { Group, Raycaster, Vector3 } from '../vendor/three.module.js'
 import { bareBuild, cupRound, driveSlots, partFor, weaponKind } from '../js/catalog.js'
 import { SCOUT_RULES, createMatch, roundSeed, step } from '../js/match.js'
 import { altitude } from '../js/rival-styles.js'
@@ -120,4 +120,27 @@ test('fully fitted laser turrets clear their own armor through a full turn',()=>
       }
     } finally {bot.dispose()}
   }
+})
+
+test('detached equipment and dented armor return when a bout is rewound',async()=>{
+  const { WreckEffects }=await import('../js/wreck-effects.js')
+  const bot=createRivalRobot(opponent(3,0).build,opponent(3,0).style)
+  const hull=bot.shadowParts().find(piece=>piece.node.name==='Riveted pressure hull').geometry
+  const original=hull.attributes.position.array.slice()
+  const scene=new Group()
+  scene.add(bot.group)
+  bot.update({time:1})
+  const fx=new WreckEffects(scene)
+  try {
+    bot.scar(Math.PI,18)
+    assert.notDeepEqual(hull.attributes.position.array,original)
+    fx.dropWeapon(bot,.4,1)
+    assert.equal(bot.weaponAssembly.visible,false)
+    assert.equal(fx.dropped.mesh.parent,scene)
+    fx.clear()
+    bot.clearScars()
+    assert.equal(bot.weaponAssembly.visible,true)
+    assert.equal(fx.dropped,null)
+    assert.deepEqual(hull.attributes.position.array,original)
+  } finally {bot.dispose()}
 })

@@ -629,6 +629,8 @@ export class View {
     this.orbitReleasedAt = performance.now()
     this.headLabels ??= new HeadLabels(document.getElementById('float-hud'))
     this.labelModels = [this.player, this.enemy]
+    // Highlights reuse the same two live rigs after the result screen.
+    this.wreckEffects?.clear()
     this.headLabels.reset(match, this.round.rival, this.labelModels)
     this.spinRemaining = 0
     this.cam = 0
