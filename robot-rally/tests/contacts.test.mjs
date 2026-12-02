@@ -288,3 +288,23 @@ test('each chassis carries four different armor outlines in both live detail lev
       }
     }
 })
+
+test('hammer gearing moves through its stroke and an impact decal survives arena LOD changes', () => {
+  const bot = createRobot({...starter,chassis:3,weapon:1})
+  try {
+    bot.update({windup:.85})
+    const weapon = bot.group.getObjectByName('Competition tool')
+    const wind = weapon.morphTargetInfluences[1]
+    assert.ok(wind > .4)
+    bot.scar(0,18)
+    const scars = bot.group.getObjectByName('Scored armor')
+    assert.equal(scars.count,1)
+    bot.setArenaDetail(true)
+    bot.update({fire:1, attack:1})
+    assert.ok(weapon.morphTargetInfluences[1] > wind)
+    assert.equal(scars.count,1)
+    bot.setArenaDetail(false)
+    bot.clearScars()
+    assert.equal(scars.visible,false)
+  } finally { bot.dispose() }
+})

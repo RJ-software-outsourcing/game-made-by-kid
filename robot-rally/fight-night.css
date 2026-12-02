@@ -330,3 +330,34 @@ rally-part-picture.part-art canvas { position:static; display:block; width:100%;
 .result-actions button { min-width: 0; min-height: 44px; white-space: normal; line-height: 1.2; padding: 7px; }
 .result-replays button { background: transparent; font-size: .94rem; }
 .corner-lesson { overflow-wrap: anywhere; }
+
+#title-bout {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none; display: grid; place-items: center;
+  overflow: hidden; color: #ffedbc; text-align: center; isolation: isolate;
+  background: linear-gradient(0deg, #141019aa, transparent 35%, transparent 72%, #100d13aa);
+}
+#title-bout[hidden] { display: none }
+#title-bout::before, #title-bout::after {
+  content: ""; position: absolute; inset: 0 50% 0 -25%; z-index: -1;
+  transform: skewX(-19deg); transform-origin: bottom; opacity: .74;
+  background: repeating-linear-gradient(135deg, transparent 0 12px, #bf96571c 13px 15px),
+    linear-gradient(98deg, #121922, #252526 73%, #936637 98%, #fff0b8);
+  animation: cup-left 2.9s ease-in-out both;
+}
+#title-bout::after { inset: 0 -25% 0 50%; animation-name: cup-right; transform-origin: top }
+#title-bout > div { display: grid; gap: .35em; justify-items: center; padding: 1.2em 2.6em;
+  background: linear-gradient(90deg, transparent, #10141bf2 15% 85%, transparent);
+  filter: drop-shadow(0 4px 14px #080a0f); animation: cup-title 3.05s both }
+#title-bout small { font: 800 .9rem system-ui; letter-spacing: .33em; color: #ffc361 }
+#title-bout strong { font: italic 950 clamp(2rem,6.8vw,5rem)/1 system-ui; text-transform: uppercase; letter-spacing: -.045em }
+#title-bout span { color: white; font: 700 1.05rem system-ui }
+@keyframes cup-left { 0% { translate: -100% } 25%,60% { translate: 0 } 100% { translate: -135% } }
+@keyframes cup-right { 0% { translate: 100% } 25%,60% { translate: 0 } 100% { translate: 135% } }
+@keyframes cup-title { 0% { opacity: 0; transform: scale(.93) } 15%,80% { opacity: 1 } 100% { opacity: 0; transform: scale(1.03) } }
+@media (prefers-reduced-motion: reduce) { #title-bout::before, #title-bout::after { display: none } #title-bout > div { animation: none } }
+.fight-plan { margin: .6em 0; padding: .75em; border: 1px solid #726544; border-radius: .45em; background: #17202a; color: #f5f2e8 }
+.fight-plan h3, .fight-plan p { margin: 0 0 .55em }
+.fight-plan > strong { display: block; margin-top: .5em; color: #ffd17b }
+.plan-goal { display: flex; justify-content: space-between; gap: .5em; padding: .18em 0 }
+.plan-goal span { font-variant-numeric: tabular-nums }
+.plan-link { padding: .45em .65em; border: 1px solid #ad8850; background: #332d24; color: #ffe4ab; font-weight: 700 }

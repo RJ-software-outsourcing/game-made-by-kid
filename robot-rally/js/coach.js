@@ -1,12 +1,12 @@
-import { slots, partFor, modes, frames, parts, partGain, strikeForce } from './catalog.js'
+import { slots, partFor, modes, frames, parts, partGain, ability, strikeForce } from './catalog.js'
 import { endurancePercent } from './endurance.js'
 
-export function attemptSummary(match, stage) {
+export function attemptSummary(match, stage, draw = 0) {
   const [own, rival] = match.robots
-  return { stage, rules: match.rules, build: { ...own.build }, own: endurancePercent(own), rival: endurancePercent(rival) }
+  return { stage, ...(draw ? { draw } : {}), rules: match.rules, build: { ...own.build }, own: endurancePercent(own), rival: endurancePercent(rival) }
 }
 export function compareAttempts(before, after, name) {
-  if (!before || before.stage !== after.stage) return ''
+  if (!before || before.stage !== after.stage || before.draw !== after.draw || before.rules !== after.rules) return ''
   const changed = slots.filter((s) => before.build[s.id] !== after.build[s.id])
   const changedStyle = before.build.mode !== after.build.mode, changedBody = before.build.chassis !== after.build.chassis
   if (!changed.length && !changedStyle && !changedBody && before.own === after.own && before.rival === after.rival)
@@ -104,4 +104,35 @@ export function cornerLesson(match, ownName, rivalName) {
   ]
   const next = alternatives.find(([id]) => canBoost(id))
   return next ? { ...best, stat: next[0], next: next[1] } : best
+}
+
+export function roundDebrief(match,names) {
+  if (match.winner === 2) return ''
+  const win = match.winner, lose = 1 - win
+  const a = match.robots[win], b = match.robots[lose]
+  const mean = p => p.cleanDamage / (p.cleanHits || 1)
+  const evidence = [
+    ['weapon', (mean(a)-mean(b))*Math.min(a.cleanHits,b.cleanHits), 'Each clear hit took about ' + Math.round(mean(a)) + ' health.'],
+    ['cell', a.openDamage, 'It landed ' + a.openHits + ' hits while the other bot needed a battery.'],
+    ['shell', a.savedByShell-b.savedByShell, 'Its armor saved about ' + Math.round(a.savedByShell) + ' health.'],
+    ['lens', (b.misses-a.misses)*6, names[lose] + ' missed ' + b.misses + ' times.'],
+    ['brain', (a.hits-b.hits)*6, 'It landed ' + a.hits + ' hits to ' + b.hits + '.'],
+    ['motor', a.evades*9, 'It got out of the way ' + a.evades + ' times.']
+  ].filter(([id,weight]) => weight > 0 && ability(a.build,id) >= ability(b.build,id) + 5 &&
+    (id !== 'motor' || a.s.speed > b.s.speed) && (id !== 'cell' || a.rests < b.rests)).sort((x,y) => y[1]-x[1])
+  const top = evidence[0]
+  let line
+  if (top) {
+    const id = top[0], stat = slots.find(s => s.id === id).stat
+    line = stat + ': ' + names[win] + ' had ' + ability(a.build,id) + '. ' + names[lose] + ' had ' + ability(b.build,id) + '. ' + top[2].replace(/^It /,names[win]+' ')
+  } else {
+    const lesson = cornerLesson({...match, robots:[b,a], winner:1},names[lose],names[win])
+    line = lesson.why
+    const gap = slots.map(s => ({ slot:s, points:ability(a.build,s.id)-ability(b.build,s.id) }))
+      .sort((x,y) => y.points-x.points)[0]
+    if (gap.points >= 5) line += ' ' + gap.slot.stat + ' was ' + ability(a.build,gap.slot.id) +
+      ' for ' + names[win] + ' and ' + ability(b.build,gap.slot.id) + ' for ' + names[lose] + '.'
+  }
+  if (a.planDamage >= 1) line += ' The fight plan added ' + Math.round(a.planDamage) + ' damage.'
+  return line
 }

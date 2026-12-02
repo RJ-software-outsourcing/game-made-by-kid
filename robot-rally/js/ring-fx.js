@@ -3,7 +3,7 @@ import { palmHeight as contactY, guardImpactHeight } from './bumper-contact.js'
 
 const TAU = 2 * Math.PI
 const burstCount = 6
-const sparkCount = 12
+const sparkCount = 18
 const puffCount = 4
 
 const fragmentOutput = `
@@ -290,6 +290,7 @@ export function createRingEffects(scene) {
     b.x = x
     b.z = z
     b.y = height
+    b.force = force
     b.heading = heading
     b.guard = guard ? 1 : 0
     const s = Math.sin(heading),
@@ -310,7 +311,7 @@ export function createRingEffects(scene) {
       p.vz = -side * s + outward * c
       p.life = (0.21 + random() * 0.22) * (guard ? 0.83 : 1)
       p.width = (0.014 + random() * 0.01) * (guard ? 0.88 : 1)
-      p.trail = 0.047 + random() * 0.042
+      p.trail = (0.045 + random() * 0.066) * Math.sqrt(force)
       p.heat = 0.87 + random() * 0.31
     }
     for (const p of b.wisps) {
@@ -346,7 +347,7 @@ export function createRingEffects(scene) {
       }
       if (t < 0.115) {
         const f = t / 0.115
-        va.centerScale.setXYZW(nv, b.x, b.y, b.z, 0.13 * (1 - 0.55 * f))
+        va.centerScale.setXYZW(nv, b.x, b.y, b.z, (0.13 + 0.06 * b.force) * (1 - 0.55 * f))
         va.aspectAlpha.setXYZW(nv, 1, 0.82, 0.96, (1 - f) * (1 - f))
         va.kindSeed.setXY(nv++, 2 + b.guard, 0)
       }

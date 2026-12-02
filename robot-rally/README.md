@@ -23,13 +23,24 @@ For an iPad on the same Wi-Fi, bind to the computer’s Wi-Fi address and open t
 - **Test drive** compares builds in the same eight seconds of a real match. After a loss, the coach tests affordable changes against the same rival before offering a refit. The result names what helped the rival win and opens the matching parts shelf.
 - **Paint** changes your fighter's finish. Tap its name to rename it. **Fight** shows the next rival. You can scout its equipment, see the bracket or enter the ring.
 
+Each new cup draws one of six kits per round. The same rival waits for a rematch after a loss or reload. **Bolt Cup → New cup** draws four different kits. The scout shows the rival’s ratings and the exact targets for the part you are trying.
+
+| Round | Their strong / low stats | Your fight plan |
+| --- | --- | --- |
+| Round of 16 | 1 / 3 | Beat one low stat |
+| Quarterfinal | 2 / 3 | Beat two low stats |
+| Semifinal | 3 / 2 | Beat both lows and keep up with one strength |
+| Final | 3 / 1 | Beat the last low stat and keep up with two strengths |
+
+A low-stat goal requires at least 56 points and a 12-point lead. Keeping up means coming within 10 points of the rival. Completing the plan gives the player 55% more damage on unblocked hits. The result reports how much damage came from the plan.
+
 ## In the ring
 
 Spring gloves land a close punch. Hammers sweep a wider arc. Close weapons are cheaper and hit harder. Rockets cross the ring and can miss a moving robot. The Laser Cannon marks a line in red before firing a bright beam along it. It hits only a fighter still in that line, and front-facing shields can block it.
 
 An empty bot shows a large battery warning above its head and goes to the amber ring in its corner. On arrival, the ring turns blue and fills as the crew changes the pack. A green ring and full battery signal that the bot can attack and block again. A bigger battery lasts longer and swaps faster. Quick hits changes the time between attacks.
 
-Daniel calls the action and Samantha answers using the outcome of that exchange. The ring log and the health and charge bars follow the same simulation. The camera button changes viewpoints. Tap **Paths** to see the route a bot actually drove. **Key move** replays an exchange at half speed. Sound and commentary have independent controls under **How to play → Options**.
+Daniel calls the action and Samantha answers using the outcome of that exchange. The ring log and the health and charge bars follow the same simulation. The original ring score plays under the voices. The championship opens with a two-bar brass call. The camera button changes viewpoints. Tap **Paths** to see the route a bot actually drove. **Key move** replays an exchange at half speed. Sound and commentary have independent controls under **How to play → Options**.
 
 Matches use fixed 1/30-second simulation steps and play at three-quarter speed. At the 48-second bell, the higher remaining health percentage wins. A loss or draw keeps the same rival and budget. Each side gets 124, 161, 190 and 205 coins through the four rounds. Win all four to see your trophy or start another cup. Existing garages keep their purchased equipment, and historical replays use their original combat rules, pace and opponents.
 
@@ -40,8 +51,9 @@ Matches use fixed 1/30-second simulation steps and play at three-quarter speed. 
 ```sh
 node --test robot-rally/tests/*.mjs
 node robot-rally/tools/check-balance.mjs
+node robot-rally/tools/check-cup-draws.mjs --all
 node robot-rally/tools/update-offline.mjs
 node robot-rally/tools/update-offline.mjs --check
 ```
 
-The balance check samples 60 legal loadouts per chassis and fight style in each round using a fixed seed, then tests opening-budget loadouts against the later rivals. The offline release contains the game's imported modules and referenced artwork and recordings. Use `?offline` to enable the service worker during localhost testing.
+The balance check samples 60 legal loadouts per chassis and fight style in each round using a fixed seed, then tests opening-budget loadouts against the later rivals. The full cup audit visits every affordable chassis, tactic and six-slot combination at each round budget. Each build fights one reproducibly drawn rival of the six for that round. The report groups wins by opponent and plan completion. The offline release contains the game's imported modules and referenced artwork and recordings. Use `?offline` to enable the service worker during localhost testing.

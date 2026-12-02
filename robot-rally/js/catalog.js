@@ -1,3 +1,4 @@
+import { rivalKits } from './cup-draw.js'
 export const modes = [
   { name: 'Rush in', fit: 'Close range', icon: 'rush', line: 'Dash up close.', good: 'Hits hard', weak: 'No shield' },
   { name: 'Circle', fit: 'Long range', icon: 'rotate', line: 'Circle around the rival.', good: 'Hard to hit', weak: 'No shield' },
@@ -80,10 +81,22 @@ export const partFor = (id, index) => parts[id]?.[index] ?? { ...bare[id], price
 export const statScales = Object.fromEntries(slots.map(({ id, stat, base }) =>
   [id, [stat, base, parts[id].map(p => p.gain ?? p.price)]]))
 export const partGain = (id, index) => parts[id]?.[index]?.gain ?? parts[id]?.[index]?.price ?? 0
-export function basePoints(id, chassis = 0) {
+function oldBasePoints(id, chassis = 0) {
   const frame = frames[chassis] ?? frames[0]
   return statScales[id][1] + (frame.strong === id ? 8 : frame.weak === id ? -8 : 0)
 }
+// Bare chassis ratings in shelf order. The strongest fitted part can still fit
+// on the child's 100-point radar. Each frame has its own second strength too.
+const framePoints = {
+  brain:  [37, 40, 18, 32, 52, 38],
+  motor:  [29, 52, 38, 17, 46, 40],
+  cell:   [14, 32, 42, 38, 31, 48],
+  shell:  [43, 27, 31, 47, 29, 15],
+  lens:   [34, 42, 62, 36, 20, 43],
+  weapon: [51, 19, 37, 45, 38, 32]
+}
+export const basePoints = (id, chassis = 0) => framePoints[id][chassis] ?? framePoints[id][0]
+export const ability = (build, id) => basePoints(id, build.chassis) + partGain(id, build[id])
 export function comparePart(id, index, fitted, chassis = 0) {
   const base = basePoints(id, chassis), gain = partGain(id, index)
   const from = base + partGain(id, fitted), to = base + gain
@@ -226,8 +239,10 @@ export const rounds = [
 // saved under that purse keeps it through the podium, including its replays.
 const originalFinal = { ...rounds.at(-1), budget: 235 }
 export function cupRound(cup, stage = cup?.round) {
-  return stage === rounds.length - 1 && cup?.finalBudget === originalFinal.budget
+  const round = stage === rounds.length - 1 && cup?.finalBudget === originalFinal.budget
     ? originalFinal : rounds[stage]
+  if (!round || !Number.isInteger(cup?.draw) || cup.draw < 1 || cup.draw > 1296) return round
+  return { ...round, ...tournamentKits[stage][Math.floor((cup.draw - 1) / 6 ** stage) % 6] }
 }
 export const cost = (build) => slots.reduce((sum, s) => sum + partFor(s.id, build[s.id]).price, 0)
 export function validBuild(build, budget) {
@@ -240,8 +255,8 @@ export function validBuild(build, budget) {
     cost(build) <= budget
   )
 }
-export function cornerStats(build) {
-  const points = (id) => basePoints(id, build.chassis) - statScales[id][1] + partGain(id, build[id])
+export function cornerStats(build, base = oldBasePoints) {
+  const points = (id) => base(id, build.chassis) - statScales[id][1] + partGain(id, build[id])
   const shell = partFor('shell', build.shell)
   const tool = partFor('weapon', build.weapon ?? 0)
   return {
@@ -261,17 +276,24 @@ export function cornerStats(build) {
   }
 }
 
-export function enduranceStats(build) {
-  const s = cornerStats(build)
-  const points = id => basePoints(id, build.chassis) - statScales[id][1] + partGain(id, build[id])
+export function enduranceStats(build, base = oldBasePoints) {
+  const s = cornerStats(build, base)
+  const points = id => base(id, build.chassis) - statScales[id][1] + partGain(id, build[id])
   const cell = points('cell')
   return { ...s, hp: 118 + points('shell') * 1.15, capacity: 27 + cell * .84,
     draw: 1.14, swapSeconds: 1.32 - cell * .013 }
 }
 
-export function stats(build) {
+export function pitStats(build) {
   const s = enduranceStats(build)
   return { ...s, hp: s.hp * 1.25 }
+}
+
+export function stats(build) {
+  const s = enduranceStats(build, basePoints)
+  // A stock cell must be able to pay for one swing of any weapon.
+  return { ...s, hp: s.hp * 1.25, capacity: 22 + (ability(build, 'cell') - 14) * .79,
+    tool: { ...s.tool, power: Math.max(.24 + (ability(build, 'weapon') - 19) * .012, s.tool.power) } }
 }
 
 export function strikeForce(build, s = stats(build)) {
@@ -286,4 +308,24 @@ export function quoteSwap(build, id, index, budget) {
   const delta = partFor(id, index).price - partFor(id, build[id]).price
   const remaining = budget - cost(next)
   return { next, delta, remaining, shortfall: Math.max(0, -remaining) }
+}
+
+const tournamentKits = rivalKits.map((heat, stage) => heat.map((kit, chassis) => {
+  const [brain, motor, cell, shell, lens, weapon, mode] = kit
+  const build = { chassis, brain, motor, cell, shell, lens, weapon, mode, scoutStage: stage }
+  const ranked = [...slots].sort((a,b) => ability(build,b.id) - ability(build,a.id))
+  const strong = ranked.slice(0, [1,2,3,3][stage]).map(s => s.id)
+  const weak = ranked.slice(-[3,3,2,1][stage]).map(s => s.id)
+  return { build, strong, weak, focus: weak[0],
+    habit: frames[chassis].name + ' frame · ' + modes[mode].name + ' · ' + partFor('weapon',weapon).name,
+    hint: ['Beat one low stat.', 'Beat two low stats.', 'Beat both low stats. Keep up in one strong stat.',
+      'Beat the low stat. Keep up in two strong stats.'][stage] }
+}))
+
+export function scoutPlan(build, round, stage) {
+  if (!round.weak) return null
+  const leads = round.weak.filter(id => ability(build,id) >= Math.max(56, ability(round.build,id) + 12))
+  const covered = round.strong.filter(id => ability(build,id) >= ability(round.build,id) - 10)
+  const need = [1,2,2,1][stage], cover = [0,0,1,2][stage]
+  return { leads, covered, need, cover, ready: leads.length >= need && covered.length >= cover }
 }

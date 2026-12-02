@@ -1,3 +1,4 @@
+import { ImpactScars } from './impact-scars.js'
 import { forms, handPlan, wristStroke, foundryArm, assembleWeapon, slideTravel, foundryModule, roadWheel, undercarriage, toolReach } from './foundry-hardware.js'
 import * as THREE from '../vendor/three.module.js'
 import { coatFor } from './palette.js'
@@ -800,7 +801,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     const reach = palmTarget ? (bodyBump ? 0.29 : 0.115) * lift : 0
     chest.position.x = Math.sin(look) * reach
     chest.position.z = Math.cos(look) * reach
-    chest.rotation.y = clamp(look, -0.76, 0.76) * lift
+    const hammer = weaponKind(active.weapon) === 1
+    const swingSide = form.toolHand || windingHand
+    chest.rotation.y = clamp(look, -0.76, 0.76) * lift +
+      (hammer ? swingSide * (.48 * drawBack - .26 * Math.sin(PI * lift)) : -.17 * swingSide * drawBack)
     chest.position.y =
       form.bodyY +
       idle * (walks(chassis) ? .013 : .005) +
@@ -845,7 +849,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       if (walks(chassis)) {
         const phase = (distance ?? time * move) * 5.3 + i * PI
         const step = Math.sin(phase) * move
-        const pitch = -.40 * step
+        const pitch = -.40 * step + .13 * drawBack * (s === swingSide ? 1 : -1)
         const k = kneePoint(chassis, s), hip = wheels[i].position
         wheels[i].rotation.x = pitch
         rearWheels[i].position.set(hip.x+k[0], hip.y+k[1]*Math.cos(pitch)-k[2]*Math.sin(pitch),
@@ -868,6 +872,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
           arms[i].rotation.x -= stroke * (leading ? 0.89 : 0.28)
           extension = stroke * (leading ? 0.64 : 0.11)
         } else if (weapon === 1) {
+          if (s === swingSide) {
+            arms[i].rotation.x -= .95 * drawBack
+            arms[i].rotation.z += s * .42 * drawBack
+          }
           arms[i].rotation.x -= stroke * (leading ? 0.69 : 0.19)
           arms[i].rotation.y += s * (leading ? -0.67 * stroke + 0.37 * swingPhase : 0.18 * stroke)
           extension = stroke * (leading ? 0.56 : 0.14)
@@ -936,9 +944,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
         elevation *= follow
       }
     } else if (weapon >= 2) bearing = look - chest.rotation.y
-    if (weapon === 1 && !toolContact) {
-      elevation += .78 + drawBack * .35 - .77 * Math.sin(pulse * PI)
-      bearing += (form.toolHand || 1) * .48
+    if (weapon === 1) {
+      const free = 1 - follow
+      elevation += (.68 + drawBack * .76) * free - .43 * Math.sin(PI*pulse)
+      bearing += swingSide * ((.38 + .61 * drawBack) * free - .5 * Math.sin(PI*pulse))
     }
     const loaded = melee && Boolean(toolContact)
     const yaw = loaded ? Math.PI : melee ? 1.24 : 1.43
@@ -946,7 +955,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       -clamp(
         elevation,
         loaded ? -Math.PI / 2 : melee ? -0.68 : -0.49,
-        loaded ? Math.PI / 2 : melee ? 0.79 : 0.63
+        loaded ? Math.PI / 2 : hammer ? 1.45 : melee ? 0.79 : 0.63
       ),
       clamp(bearing, -yaw, yaw),
       0,
@@ -959,6 +968,11 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       const progress = toolExtension / slideTravel[weapon]
       toolMesh.morphTargetInfluences[0] = progress
       if (arenaSkin) arenaSkin.tool.morphTargetInfluences[0] = progress
+      if (hammer) {
+        const turn = Math.min(1, .62*drawBack + .88*follow)
+        toolMesh.morphTargetInfluences[1] = turn
+        if (arenaSkin) arenaSkin.tool.morphTargetInfluences[1] = turn
+      }
     }
   }
   update()
@@ -1023,11 +1037,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     if (!arenaSkin) {
       const source = createRobot(active, paint, true)
       source[fitPanels](lastSlot, lastSpring, lastSpread)
-      const originals = [],
-        lighter = []
-      group.traverse((node) => {
-        if (node.isMesh) originals.push(node)
-      })
+      const originals = surfaceMeshes, lighter = []
       source.group.traverse((node) => {
         if (node.isMesh) lighter.push(node)
       })
@@ -1068,6 +1078,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   function dispose() {
     if (disposed) return
     disposed = true
+    scars?.dispose()
     releaseArenaSkin()
     group.removeFromParent()
     headBatch.dispose()
@@ -1116,6 +1127,13 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     }
     target.normalize().add(origin)
   }
+  let scars = null
+  function scar(heading, damage) {
+    if (!damage) return
+    if (!scars) scars = new ImpactScars(chest)
+    scars.strike(bodyBatch.mesh,heading,damage)
+  }
+  function clearScars() { scars?.clear() }
   function pickPart(ray) {
     if (disposed) return null
     group.updateWorldMatrix(true, true)
@@ -1180,7 +1198,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   return {
     [fitPanels]: positionParts,
     shadowParts,
-    pickPart,
+    pickPart, scar, clearScars,
     group,
     setBuild,
     setPaint,

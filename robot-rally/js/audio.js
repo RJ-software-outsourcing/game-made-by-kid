@@ -16,6 +16,9 @@ export const audioCues = {
   ceremony: [19.45, 4.35]
 }
 const asset = new URL('../art/arena-audio.m4a', import.meta.url)
+const scoreAsset = new URL('../art/ring-score.m4a', import.meta.url)
+const introSeconds = 3.84
+const loopSeconds = 30.72
 const level = {
   equip: 0.58,
   hit: 0.78,
@@ -70,6 +73,7 @@ export class RallyAudio {
     this.retryAt = 0
     this.failures = 0
     this.retryTimer = 0
+    this.scoreOffset = introSeconds
     this.bed = null
     this.drives = [null, null]
     this.voices = new Set()
@@ -339,7 +343,53 @@ export class RallyAudio {
     }
   }
 
+  startRound(final) {
+    this.stopScore()
+    this.scoreOffset = final ? 0 : introSeconds
+    this.scoreEnabled = true
+  }
+
+  stopScore(immediate = true) {
+    if (!this.scoreVoice) return
+    const elapsed = this.context.currentTime - this.scoreStarted + this.scoreOffset
+    this.scoreOffset = elapsed < introSeconds ? elapsed : introSeconds + (elapsed - introSeconds) % loopSeconds
+    this.stop(this.scoreVoice, immediate)
+    this.scoreVoice = null
+  }
+
+  playScore() {
+    if (!this.scoreEnabled || this.scoreVoice || !this.audible || !this.inArena) return
+    if (!this.scoreBuffer) {
+      if (this.scoreLoad || performance.now() < (this.scoreRetry || 0)) return
+      this.scoreLoad = fetch(scoreAsset).then(response => {
+        if (!response.ok) throw Error('Ring score unavailable')
+        return response.arrayBuffer()
+      }).then(data => this.context && this.decodeRecording(data)).then(buffer => {
+        if (this.disposed) return
+        this.scoreBuffer = buffer
+        if (buffer) this.playScore()
+      }).catch(() => {
+        this.scoreRetry = performance.now() + 10000
+        clearTimeout(this.scoreTimer)
+        if (!this.disposed) this.scoreTimer = setTimeout(() => this.playScore(), 10100)
+      })
+        .finally(() => { this.scoreLoad = null })
+      return
+    }
+    const player = this.context.createBufferSource(), volume = this.context.createGain()
+    player.buffer = this.scoreBuffer
+    player.loop = true
+    player.loopStart = introSeconds
+    player.loopEnd = introSeconds + loopSeconds
+    volume.gain.value = .40
+    player.connect(volume).connect(this.crowdMix)
+    this.voices.add(this.scoreVoice = { player, volume })
+    this.scoreStarted = this.context.currentTime
+    player.start(0, this.scoreOffset)
+  }
+
   stopAll() {
+    this.stopScore()
     for (const voice of this.voices) this.stop(voice, true)
     this.bed = null
     this.drives.fill(null)
@@ -347,6 +397,8 @@ export class RallyAudio {
   }
 
   finish(won) {
+    this.scoreEnabled = false
+    this.stopScore(false)
     if (!this.audible) {
       this.ambience(false)
       return
@@ -427,6 +479,7 @@ export class RallyAudio {
   }
 
   startBed() {
+    this.playScore()
     if (!this.audible || !this.inArena || this.bed) return
     this.bed = this.makeVoice('crowd', { gain: 0, loop: true, spatial: false })
     this.bed.volume.gain.setTargetAtTime(0.45, this.context.currentTime, 0.24)
@@ -497,6 +550,7 @@ export class RallyAudio {
   dispose() {
     clearTimeout(this.finishTimer)
     this.disposed = true
+    clearTimeout(this.scoreTimer)
     clearTimeout(this.retryTimer)
     this.abort?.abort()
     this.stopAll()
@@ -508,7 +562,7 @@ export class RallyAudio {
       this.context.onstatechange = null
       this.context.close().catch(() => {})
     }
-    this.context = this.decoder = this.atlas = this.bytes = this.mix = this.wall = null
+    this.scoreBuffer = this.context = this.decoder = this.atlas = this.bytes = this.mix = this.wall = null
     this.ringMix = this.crowdMix = this.reflection = null
   }
 }

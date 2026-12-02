@@ -1,10 +1,12 @@
+import { newCupDraw } from './cup-draw.js'
 import { supportedRules } from './match.js'
 import { paintById } from './palette.js'
 import { rounds, cupRound, bareBuild, validBuild, normalizeBuild } from './catalog.js'
 
 const KEY = 'robot-rally.cup.v1'
 const AUDIO_KEY = 'robot-rally.audio.v1'
-export const freshCup = () => ({
+export const freshCup = (draw = 0) => ({
+  draw,
   finalBudget: rounds.at(-1).budget,
   edition: 1,
   round: 0,
@@ -31,6 +33,7 @@ function victories(value) {
       continue
     const paint = paintById(entry.paint)
     wins[stage] = {
+      ...(value.draw ? { draw: value.draw } : {}),
       ...(supportedRules(entry.rules) ? { rules: entry.rules } : {}),
       ...(paint ? { paint: paint[0] } : {}),
       build,
@@ -47,7 +50,7 @@ function lastAttempt(value, round) {
   const build = normalizeBuild(item?.build)
   if (!item || item.stage !== value.round || !validBuild(build, round.budget)) return null
   if (![item.own, item.rival].every((n) => Number.isInteger(n) && n >= 0 && n <= 100)) return null
-  return { stage: item.stage, ...(supportedRules(item.rules) ? { rules: item.rules } : {}),
+  return { stage: item.stage, ...(item.draw ? { draw: item.draw } : {}), ...(supportedRules(item.rules) ? { rules: item.rules } : {}),
     build, own: item.own, rival: item.rival }
 }
 function readAudio(storage, fallback) {
@@ -76,17 +79,19 @@ export function saveAudio(storage, cup) {
 }
 
 export function readCup(storage) {
-  let cup = freshCup()
+  let cup
   try {
     const value = JSON.parse(storage.getItem(KEY))
     if (value && typeof value === 'object')
       value.finalBudget = value.finalBudget === undefined || value.finalBudget === 235 ? 235 : rounds.at(-1).budget
+    const edition = Number.isSafeInteger(value?.edition) && value.edition > 0 ? value.edition : 1
     const r = cupRound(value)
     const build = normalizeBuild(value?.build)
     if (Number.isInteger(value?.round) && r && validBuild(build, r.budget)) {
       cup = {
+        draw: Number.isInteger(value.draw) && value.draw >= 0 && value.draw <= 1296 ? value.draw : 1 + ((edition % 1296) * 317) % 1296,
         finalBudget: value.finalBudget,
-        edition: Number.isSafeInteger(value.edition) && value.edition > 0 ? value.edition : 1,
+        edition,
         round: value.round,
         build,
         champion: value.champion === true && value.round === rounds.length - 1,
@@ -97,7 +102,12 @@ export function readCup(storage) {
         lastTry: lastAttempt(value, r)
       }
     }
+
   } catch {}
+  if (!cup) {
+    cup = freshCup(newCupDraw())
+    try { storage?.setItem(KEY, JSON.stringify(cup)) } catch {}
+  }
   return { ...cup, ...readAudio(storage, cup) }
 }
 

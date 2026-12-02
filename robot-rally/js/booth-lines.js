@@ -1,5 +1,12 @@
 // Short, name-independent takes can answer either corner with a complete voice recording.
 export const boothLines = {
+  askSpeed: ["How did it get away from that hit?"],
+  askPower: ["Ouch! Why did that hit take so much health?"],
+  askBattery: ["One bot is still swinging! What happened to the other one?"],
+  askArmor: ["That punch landed. Why did the health bar barely move?"],
+  askAim: ["One shot hit and one went wide. What made the difference?"],
+  askQuick: ["Another hit already! How is it ready so fast?"],
+  askReach: ["One bot can hit from here. Can the other one reach?"],
   callGlove: ["A spring punch! Did that fist land?", "What a punch! Did you see the glove snap out?"],
   replyGlove: ["Right up close, Daniel. That glove packs a punch!", "It landed. Look at the spring snap back!"],
   callHammer: ["Down comes the hammer! Did it connect?", "What a swing! Did you see that hammer head?"],

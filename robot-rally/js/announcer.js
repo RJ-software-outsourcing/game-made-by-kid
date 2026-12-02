@@ -36,6 +36,7 @@ function pairTrack(names) {
 // complete line; the recording never splices a name onto a different voice.
 export function lineFor(cue) {
   if (!cue) return null
+  if (cue.question && boothClips[cue.question]) return lineFor({ kind: cue.question })
   const trait = /^reply(?:Home|Away)?((?:Build)?.+)$/.exec(cue.kind)?.[1]
   if (trait && matchupTraits.includes(trait) && cue.names && [0, 1].includes(cue.side)) {
     const forward = pairTrack(cue.names)

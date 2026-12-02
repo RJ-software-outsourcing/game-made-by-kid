@@ -2,8 +2,8 @@ import { fightPace, createMatch, roundSeed, step, STEP } from './match.js'
 import { rounds } from './catalog.js'
 import { drivingRadius } from './court-motion.js'
 export const trialTicks = Math.round(8 * fightPace() / STEP)
-export function openingScore(build, stage) {
-  const match = createMatch(build, rounds[stage].build, roundSeed(stage))
+export function openingScore(build, stage, rival = rounds[stage].build) {
+  const match = createMatch(build, rival, roundSeed(stage))
   const run = trialRun()
   sampleRoute(match, run)
   while (match.tick < trialTicks && match.winner === null) {
@@ -24,7 +24,7 @@ export function trialScore(match, run) {
     seconds: Math.round(match.time / fightPace(match.rules) * 10) / 10,
     // Distance around corners counts too. One width spans the two farthest
     // places a drive base can reach on opposite sides of the ring.
-    widths: Math.round((10 * run.distance) / (2 * drivingRadius)) / 10,
+    widths: Math.round((10 * run.distance) / (2 * drivingRadius * (bot.ringScale ?? 1))) / 10,
     biggest: Math.min(100, Math.round((100 * run.biggest) / match.robots[1].s.hp)),
     health: Math.round((100 * bot.hp) / bot.s.hp),
     refills: bot.rests,

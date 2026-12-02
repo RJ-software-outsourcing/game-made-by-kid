@@ -1,5 +1,5 @@
 import { cost, makeBuild, rounds, withPart } from './catalog.js'
-import { createMatch, step } from './match.js'
+import { createMatch, step, PIT_RULES } from './match.js'
 import { pickMoment } from './replay.js'
 
 const entrant = (name, blueprint, order) => ({ name, blueprint, order })
@@ -44,7 +44,7 @@ function offstageHeat(left, right, round, index) {
     a = shoppingList(left, cap),
     b = shoppingList(right, cap)
   for (let leg = 0; ; leg++) {
-    const m = createMatch(a, b, 5911 + round * 239 + index * 53 + leg)
+    const m = createMatch(a, b, 5911 + round * 239 + index * 53 + leg, PIT_RULES)
     const events = []
     while (m.winner === null) {
       step(m)

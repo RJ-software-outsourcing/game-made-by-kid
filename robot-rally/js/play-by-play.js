@@ -17,6 +17,11 @@ const topics = {
   combo: 'Combo', rest: 'Charge', bubble: 'Launch', beam: 'Beam', beamFire: 'Fire', dash: 'Dash', dodge: 'Step'
 }
 
+const contactTraits = {
+  glove: ['Power', 'Quick'], hammer: ['Power', 'Quick'], laserHit: ['Aim','Reach'],
+  pop: ['Aim','Reach','Power'], evaded: ['Speed'], corner: ['Battery']
+}
+
 // The second presenter heard a specific action. Only intervening events can
 // answer it. A shot verdict must match the exact projectile that was called.
 function responseTo(call, events, robots) {
@@ -192,7 +197,7 @@ export class PlayByPlay {
     return { subject: side, kind }
   }
 
-  compareStats(match, leader) {
+  compareStats(match, leader, traits) {
     if (leader === null || !(match.rules >= CORNER_RULES)) return null
     const p = match.robots[leader], q = match.robots[1 - leader]
     const mine = this.events.filter(e => e.side === leader)
@@ -216,7 +221,7 @@ export class PlayByPlay {
       ['Reach', p.s.tool.reach > q.s.tool.reach && theirs.some(e => e.short) && mine.some(e => e.travel >= 1.55 && e.clean)]
     ]
     const side = leader === 0 ? 'Home' : 'Away'
-    const choices = evidence.filter(([, observed]) => observed).map(([name]) => 'reply' + side + name)
+    const choices = evidence.filter(([name, observed]) => observed && (!traits || traits.includes(name))).map(([name]) => 'reply' + side + name)
     choices.sort((a, b) => (this.used.get(a) ?? -100) - (this.used.get(b) ?? -100))
     return choices.find(kind => match.time - (this.used.get(kind) ?? -100) > 16) || null
   }
@@ -296,11 +301,11 @@ export class PlayByPlay {
       // Answer a named contact with something both robots actually showed.
       // A useful comparison is still true when the health bars are level.
       const earnedVerdict = kind !== 'reply' + topics[previous.kind]
-      if (!earnedVerdict && ['flank','pop','glove','hammer','laserHit','guard','counter','evaded','corner'].includes(previous.kind)
-          && time - (this.lastTraitReply ?? -100) >= 6) {
-        for (const side of [previous.side, 1 - previous.side]) {
-          const stat = this.compareStats(match, side)
-          if (!stat) continue
+      const traits = contactTraits[previous.kind]
+      if (!earnedVerdict && traits && time - (this.lastTraitReply ?? -100) >= 6) {
+        const side = previous.kind === 'corner' ? 1 - previous.side : previous.side
+        const stat = this.compareStats(match, side, traits)
+        if (stat) {
           this.used.set(stat, time)
           this.lastTraitReply = time
           return this.take(stat, { ...previous, side, subject: this.names[side] }, { replyTo: previous.kind })
@@ -310,9 +315,15 @@ export class PlayByPlay {
     }
     // Give an observed match-up a turn even in a busy exchange, after the
     // previous analyst has finished. Check the lead again before the reply.
-    if (leader !== null && (time - this.stableSince >= .28 || Math.abs(gap) > .12) && time - this.scoreTime >= (this.scoreTime === 0 ? 3.6 : 7)) {
-      const stat = this.compareStats(match, leader)
-      if (stat) return this.callLead(time, leader, stat)
+    if ((leader === null || time - this.stableSince >= .28 || Math.abs(gap) > .12) &&
+        time - this.scoreTime >= (this.scoreTime === 0 ? 3.6 : 7)) {
+      // The trailing bot can still have the faster wheels or the tougher
+      // armor. Ask about that observed play even while its health bar is lower.
+      const first = leader ?? (gap >= 0 ? 0 : 1)
+      for (const side of [first, 1 - first]) {
+        const stat = this.compareStats(match, side)
+        if (stat) return this.callLead(time, side, stat)
+      }
     }
     if (this.play?.until >= time) {
       const play = this.play
@@ -346,7 +357,7 @@ export class PlayByPlay {
     this.scoreTime = time
     this.scoreFollow = true
     this.next = time + 1.65
-    return { kind: 'lead', subject: this.names[leader], side: leader, names: this.names }
+    return { kind: 'lead', question: stat?.replace(/^reply(?:Home|Away)/, 'ask'), subject: this.names[leader], side: leader, names: this.names }
   }
 
   take(kind, play, extra) {

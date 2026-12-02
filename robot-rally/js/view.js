@@ -499,13 +499,13 @@ export class View {
       else this.player = createRobot(build, this.paintColor)
       this.playerKey = playerKey
     }
-    if (this.round !== round) {
+    if (this.round?.build !== round.build || this.round.color !== round.color) {
       this.enemy?.dispose()
       this.enemy = createRobot(round.build, round.color)
-      this.round = round
       this.portraitDirty = true
       this.resizePending = true
     }
+    this.round = round
     this.player.setFinishMaterial(this.quality >= 0.85 ? this.workshopFinish : this.arenaFinish)
     this.enemy.setFinishMaterial(this.workshopFinish)
     this.shop.add(this.player.group)
@@ -600,6 +600,7 @@ export class View {
     this.mode = 'arena'
     this.clearTouches()
     this.frozen = false
+    this.titleOpening = false
     this.victoryTime = 0
     this.fallFloor = null
     this.landed = false
@@ -631,6 +632,11 @@ export class View {
     if (this.toolRange) this.toolRange.mesh.visible = false
     this.cameraSnap = true
     this.prepareArena()
+    const scale = match.robots[0].ringScale ?? 1
+    for (const set of [this.floor.group, this.audience.group, this.hall.group, this.batteryStations.mesh])
+      set.scale.set(scale, 1, scale)
+    this.player.clearScars()
+    this.enemy.clearScars()
     this.hall.resetShow()
     this.scuffs.clear()
     this.weaponEffects.clear()
@@ -671,6 +677,8 @@ export class View {
     this.leanShadows = false
   }
   exit(build, round, champion) {
+    this.player?.clearScars()
+    this.enemy?.clearScars()
     this.replayPaused = false
     this.releaseArenaModels()
     this.work.prepend(this.host)
@@ -735,6 +743,7 @@ export class View {
     if (e.kind === 'wave') this.weaponEffects.wave(e, this.match.time)
     if (e.flight) this.weaponEffects.arrive(e, this.match.time, !this.reduced)
     if (e.kind !== 'hit' && e.kind !== 'guard') return
+    if (e.kind === 'hit') (e.side ? this.player : this.enemy).scar(e.heading, e.damage)
     if (this.reduced) return
     if (e.flanking || e.reply > 0 || e.damage >= 15) this.hall.impactRails(this.match.time)
     this.cheer = e.kind === 'guard' || e.flanking ? 1 : 0.52
@@ -951,7 +960,7 @@ export class View {
     const m = this.match,
       [a, b] = m.robots
     if (m.winner !== null && !this.replayPaused) this.victoryTime += dt
-    this.hall.updateShow(m.time, m.winner === 0 ? this.victoryTime : -1, this.reduced, this.quality < 0.75)
+    this.hall.updateShow(m.time, this.titleOpening && this.openingTime > 0 ? 4.2 - this.openingTime : m.winner === 0 ? this.victoryTime : -1, this.reduced, this.quality < 0.75)
     if (m.winner !== null && this.victoryTime <= dt && this.cam === 4 && !this.replayPaused) {
       this.cam = 0
       this.cameraSnap = true
@@ -1008,6 +1017,7 @@ export class View {
         pose = p.previousPose
       const strike = T.MathUtils.lerp(pose.attack, p.attack, alpha)
       const charge = T.MathUtils.lerp(pose.charge, p.charge, alpha)
+      const wind = charge > 0 ? 1 - T.MathUtils.clamp(charge / (p.windupDuration || .26), 0, 1) : 0
       let fire = Math.min(1, strike * 1.27),
         toolContact = null
       if (weaponKind(p.build.weapon) < 2) {
@@ -1016,7 +1026,7 @@ export class View {
           this.reachPreview.kind = opponent.guard ? 'guard' : 'hit'
           contactPoint(p, opponent, this.reachPreview, p.windingHand)
           toolContact = this.palmTarget.set(this.reachPreview.x, this.reachPreview.y, this.reachPreview.z)
-          fire = Math.max(fire, 0.63 * (1 - T.MathUtils.smoothstep(charge, 0, 0.14)))
+          fire = Math.max(fire, T.MathUtils.smoothstep(wind, .56, 1))
         } else if (fire > 0) toolContact = this.palmTarget.set(p.palmX, p.palmY, p.palmZ)
       }
       this.toolAim.set(opponent.x, bodyImpactHeight(opponent.build, !!opponent.s.cornerBattery), opponent.z)
@@ -1050,7 +1060,7 @@ export class View {
         hitFront: Math.cos(impactAngle),
         hitSide: Math.sin(impactAngle),
         guard: T.MathUtils.lerp(p.previousPose.guard, p.guard, alpha) * (1 - celebrate),
-        windup: (1 - celebrate) * Math.min(1, charge * 4),
+        windup: (1 - celebrate) * Math.sin(Math.PI * wind),
         win: p.win * celebrate,
         hand: p.hand,
         windingHand: p.windingHand,
@@ -1128,7 +1138,7 @@ export class View {
     } else if (this.cam === 2 && this.showRoutes) {
       const height = Math.max(
         13.0,
-        9.0 / (2 * Math.tan(T.MathUtils.degToRad(41 / 2)) * this.arenaCam.aspect * 0.91)
+        9.0 * (a.ringScale ?? 1) / (2 * Math.tan(T.MathUtils.degToRad(41 / 2)) * this.arenaCam.aspect * 0.91)
       )
       this.nextTarget.set(0, 0.08, 0)
       this.nextCamera.set(0.02, height, 1.1)

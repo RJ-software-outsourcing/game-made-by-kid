@@ -16,7 +16,7 @@ function nextGate(p, other, intent, time) {
   if (time >= (p.nextCross ?? crossAfter)) {
     // Break a close orbit and change ends. One bot goes to open floor and the
     // other has to turn, give chase, or use the range of its tool.
-    const radius = strategy === 2 ? 2.27 : 2.82
+    const radius = (strategy === 2 ? 2.27 : 2.82) * (p.ringScale ?? 1)
     const out = Math.hypot(p.x, p.z) > 0.34 ? Math.atan2(p.z, p.x) : bearing
     const side = strategy === 3 && lap % 2 ? -1 : 1
     let best = -Infinity
@@ -80,7 +80,8 @@ function nextGate(p, other, intent, time) {
   const idealX = other.x + Math.cos(bearing + angle) * gap
   const idealZ = other.z + Math.sin(bearing + angle) * gap
   let best = -Infinity
-  for (const radius of [1.14, 2.05, 2.83]) {
+  for (const lane of [1.14, 2.05, 2.83]) {
+    const radius = lane * (p.ringScale ?? 1)
     for (let k = 0; k < 12; k++) {
       const a = bearing + (direction * TAU * k) / 12
       const x = Math.cos(a) * radius,

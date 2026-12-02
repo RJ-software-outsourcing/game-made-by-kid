@@ -14,7 +14,7 @@ import {
   parts,
   validBuild
 } from '../js/catalog.js'
-import { createMatch, step, STEP, TIME_LIMIT, roundSeed, rivalBuild, MATCH_RULES, ENDURANCE_RULES, REFILL_RULES, ORIGINAL_REFILL_RULES, clockLeft } from '../js/match.js'
+import { createMatch, step, STEP, TIME_LIMIT, roundSeed, rivalBuild, MATCH_RULES, PIT_RULES, ENDURANCE_RULES, REFILL_RULES, ORIGINAL_REFILL_RULES, clockLeft } from '../js/match.js'
 import { driveState, pitPhase, swapProgress } from '../js/drive.js'
 import { stats } from '../js/catalog.js'
 import { wheelState, rollWheels } from '../js/wheel-motion.js'
@@ -27,13 +27,13 @@ import { draw as tournamentDraw } from '../js/tournament-draw.js'
 import { checkpoint, interruptedTick, raceResume } from '../js/checkpoint.js'
 import { freshCup, readCup, saveCup, saveAudio } from '../js/progress.js'
 
-function duel(build, n) {
+function duel(build, n, rules = MATCH_RULES) {
   const r = rounds[n],
-    m = createMatch(build, r.build, 197 + n * 101)
+    m = createMatch(build, r.build, 197 + n * 101, rules)
   while (m.winner === null) {
     step(m)
     for (const p of m.robots) {
-      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z) && Math.hypot(p.x, p.z) < 3.081)
+      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z) && Math.hypot(p.x, p.z) < 3.081 * p.ringScale)
       assert.ok(p.energy >= 0 && p.energy <= p.s.capacity)
       assert.ok(p.hp >= 0 && p.hp <= p.s.hp)
     }
@@ -41,6 +41,8 @@ function duel(build, n) {
   }
   return m
 }
+const archivedDuel = (build, stage) => duel(build, stage, PIT_RULES)
+
 test('every opponent uses a legal shop build with the same spending cap', () => {
   assert.equal(slots.length, 6)
   for (const s of slots) {
@@ -53,13 +55,13 @@ test('every opponent uses a legal shop build with the same spending cap', () => 
   })
 })
 test('the opening scout clue changes a losing build into a winning one', () => {
-  assert.equal(duel(bareBuild(), 0).winner, 1)
+  assert.equal(archivedDuel(bareBuild(), 0).winner, 1)
   const flank = { ...bareBuild(0), motor: 0, weapon: 0, mode: 1 },
-    m = duel(flank, 0)
+    m = archivedDuel(flank, 0)
   assert.equal(m.winner, 0)
   assert.ok(m.robots[0].flanks > 0)
-  assert.equal(duel({ ...flank, mode: 0 }, 0).winner, 1)
-  assert.deepEqual(m, duel(flank, 0))
+  assert.equal(archivedDuel({ ...flank, mode: 0 }, 0).winner, 1)
+  assert.deepEqual(m, archivedDuel(flank, 0))
 })
 test('the whole cup has affordable winning builds and every match terminates', () => {
   const builds = [
@@ -70,8 +72,8 @@ test('the whole cup has affordable winning builds and every match terminates', (
   ]
   for (const [i, b] of builds.entries()) {
     assert.ok(validBuild(b, rounds[i].budget))
-    assert.equal(duel(b, i).winner, 0)
-    assert.ok(duel(b, i).time <= 36)
+    assert.equal(archivedDuel(b, i).winner, 0)
+    assert.ok(archivedDuel(b, i).time <= 36)
   }
 })
 test('a draw at simultaneous zero stamina never advances a robot', () => {
@@ -108,7 +110,7 @@ test('an interrupted old Pulse Bell bout finishes as saved, and new refills wait
   while (resumed.winner === null) step(resumed)
   assert.equal(resumed.robots[0].rests, 63)
   assert.equal(resumed.tick, 627)
-  const modern = race(MATCH_RULES)
+  const modern = race(PIT_RULES)
   let completed = 0
   while (modern.winner === null) {
     const previousEnergy = modern.robots[0].energy
@@ -168,9 +170,12 @@ test('invalid, overspent and inaccessible saves safely start a fresh cup', () =>
     JSON.stringify({ ...cup, round: 0, build: makeBuild(3, 3, 3, 3, 3, 3) })
   ]) {
     s.value = invalid
-    assert.deepEqual(readCup(s), freshCup())
+    const reset = readCup(s)
+    assert.ok(reset.draw >= 1 && reset.draw <= 1296)
+    assert.deepEqual(reset, freshCup(reset.draw))
   }
-  assert.deepEqual(readCup(undefined), freshCup())
+  const unavailable = readCup(undefined)
+  assert.deepEqual(unavailable, freshCup(unavailable.draw))
   assert.equal(saveCup(undefined, cup), false)
   assert.equal(cost(starter), 84)
 })
@@ -337,11 +342,11 @@ test('a push needs its full power cost before the robot can start it', () => {
   }
 })
 test('the report compares changes only between attempts against the same opponent', () => {
-  const first = attemptSummary(duel(starter, 0), 0)
+  const first = attemptSummary(archivedDuel(starter, 0), 0)
   assert.equal(compareAttempts(null, first, 'Buckler'), '')
   assert.match(compareAttempts(first, first, 'Buckler'), /Same parts, same result/)
   assert.equal(compareAttempts(first, { ...first, stage: 1 }, 'Whirl'), '')
-  const second = attemptSummary(duel({ ...starter, brain: 1 }, 0), 0)
+  const second = attemptSummary(archivedDuel({ ...starter, brain: 1 }, 0), 0)
   assert.match(compareAttempts(first, second, 'Buckler'), /With Beat Timer, (Buckler|your bot) finished with/)
 })
 
@@ -432,9 +437,9 @@ test('sound, a workshop receipt and a concurrent match record keep separate chan
 })
 
 test('reopened bout records reproduce the saved score without changing the current cup', () => {
-  const first = attemptSummary(duel(bareBuild(), 0), 0)
+  const first = attemptSummary(archivedDuel(bareBuild(), 0), 0)
   assert.equal(recordedHighlight(first, 0).final.winner, 1)
-  const m = duel({ ...bareBuild(0), motor: 0, weapon: 0, mode: 1 }, 0),
+  const m = archivedDuel({ ...bareBuild(0), motor: 0, weapon: 0, mode: 1 }, 0),
     me = m.robots[0]
   const win = { build: me.build, rules: m.rules, blocks: me.blocks, hits: me.hits, flanks: me.flanks, tick: m.tick }
   const before = structuredClone(win)
@@ -448,11 +453,11 @@ test('reopened bout records reproduce the saved score without changing the curre
 
 test('a semifinal counter build can solve the championship by changing its approach and wheels', () => {
   const semifinal = { ...makeBuild(0, 2, 1, 0, 3, 3, 1, 3), mode: 2 }
-  assert.equal(duel(semifinal, 2).winner, 0)
-  assert.notEqual(duel(semifinal, 3).winner, 0)
+  assert.equal(archivedDuel(semifinal, 2).winner, 0)
+  assert.notEqual(archivedDuel(semifinal, 3).winner, 0)
   const final = { ...semifinal, mode: 0, motor: 2 }
   assert.ok(validBuild(final, rounds[3].budget))
-  assert.equal(duel(final, 3).winner, 0)
+  assert.equal(archivedDuel(final, 3).winner, 0)
 })
 
 test('drive wheels roll backwards on retreat and turn independently on a flank', () => {
@@ -716,7 +721,7 @@ test('new finals share Goldcap’s purse and unfinished original cups keep their
   const bought = checkout(sold.cup, (build, budget) => buyPart(build, 'weapon', 3, budget))
   assert.ok(bought.applied)
   assert.equal(cupRound(readCup(store)).budget, 235)
-  const match = createMatch(bought.cup.build, rounds[3].build, roundSeed(3))
+  const match = createMatch(bought.cup.build, cupRound(bought.cup).build, roundSeed(3))
   step(match)
   checkpoint(store, bought.cup, match)
   assert.equal(interruptedTick(store, bought.cup), 1)
@@ -864,7 +869,7 @@ test('each range sells six increasing hit strengths and melee pays for its short
 test('the losing corner names the rival, measures open hits and points to an upgrade the bot can fit', async () => {
   const { cornerLesson } = await import('../js/coach.js')
   const build = { chassis: 3, brain: 2, motor: 1, cell: 2, shell: 2, lens: 0, weapon: 3, mode: 2 }
-  const m = duel(build, 1)
+  const m = archivedDuel(build, 1)
   assert.equal(m.winner, 1)
   assert.equal(m.robots[1].openHits, 6)
   const lesson = cornerLesson(m, 'Knuckle', 'Whirl')

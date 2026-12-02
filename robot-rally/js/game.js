@@ -1,9 +1,10 @@
+import { newCupDraw } from './cup-draw.js'
 import {
   slots,
   weaponRange,
   parts,
   rounds,
-  cupRound,
+  cupRound, scoutPlan, ability,
   frames,
   guideReading,
   modes,
@@ -56,7 +57,7 @@ import { partShelf, previewStats, wallet } from './equipment.js'
 import { paints, paintById } from './palette.js'
 
 import { findPitTip } from './pit-tip.js'
-import { cornerLesson, coachingTip, attemptSummary, compareAttempts } from './coach.js'
+import { cornerLesson, roundDebrief, coachingTip, attemptSummary, compareAttempts } from './coach.js'
 import { explainMoment, findMatchMoment, replayMoment } from './replay.js'
 import { ReplayTrails } from './replay-trails.js'
 import { draw as tournamentDraw } from './tournament-draw.js'
@@ -216,7 +217,7 @@ function draw() {
     $('cup-draw').innerHTML = '<div class="bout-card"><i>' + marks('flag', 28) +
       '</i><div><small>Your fight style</small><b>' + modes[b.mode].name + '</b></div>' +
       '<button data-nav="tactics" class="soft">Change</button></div>' +
-      btn('bracket', marks('trophy') + ' See bracket')
+      planCard(b,r) + btn('bracket', marks('trophy') + ' See bracket')
   }
   $('battle-start').innerHTML = cup.champion
     ? 'Winner’s podium ' + marks('trophy')
@@ -268,7 +269,7 @@ function drawBay(b) {
     const reading = readPart(slot, choice, cup.build[slot])
     if (spoken && reading !== spoken) silenceVoice()
     spoken = reading
-    html = partShelf(cup.build, shelf, choice, bank, true, enamel[0])
+    html = partShelf(cup.build, shelf, choice, bank, true, enamel[0]) + planCard(b,round())
   } else if (mode === 'body') {
     const order = [3, 0, 1, 2, 4, 5]
     spoken = guideReading('body', b.chassis)
@@ -423,18 +424,36 @@ function closeModal() {
   }
   hide()
 }
+function planCard(b, r, detail = false) {
+  const plan = scoutPlan(b, r, cup.round)
+  if (!plan) return ''
+  const rows = (ids, met, low) => ids.map(id => {
+    const goal = low ? Math.max(56, ability(r.build,id) + 12) : ability(r.build,id) - 10
+    return '<div class="plan-goal"><b>' + (met.includes(id) ? '✓ ' : '') +
+      slots.find(s => s.id === id).stat + '</b><span>Them ' + ability(r.build,id) + ' · You ' + ability(b,id) + ' · Goal ' + goal + '</span></div>'
+  }).join('')
+  const total = Math.min(plan.leads.length,plan.need) + Math.min(plan.covered.length,plan.cover)
+  const label = plan.ready ? '✓ Fight plan ready' : 'Fight plan · ' + total + ' of ' + (plan.need + plan.cover)
+  return detail ? '<section class="fight-plan"><h3>' + label + '</h3><p>' + r.hint +
+    ' Finish the plan for 55% more damage on hits that get past the shield.</p><strong>Their low stats · beat ' +
+    plan.need + '</strong>' + rows(r.weak,plan.leads,true) + '<strong>Their strong stats' +
+    (plan.cover ? ' · keep up in ' + plan.cover : '') + '</strong>' +
+    (plan.cover ? rows(r.strong,plan.covered,false) : r.strong.map(id => slots.find(s => s.id === id).stat).join(', ')) +
+    '</section>' : '<button class="plan-link" data-act="scout">' + label + ' ›</button>'
+}
 function scout() {
   const r = round()
-  spoken = r.rival + '. ' + r.habit + ' ' + r.hint
+  const statNames = ids => ids.map(id => slots.find(s => s.id === id).stat).join(', ')
+  spoken = r.rival + '. ' + r.habit + ' ' + r.hint + (r.weak ?
+    ' Low stats: ' + statNames(r.weak) + '. Strong stats: ' + statNames(r.strong) + '.' : '')
   show(
     'scout',
     'RIVAL SCOUT',
     r.rival,
     '<p class="copy">' +
       r.habit +
-      ' ' +
-      r.hint +
-      '</p><div class="spec-row"><span>Fight style</span><b>' + modes[r.build.mode].name + '</b></div><div class="scout-list">' +
+      (r.weak ? '' : ' ' + r.hint) +
+      '</p>' + planCard(preview(),r,true) + '<div class="spec-row"><span>Fight style</span><b>' + modes[r.build.mode].name + '</b></div><div class="scout-list">' +
       slots
         .map(
           (s) =>
@@ -474,16 +493,16 @@ function cupMap() {
       stops +
       '</div><p class="copy">Win to move up and earn a bigger budget. You can try each rival again.</p>' +
       '<div class="modal-row">' +
-      btn('bracket', 'All matches') +
+      btn('bracket', 'All matches') + btn('restart-cup', 'New cup') +
       btn('close', 'Back to garage', 'dark-action') +
       '</div>'
   )
 }
 function winningBuild(stage) {
-  const r = rounds[stage],
+  const r = cupRound(cup, stage),
     record = cup.wins[stage]
   if (!record) return cupMap()
-  const best = cheapestWin(disk, stage, cupRound(cup, stage).budget)
+  const best = cheapestWin(disk, stage, r.budget, cup.draw)
   const detail = slots
     .map(
       (s) =>
@@ -553,7 +572,7 @@ function bracketScreen() {
     'bracket',
     'ROUND ' + (cup.round + 1) + ' OF 4 · ' + round().stage.toUpperCase(),
     'Tournament Bracket',
-    bracketTree() +
+    planCard(cup.build,round()) + bracketTree() +
       '<div class="bracket-start"><b>' +
       escapeText(ringName(cup.build, round().rival)) +
       ' vs ' +
@@ -571,7 +590,7 @@ function help() {
   const steps = [
     'Pick a <b>body</b>. Read what it does well and what is hard for it.',
     'Pick a free <b>fight style</b>. It tells your bot when to move, hit and block.',
-    'Buy <b>parts</b> with coins. One coin adds one point. Trading gives your old coins back.',
+    'Scout the rival. Pick <b>parts</b> to reach the goals. A finished plan makes clear hits stronger.',
     'Tap <b>Fight</b> and watch. Tap <b>Paths</b> to see where your bot goes.',
     'Gold shows battery charge. An empty bot goes to its corner for a new pack. It cannot hit or block until the swap is done.',
     'Win four rounds to take the cup!'
@@ -624,6 +643,7 @@ function beginCheck() {
   fightLog.reset(['Test bot', round().rival])
   $('garage').hidden = true
   $('battle').hidden = false
+  $('title-bout').hidden = true
   $('countdown').hidden = true
   $('camera').disabled = $('tactics').disabled = true
   $('pause').setAttribute('aria-label', 'Stop device check')
@@ -698,7 +718,7 @@ function practiceResult() {
     newPart = partFor(id, practice.build[id]).name
   const same = oldPart === newPart
   const seen = trialScore(match, practice.run)
-  const other = same ? seen : openingScore(practice.candidate ? practice.fitted : practice.build, matchStage)
+  const other = same ? seen : openingScore(practice.candidate ? practice.fitted : practice.build, matchStage, match.robots[1].build)
   const [before, after] = practice.candidate ? [other, seen] : [seen, other]
   const pair = practice.secondSlot
   const rows = trialDetail(pair ? 'pair' : id, before, after)
@@ -790,7 +810,7 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   practice = trial
   matchStage = asReplay ? savedResult.stage : cup.round
   const rules = asReplay ? savedResult.rules : resumed?.rules
-  const r = { ...rounds[matchStage], build: rivalBuild(matchStage, rules) },
+  const r = { ...cupRound(cup, matchStage), build: rivalBuild(matchStage, rules, cup.draw) },
     b = trial
       ? trial.candidate
         ? trial.build
@@ -808,13 +828,17 @@ function startRace(resumed = null, asReplay = false, trial = null) {
     trial.run = trialRun()
     sampleRoute(match, trial.run)
   }
-  countdown = trial ? 0.55 : resumed?.tick ? 0 : 2.3
+  const finalOpening = !trial && !resumed?.tick && matchStage === 3
+  countdown = trial ? 0.55 : resumed?.tick ? 0 : finalOpening ? 4.2 : 2.3
+  $('title-bout').hidden = !finalOpening
+  $('title-bout').querySelector('span').textContent = ringName(b, r.rival) + '  vs  ' + r.rival
+  audio.startRound(finalOpening)
   accumulator = 0
   resultTimer = 0
   paused = false
   $('garage').hidden = true
   $('battle').hidden = false
-  $('countdown').hidden = !countdown
+  $('countdown').hidden = !countdown || finalOpening
   text('countdown', 'Ready?')
   fightLog.reset([ringName(b, r.rival), r.rival], match.rules)
   delete $('battle').dataset.finish
@@ -822,6 +846,7 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   board.reset(r.rival, ringName(b, r.rival))
   board.update(match)
   view.enter(match)
+  view.titleOpening = finalOpening
   view.openingTime = trial ? 0 : countdown
   camera(cameras[0])
   setPaths(!!trial, true)
@@ -883,6 +908,7 @@ function startHighlight() {
   view.ringsideYaw = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2 + 0.14
   camera(cameras[0])
   setPaths(false, true)
+  $('title-bout').hidden = true
   $('countdown').hidden = true
   $('practice-label').hidden = false
   text('practice-label', 'Key move · Half speed')
@@ -937,7 +963,8 @@ function frame(dt) {
     countdown = Math.max(0, countdown - dt)
     if (view.openingTime) view.openingTime = countdown
     text('countdown', countdown > 1.35 ? 'Ready?' : countdown > 0.55 ? 'Set…' : 'Go!')
-    $('countdown').hidden = !countdown
+    if (countdown <= 1.05) $('title-bout').hidden = true
+    $('countdown').hidden = !countdown || !$('title-bout').hidden
     return
   }
   accumulator += dt * fightPace(match.rules) * (highlight ? 0.5 : 1)
@@ -993,7 +1020,7 @@ function finishBout() {
 function recordResult() {
   const [a, b] = match.robots,
     r = cupRound(cup, matchStage)
-  const report = attemptSummary(match, matchStage)
+  const report = attemptSummary(match, matchStage, cup.draw)
   savedResult = {
     stage: matchStage,
     rules: match.rules,
@@ -1004,10 +1031,11 @@ function recordResult() {
   }
   recovery.save(cup, null)
   if (match.winner === 0) {
-    rememberWin(disk, matchStage, cup.edition, a.build, r.budget, match.rules)
+    rememberWin(disk, matchStage, cup.edition, a.build, r.budget, match.rules, cup.draw)
     cup.wins[matchStage] = {
       paint: match.paint,
       rules: match.rules,
+      draw: cup.draw,
       build: { ...a.build },
       hits: a.hits,
       blocks: a.blocks,
@@ -1038,7 +1066,7 @@ function recordResult() {
 function resultScreen() {
   paused = true
   view.freeze(true)
-  const r = rounds[matchStage],
+  const r = cupRound(cup, matchStage),
     a = match.robots[0],
     won = match.winner === 0
   const ownName = ringName(a.build, r.rival)
@@ -1056,14 +1084,17 @@ function resultScreen() {
       : 'Next up is ' + round().rival + '. You can now spend ' + round().budget + ' coins.'
     : advice.why
   const lesson = won ? (savedResult.change || savedResult.tip) : advice.next
-  spoken = [title, note, lesson].filter(Boolean).join(' ').replaceAll(' → ', ' to ')
+  const debrief = roundDebrief(match, [ownName,r.rival])
+  const extra = debrief.startsWith(note) ? '' : note
+  spoken = [title, debrief, extra, lesson].filter(Boolean).join(' ').replaceAll(' → ', ' to ')
   show(
     'result',
     r.stage.toUpperCase(),
     title,
-    (won ? '<p class="copy">' + escapeText(note) + '</p>' :
-      '<div class="corner-lesson"><strong>' + (match.winner === 2 ? 'What happened' : 'How ' + escapeText(r.rival) + ' won') +
-      '</strong><p>' + escapeText(note) + '</p><strong>Try next · ' + slots.find(item => item.id === advice.stat).stat +
+    (debrief ? '<div class="corner-lesson"><strong>What made the difference?</strong><p>' +
+      escapeText(debrief) + '</p></div>' : '') + (won ? '<p class="copy">' + escapeText(note) + '</p>' :
+      '<div class="corner-lesson">' + (extra ? '<strong>' + (match.winner === 2 ? 'What happened' : 'How ' + escapeText(r.rival) + ' won') +
+      '</strong><p>' + escapeText(extra) + '</p>' : '') + '<strong>Try next · ' + slots.find(item => item.id === advice.stat).stat +
       '</strong><p>' + escapeText(lesson) + '</p></div>') +
       finishPanel(match, [ownName, r.rival]) +
       (won && lesson ? '<p class="small">' + escapeText(lesson) + '</p>' : '') +
@@ -1270,9 +1301,13 @@ function runAction(act) {
   if (act === 'enter-ring') return startRace()
   if (act === 'bracket') return bracketScreen()
   if (act === 'cup') return cupMap()
+  if (act === 'scout') return scout()
   if (act === 'scout-parts') {
     hide()
-    return round().focus === 'tactics' ? changeMode('tactics') : changeMode('pick', round().focus)
+    const r = round(), plan = scoutPlan(preview(),r,cup.round)
+    const focus = plan && plan.leads.length < plan.need ? r.weak.find(id => !plan.leads.includes(id)) :
+      plan && plan.covered.length < plan.cover ? r.strong.find(id => !plan.covered.includes(id)) : r.focus
+    return focus === 'tactics' ? changeMode('tactics') : changeMode('pick', focus)
   }
   if (act === 'resume') return resumePlay()
   if (act === 'leave') {
@@ -1315,12 +1350,17 @@ function runAction(act) {
     offer = null
     return bracketScreen()
   }
-  if (act === 'new-cup' && cup.champion) {
+  if (act === 'restart-cup') return show('restart', 'BOLT CUP', 'Start a new cup?',
+    '<p class="copy">Start at round one with new rivals and a fresh wallet.</p><div class="modal-row">' +
+    btn('cup','Keep playing') + btn('new-cup','Start new cup','primary') + '</div>')
+  if (act === 'new-cup' && (cup.champion || modal === 'restart')) {
+    offer = null
+    recovery.save(cup,null)
     if (match) backToGarage()
     const edition = cup.edition + 1
     const oldStyle = cup.build.mode, oldBody = cup.build.chassis,
       oldName = cup.build.name
-    cup = { ...freshCup(), edition, muted: cup.muted, voice: cup.voice, announcer: cup.announcer }
+    cup = { ...freshCup(newCupDraw(cup.draw)), edition, muted: cup.muted, voice: cup.voice, announcer: cup.announcer }
     cup.build.chassis = oldBody
     cup.build.mode = oldStyle
     if (oldName) cup.build.name = oldName

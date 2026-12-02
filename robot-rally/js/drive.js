@@ -86,6 +86,7 @@ export function tickDrive(p, seconds, canStart) {
   if (canStart) {
     p.energy -= p.pushCost
     p.charge = drive.windup / p.s.tempo
+    p.windupDuration = p.charge
   }
   return false
 }

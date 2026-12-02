@@ -27,7 +27,7 @@ function parse(raw) {
 function tickFor(data, cup, allowWorkshopChanges = false) {
   if (!data || cup.champion || data.edition !== cup.edition || data.round !== cup.round) return null
   if (!supportedRules(data.rules) || data.seed !== roundSeed(cup.round)) return null
-  const rival = rivalBuild(cup.round, data.rules)
+  const rival = rivalBuild(cup.round, data.rules, cup.draw)
   if (!slots.every((s) => data.rival?.[s.id] === rival[s.id])) return null
   if ((data.rival?.chassis ?? 0) !== (rival.chassis ?? 0)) return null
   if (!Number.isSafeInteger(data.tick) || data.tick < 0 || data.tick > Math.ceil(TIME_LIMIT / STEP))

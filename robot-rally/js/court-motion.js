@@ -1,12 +1,13 @@
 import { guardHalfAngle } from './bumper-contact.js'
 
 const facingShield = (intent) => intent.guard && intent.aimError <= guardHalfAngle
+export const ringScale = 1.28
 export const drivingRadius = 3.08
 
 // Keep both drive bases on the floor. A pair pressed against the same
 // curved rail can slide along it while keeping its full contact distance.
 export function settleBots(pair, intents) {
-  const radius = drivingRadius
+  const radius = drivingRadius * (pair[0].ringScale ?? 1)
   for (const p of pair) {
     const length = Math.hypot(p.x, p.z)
     if (length > radius) {

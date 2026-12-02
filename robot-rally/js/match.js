@@ -1,11 +1,11 @@
 import { legacyStats, steelStats } from './legacy-stats.js'
 import { chooseLane } from './positioning.js'
-import { settleBots } from './court-motion.js'
+import { settleBots, ringScale } from './court-motion.js'
 import { driveManeuver, maneuverState } from './maneuvers.js'
 import { bubbleContact } from './bubble-motion.js'
 import { wheelState, rollWheels } from './wheel-motion.js'
 import { checkBattery, driveState, tickDrive, cornerX } from './drive.js'
-import { stats, enduranceStats, cornerStats, strikeForce, normalizeBuild, rounds, weaponKind } from './catalog.js'
+import { stats, pitStats, enduranceStats, cornerStats, strikeForce, normalizeBuild, scoutPlan, cupRound, rounds, weaponKind } from './catalog.js'
 import {
   guardHalfAngle,
   leadingHand,
@@ -25,7 +25,8 @@ export const STEEL_RULES = 12
 export const CORNER_RULES = 13
 export const ENDURANCE_RULES = 14
 export const PIT_RULES = 15
-export const MATCH_RULES = PIT_RULES
+export const SCOUT_RULES = 16
+export const MATCH_RULES = SCOUT_RULES
 // Keep fixed simulation ticks reproducible. Current bouts show three ticks
 // in the time older bouts showed four, including travel, shots and pit stops.
 export const fightPace = (rules = MATCH_RULES) => rules >= PIT_RULES ? .75 : 1
@@ -37,7 +38,8 @@ export function partsForRules(build, rules) {
     (build.weapon ?? 0) < (rules >= CORNER_RULES ? 8 : 4)
 }
 export const roundSeed = (stage) => 197 + stage * 101
-export function rivalBuild(stage, rules = MATCH_RULES) {
+export function rivalBuild(stage, rules = MATCH_RULES, draw = 0) {
+  if (draw && rules >= SCOUT_RULES) return cupRound({draw}, stage).build
   const build = rounds[stage].build
   if (rules < ENDURANCE_RULES && stage === 0) return { ...build, cell: 0, lens: 1 }
   if (rules < ENDURANCE_RULES && stage === 1) return { ...build, motor: 1, lens: 2, cell: rules < STEEL_RULES ? 2 : 0 }
@@ -55,11 +57,12 @@ function fighter(build, side, seed, rules) {
   build = normalizeBuild(build)
   const mode = rules < STEEL_RULES ? build.brain : build.mode
   const s = rules < STEEL_RULES ? legacyStats(build) : rules < CORNER_RULES ? steelStats(build, cornerStats(build)) : rules === CORNER_RULES ? cornerStats(build)
-    : rules === ENDURANCE_RULES ? enduranceStats(build) : stats(build)
+    : rules === ENDURANCE_RULES ? enduranceStats(build) : rules === PIT_RULES ? pitStats(build) : stats(build)
   return {
     ...driveState(build, s, rules === ORIGINAL_REFILL_RULES, mode),
     ...maneuverState(),
-    pitX: side * cornerX,
+    pitX: side * cornerX * (rules >= SCOUT_RULES ? ringScale : 1),
+    ringScale: rules >= SCOUT_RULES ? ringScale : 1,
     swapping: false,
     ...wheelState((-side * Math.PI) / 2),
     aimPhase: 0.45 + ((seed * 37) % 101) / 420,
@@ -106,7 +109,12 @@ function fighter(build, side, seed, rules) {
 }
 // Both robots plan from the same snapshot. Contacts land together, including double knockouts.
 export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
+  const stage = b.scoutStage
+  const opponent = rules >= SCOUT_RULES && Number.isInteger(stage)
+    ? cupRound({ draw: 1 + b.chassis * 6 ** stage }, stage) : null
+  const plan = opponent && scoutPlan(a, opponent, stage)
   return {
+    plan,
     rules,
     robots: [fighter(a, -1, seed, rules), fighter(b, 1, seed, rules)],
     time: 0,
@@ -259,8 +267,9 @@ export function step(m) {
     const force = strikeForce(p.build, p.s)
     const armor = weapon === 3 ? q.s.armor * 0.18 : q.s.armor
     const absorption = weapon === 1 || weapon === 3 ? 0.68 : 0.38
+    const opening = i === 0 && m.plan?.ready && !blocked
     const damage =
-      0.85 *
+      (opening ? 1.55 : 1) * 0.85 *
       force *
       p.s.tool.power *
       strength *
@@ -268,6 +277,7 @@ export function step(m) {
       (blocked ? absorption : 1) *
       (flanking ? 1.47 : 1)
     pending[1 - i] += damage
+    if (opening) p.planDamage = (p.planDamage || 0) + damage - damage / 1.55
     p.damage += damage
     p.hits++
     if (flanking) {

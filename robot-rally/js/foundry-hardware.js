@@ -472,6 +472,24 @@ export function assembleWeapon(p, id) {
   }
   // Two hydraulic rails carry the striking head. Each barrel keeps its
   // fixed heel while the chrome rod and its wiper follow the contact point.
+  // The wrist fork carries the axle. A toothed drive and crank rotate inside
+  // the fork as the ram travels, all in the same surface batch as the head.
+  for (const sign of [-1,1]) {
+    p.block([sign*.099,-.033,-.055],[.032,.155,.205],.012,iron,metal,[-.24,0,0])
+    p.cylinder([sign*.124,0,0],.047,.023,steel,'x',metal,8)
+  }
+  const gearStart = p.pieces.length
+  if (kind === 1) {
+    const side = .126
+    p.cylinder([side,0,0],.108,.03,copper,'x',metal,14)
+    for (let i = 0; i < 12; i++) {
+      const angle = i*Math.PI/6
+      p.block([side,Math.sin(angle)*.109,Math.cos(angle)*.109],[.035,.029,.035],0,
+        steel,metal,[-angle,0,0])
+    }
+    p.block([side+.023,0,.04],[.017,.025,.116],.005,black,metal)
+    p.cylinder([side+.038,0,.083],.021,.026,steel,'x',metal,8)
+  }
   const fixed = p.pieces.length
   const rails = []
   for (const side of [-1, 1]) {
@@ -496,6 +514,7 @@ export function assembleWeapon(p, id) {
   const geometry = p.geometry(),
     pos = geometry.attributes.position
   const delta = new Float32Array(pos.count * 3)
+  const crank = kind === 1 ? new Float32Array(pos.count * 3) : null
   let start = 0
   for (const [piece, count] of counts.entries()) {
     const rail = rails[piece - fixed]
@@ -504,10 +523,16 @@ export function assembleWeapon(p, id) {
         ? (rail.stage + T.MathUtils.clamp((pos.getZ(i) - rail.near) / (rail.far - rail.near), 0, 1)) / 3
         : Number(piece >= fixed + rails.length)
       delta[i * 3 + 2] = fraction * slideTravel[kind]
+      if (crank && piece >= gearStart && piece < fixed) {
+        const y = pos.getY(i), z = pos.getZ(i)
+        crank[i*3+1] = -.293*y - .707*z
+        crank[i*3+2] = .707*y - .293*z
+      }
     }
     start += count
   }
   geometry.morphAttributes.position = [new T.Float32BufferAttribute(delta, 3)]
+  if (crank) geometry.morphAttributes.position.push(new T.Float32BufferAttribute(crank,3))
   geometry.morphTargetsRelative = true
   geometry.computeBoundingSphere()
   return geometry
