@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from '../vendor/three.module.js'
+import { Raycaster, Vector3 } from '../vendor/three.module.js'
 import { bareBuild, cupRound, driveSlots, partFor, weaponKind } from '../js/catalog.js'
 import { SCOUT_RULES, createMatch, roundSeed, step } from '../js/match.js'
 import { altitude } from '../js/rival-styles.js'
@@ -97,5 +97,27 @@ test('independent rival silhouettes and player cannons point straight at real ta
         assert.ok(dir.dot(target.clone().sub(muzzle).normalize())>.999)
       } finally {bot.dispose()}
     }
+  }
+})
+
+test('fully fitted laser turrets clear their own armor through a full turn',()=>{
+  const ray=new Raycaster(), muzzle=new Vector3(), direction=new Vector3(), target=new Vector3()
+  for(let chassis=0;chassis<6;chassis++){
+    const bot=createRobot({...player,chassis,shell:4,brain:4,cell:4,motor:4,lens:3,weapon:3},'#b67a39',true)
+    try {
+      const hull=[...new Set(bot.shadowParts().map(piece=>piece.node))].filter(node=>node.name!=='Competition tool')
+      for(let step=0;step<32;step++) for(const y of [.23,.70,1.90]) for(const radius of [1.40,2.70]) {
+        const angle=step*Math.PI/16
+        target.set(radius*Math.sin(angle),y,radius*Math.cos(angle))
+        bot.update({toolAim:target,time:2.34,move:.6,guard:.8,fire:.6})
+        bot.group.updateMatrixWorld(true)
+        bot.getToolRay(muzzle,direction)
+        assert.ok(direction.dot(target.clone().sub(muzzle).normalize())>.999)
+        ray.set(muzzle,direction)
+        ray.near=.006
+        ray.far=muzzle.distanceTo(target)
+        assert.equal(ray.intersectObjects(hull,false).length,0)
+      }
+    } finally {bot.dispose()}
   }
 })

@@ -1,3 +1,4 @@
+import { aimCarriage, carriageRails } from './gun-carriage.js'
 import * as T from '../vendor/three.module.js'
 import { Parts } from './robot.js'
 import { finishes } from './metalwork.js'
@@ -168,6 +169,12 @@ export function createRivalRobot(build, style) {
     }
   }
   gun.position.set(shape==='hydra'||shape==='rex'||shape==='jester'?.36:0,.11,.48)
+  const carriage=new T.Group(), reach=.54
+  if(kind>=2) {
+    carriage.position.set(0,.20,.05)
+    body.add(carriage)
+    mount(carriage,'Breech carriage',carriageRails(p,reach))
+  }
   gun.scale.setScalar(.83)
   const weapon=mount(gun,'Rival weapon',assembleWeapon(p,build.weapon))
   const local=new T.Vector3(), world=new T.Vector3()
@@ -175,7 +182,7 @@ export function createRivalRobot(build, style) {
   for(const geo of cache.values()) geo.dispose()
   const getPartPosition=(id,out=new T.Vector3()) => {
     if(id==='chassis') return group.worldToLocal(body.localToWorld(out.set(0,.08,.12)))
-    if(id==='weapon') return group.worldToLocal(gun.localToWorld(out.set(0,0,toolReach[kind])))
+    if(id==='weapon') return group.worldToLocal(weapon.localToWorld(out.set(0,0,toolReach[kind])))
     return group.worldToLocal(head.localToWorld(out.set(0,id==='brain'?.32:.1,.22)))
   }
   function update({time=0,move=0,wheelLeft=0,look=0,toolAim,toolContact,fire=0,windup=0,hit=0,damage=0,wreck=0}={}) {
@@ -196,18 +203,26 @@ export function createRivalRobot(build, style) {
     for(const rotor of rotors) rotor.rotation.y=time*28
     const aim=kind<2?toolContact:toolAim
     gun.rotation.set(0,0,0)
+    if(kind>=2) {
+      aimCarriage(carriage,gun,reach,aim && body.worldToLocal(local.copy(aim)),look)
+      gun.scale.z=.83
+    }
     if(aim){
       body.worldToLocal(local.copy(aim)).sub(gun.position)
+      if(kind>=2) gun.scale.z=Math.max(.05,Math.min(.83,(local.length()-.018)/toolReach[kind]))
       gun.rotation.set(-Math.atan2(local.y,Math.hypot(local.x,local.z)),Math.atan2(local.x,local.z),0,'YXZ')
     } else if(kind===1) gun.rotation.x=-.45-.72*windup
     if(kind<2 && weapon.morphTargetInfluences) {
-      weapon.morphTargetInfluences[0]=Math.min(1,fire)
+      const travel=aim ? local.length()/.83-toolReach[kind] : slideTravel[kind]*.33
+      const reach=Math.max(0,Math.min(1,travel/slideTravel[kind]))
+      weapon.morphTargetInfluences[0]=reach*Math.min(1,fire)
+      weapon.position.z=Math.max(-toolReach[kind],Math.min(0,travel))*fire
       if(kind===1) weapon.morphTargetInfluences[1]=Math.min(1,windup+fire)
     }
   }
   return {group,update,getPartPosition,weaponAssembly:gun,shadowParts:()=>parts,
     getToolRay(origin,dir) {
-      gun.localToWorld(origin.set(0,0,toolReach[kind]+(kind<2?(weapon.morphTargetInfluences?.[0]||0)*slideTravel[kind]:0)))
+      weapon.localToWorld(origin.set(0,0,toolReach[kind]+(kind<2?(weapon.morphTargetInfluences?.[0]||0)*slideTravel[kind]:0)))
       dir.set(0,0,1).transformDirection(gun.matrixWorld)
     },
     lensView(origin,target,subject) {

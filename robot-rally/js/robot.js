@@ -1,3 +1,4 @@
+import { aimCarriage, carriageRails } from './gun-carriage.js'
 import { walkLeg, shoeProfile } from './stride.js'
 import { ImpactScars } from './impact-scars.js'
 import { forms, handPlan, wristStroke, foundryArm, assembleWeapon, slideTravel, foundryModule, roadWheel, undercarriage, toolReach } from './foundry-hardware.js'
@@ -484,6 +485,9 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   const toolAction = joint(toolMount, 'Tool head', 0, 0, 0)
   const toolMesh = makeMesh(toolAction, 'Competition tool', material)
   paintedMeshes.push(toolMesh)
+  const carriage = joint(chest,'Weapon turntable',0,0,0)
+  const rails = makeMesh(carriage,'Telescoping breech rails',material)
+  const carriageLength = () => chassis===0 ? .64 : walks(chassis) ? .51 : .46
   const surfaceMeshes = []
   group.traverse((node) => {
     if (node.isMesh) surfaceMeshes.push(node)
@@ -567,12 +571,13 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   // The offsets are measured in each part's existing joint space. Only changed
   // vertex ranges are uploaded during movement. A stationary inspection costs
   // the same draw count as the assembled model.
-  function positionToolSocket(slot, spring, spread) {
+  function positionToolSocket(slot, spring, spread, goal=null, yaw=0) {
     const hand = form.toolHand
     const socket = form.handSocket ?? [0.04, -0.363, 0.193]
     if (weaponKind(active.weapon) >= 2) {
       const high = walks(chassis)
-      toolMount.position.set(high ? .38 : 0, high ? .47 : .32, high ? .19 : .26)
+      carriage.position.set(high ? .09 : 0, high ? .46 : .35, 0)
+      aimCarriage(carriage,toolMount,carriageLength(),goal && chest.worldToLocal(toolSight.copy(goal)),yaw)
     } else if (hand && active.weapon >= 0) {
       const i = hand < 0 ? 0 : 1,
         arm = arms[i]
@@ -724,8 +729,10 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
           tier >= 0 ? assembleWeapon(p, tier) : p.geometry()
         )
         toolMesh.updateMorphTargets()
-        if (weaponKind(tier) >= 2) {
-          const x = walks(chassis) ? .38 : 0, y = walks(chassis) ? .47 : .32, z = walks(chassis) ? .19 : .26
+        carriage.visible = weaponKind(tier)>=2
+        replaceGeometry(rails,carriage.visible ? carriageRails(p,carriageLength()) : p.geometry())
+        if (carriage.visible) {
+          const x = walks(chassis) ? .09 : 0, y = walks(chassis) ? .46 : .35, z = 0
           p.cylinder([x,y-.10,z],.112,.18,graphite,'y',metal,14)
           p.cylinder([x,y-.025,z],.136,.052,steel,'y',metal,16)
         }
@@ -938,7 +945,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       arms[i].children[0].morphTargetInfluences[0] = extension
       if (arenaSkin) arenaSkin.grippers[i].morphTargetInfluences[0] = extension
     }
-    positionToolSocket(slot, spring, spread)
+    positionToolSocket(slot, spring, spread, toolAim, look-chest.rotation.y)
     const melee = weapon === 0 || weapon === 1,
       goal = melee ? toolContact : toolAim
     const follow = Math.sin((pulse * PI) / 2)
@@ -976,6 +983,8 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       'YXZ'
     )
     toolAction.position.z = melee ? compression : (toolStroke[weapon] ?? 0) * pulse
+    toolAction.scale.z = goal && !melee && weapon>=2
+      ? clamp((toolSight.length()/form.toolScale-toolAction.position.z-.018)/toolReach[weapon],.06,1) : 1
     toolAction.rotation.z = weapon === 1 ? hand*.22*follow : 0
     toolAction.rotation.x = 0
     if (melee) {
