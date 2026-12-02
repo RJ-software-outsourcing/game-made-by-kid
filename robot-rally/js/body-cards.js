@@ -8,7 +8,7 @@ import { createRobot } from './robot.js'
 // capture the six live rigs so a player can compare the same kit on each body.
 export class BodyCards {
   constructor() {
-    this.camera = new PerspectiveCamera(27, 1.28, 0.05, 30)
+    this.camera = new PerspectiveCamera(27, 1, 0.05, 30)
     this.pictures = []
     this.sets = new Map()
     this.pending = null
@@ -72,8 +72,7 @@ export class BodyCards {
     const { build, paint } = this.pending
     const model = createRobot({ ...build, chassis: i }, paint, true)
     const canvas = document.createElement('canvas')
-    canvas.width = 256
-    canvas.height = 200
+    canvas.width = canvas.height = 224
     const visible = view.enemy.group.visible
     try {
       model.setFinishMaterial(view.workshopFinish)
