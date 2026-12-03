@@ -53,7 +53,7 @@ import { raceResume } from './checkpoint.js'
 import { escapeText } from './markup.js'
 import { icon } from './icons.js'
 import { loadoutRadar } from './radar.js'
-import { partShelf, previewStats, wallet } from './equipment.js'
+import { partShelf, previewStats, wallet, inventory } from './equipment.js'
 import { paints, paintById } from './palette.js'
 
 import { findPitTip } from './pit-tip.js'
@@ -72,12 +72,13 @@ function store(kind) {
   }
 }
 // The ringside preview can be played or refitted without touching a tournament save.
-const sparring = new URLSearchParams(location.search).get('sparring') === 'rockets'
+const demo = new URLSearchParams(location.search).get('sparring')
+const sparring = demo === 'rockets' || demo === 'goldback'
 const disk = sparring ? null : store('localStorage'),
   session = sparring ? null : store('sessionStorage')
 const receipt = garageReceipts(disk)
 let cup = sparring ? {
-    ...freshCup(1 + 4 * 6), round: 1,
+    ...freshCup(demo === 'goldback' ? 217 : 25), round: demo === 'goldback' ? 3 : 1,
     build: { chassis: 3, brain: 2, motor: 1, cell: 2, shell: 2, lens: 0, weapon: 3, mode: 2 }
   } : readCup(disk),
   view,
@@ -204,15 +205,16 @@ function draw() {
   const bank = r.budget - cost(cup.build)
   $('garage').dataset.mode = mode
   text('fighter-role', frames[b.chassis].role + ' · ' + modes[b.mode].name)
+  $('my-parts').querySelector('b').textContent = slots.filter(s=>cup.build[s.id]>=0).length
   $('wallet').innerHTML = wallet(bank)
   $('wallet').setAttribute('aria-label', bank + ' coins left from a ' + r.budget + ' coin budget')
   text('round-name', cup.champion ? 'Cup champion' : 'Round ' + (cup.round + 1) + ' of 4 · ' + r.stage)
   text('bot-name', nameOf(b))
   $('trying-part').hidden = !(mode === 'pick' && trying && cup.build[slot] !== choice)
   if (!$('trying-part').hidden) text('trying-part', 'Trying ' + partFor(slot, choice, cup.build.chassis).name)
-  text('rival-name', r.rival)
+  text('rival-name', r.style?.shape==='shrimp' ? r.style.name : r.rival)
   $('inspect').setAttribute('aria-label', 'Scout ' + r.rival)
-  text('rival-habit', sparring && cup.round === 1 && b.weapon === 3 ? 'Your laser vs. Whirl’s flying Rocket Pod.' : (r.style?.ability==='flight' ? 'Flying · Bring a rocket or laser. ' : r.style?.ability==='jump' ? 'Jumps · Watch for the landing. ' : '') + r.habit)
+  text('rival-habit', sparring && cup.round === 1 && b.weapon === 3 ? 'Your laser vs. Whirl’s flying Rocket Pod.' : (r.style?.ability==='flight' ? 'Flying · Bring a rocket or laser. ' : r.style?.ability==='jump' ? 'Jumps · Watch for the landing. ' : r.style?.ability==='lock' ? 'Shell lock · Watch its armor close. ' : r.style?.ability==='tailflip' ? 'Tail flip · Watch its gold tail curl! ' : '') + r.habit)
   document.querySelector('#home .eyebrow').textContent = cup.champion ? 'FINAL RIVAL' : 'NEXT RIVAL'
   if (home) {
     $('cup-draw').innerHTML = '<div class="bout-card"><i>' + marks('flag', 28) +
@@ -351,6 +353,7 @@ async function editGarage(choose, after) {
     else {
       offer = recovery.findMatch(cup)
       draw()
+      if (modal === 'inventory') showInventory()
       toast('Your garage has been updated')
     }
   }
@@ -830,6 +833,9 @@ function startRace(resumed = null, asReplay = false, trial = null) {
       : asReplay
         ? savedResult.build
         : resumed?.build || cup.build
+  if(r.style?.shape==='shrimp' && !r.build.naturalAttack) {
+    r.style={...r.style,shape:'scorpion',name:'Royal Stinger',ability:null,color:'#347e91'}
+  }
   if (view.mode === 'arena') view.releaseArenaModels()
   const paint = paintById(asReplay ? savedResult.paint : resumed?.paint) || enamel
   view.setPaint(paint[2])
@@ -843,7 +849,7 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   const finalOpening = !trial && !resumed?.tick && matchStage === 3
   countdown = trial ? 0.55 : resumed?.tick ? 0 : finalOpening ? 4.2 : 2.3
   $('title-bout').hidden = !finalOpening
-  $('title-bout').querySelector('span').textContent = ringName(b, r.rival) + '  vs  ' + r.rival
+  $('title-bout').querySelector('span').textContent = ringName(b, r.rival) + '  vs  ' + (r.style?.name ?? r.rival)
   audio.startRound(finalOpening)
   accumulator = 0
   resultTimer = 0
@@ -1208,10 +1214,18 @@ async function photo() {
       )
   }
 }
+function showInventory() {
+  const owned=slots.filter(s=>cup.build[s.id]>=0)
+  const body=owned.length ? inventory(cup.build,null,true) +
+    '<button class="sell-all" data-sell-all>Sell all '+owned.length+' · Get '+cost(cup.build)+' coins</button>' :
+    '<p class="empty-inventory">No parts yet. Pick a part to fit it to your bot.</p>'
+  show('inventory','YOUR GARAGE','My parts',body)
+}
 function showStats() {
   show('stats', 'YOUR GARAGE', 'My stats', previewStats(cup.build, preview(), round().build, round().rival, rivalRadar, slot))
 }
 function runAction(act) {
+  if (act === 'inventory') return showInventory()
   if (act === 'rename') {
     show(
       'name',
@@ -1395,6 +1409,19 @@ document.addEventListener('click', (e) => {
       if (cup.voice) hearGarageChoice()
     })
   }
+  if (n.hasAttribute('data-sell-all')) {
+    const fitted=cup.build
+    return editGarage(build=>{
+      if(!slots.every(({id})=>build[id]===fitted[id])) return null
+      return slots.reduce((next,{id})=>sellPart(next,id) ?? next,build)
+    },()=>{
+      trying=false
+      audio.play('equip')
+      draw()
+      showInventory()
+      toast('Sold all parts · +'+cost(fitted)+' coins')
+    })
+  }
   if (n.dataset.sell) {
     const id = n.dataset.sell,
       fitted = Number(n.dataset.fitted),
@@ -1407,6 +1434,7 @@ document.addEventListener('click', (e) => {
         draw()
         $('bay').querySelector('[data-choice="' + choice + '"]')?.focus({ preventScroll: true })
         if (modal === 'stats') showStats()
+        if (modal === 'inventory') showInventory()
         toast('Sold ' + sold.name + ' · +' + sold.price + ' coins')
       }
     )
@@ -1590,6 +1618,7 @@ window.addEventListener('storage', (e) => {
     syncGarage()
     draw()
     if (modal === 'stats') showStats()
+    if (modal === 'inventory') showInventory()
   }
 })
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = marks(el.dataset.icon)

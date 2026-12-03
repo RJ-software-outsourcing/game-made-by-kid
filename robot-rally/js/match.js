@@ -1,5 +1,5 @@
 import { walks } from './footprint.js'
-import { altitude } from './rival-styles.js'
+import { altitude, turnsToFire } from './rival-styles.js'
 import { legacyStats, steelStats } from './legacy-stats.js'
 import { chooseLane } from './positioning.js'
 import { settleBots, ringScale } from './court-motion.js'
@@ -29,7 +29,7 @@ export const ENDURANCE_RULES = 14
 export const PIT_RULES = 15
 export const SCOUT_RULES = 16
 export const SHOW_RULES = 17
-export const MATCH_RULES = SHOW_RULES
+export const MATCH_RULES = 18
 // Keep fixed simulation ticks reproducible. Current bouts show three ticks
 // in the time older bouts showed four, including travel, shots and pit stops.
 export const fightPace = (rules = MATCH_RULES) => rules >= PIT_RULES ? .75 : 1
@@ -41,8 +41,13 @@ export function partsForRules(build, rules) {
     (build.weapon ?? 0) < (rules >= CORNER_RULES ? 8 : 4)
 }
 export const roundSeed = (stage) => 197 + stage * 101
+function opponentForRules(build,rules) {
+  if (rules>=18 || build.naturalAttack!=='claws') return build
+  const {naturalAttack,...archived}=build
+  return {...archived,weapon:9}
+}
 export function rivalBuild(stage, rules = MATCH_RULES, draw = 0) {
-  if (draw && rules >= SCOUT_RULES) return cupRound({draw}, stage).build
+  if (draw && rules >= SCOUT_RULES) return opponentForRules(cupRound({draw}, stage).build,rules)
   const build = rounds[stage].build
   if (rules < ENDURANCE_RULES && stage === 0) return { ...build, cell: 0, lens: 1 }
   if (rules < ENDURANCE_RULES && stage === 1) return { ...build, motor: 1, lens: 2, cell: rules < STEEL_RULES ? 2 : 0 }
@@ -112,12 +117,19 @@ function fighter(build, side, seed, rules) {
 }
 // Both robots plan from the same snapshot. Contacts land together, including double knockouts.
 export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
+  b = opponentForRules(b,rules)
   const stage = b.scoutStage
   const opponent = rules >= SCOUT_RULES && Number.isInteger(stage)
     ? cupRound({ draw: 1 + b.chassis * 6 ** stage }, stage) : null
   const plan = opponent && scoutPlan(a, opponent, stage, rules >= SHOW_RULES)
   const robots = [fighter(a, -1, seed, rules), fighter(b, 1, seed, rules)]
-  if (rules >= SHOW_RULES && opponent) robots[1].special = opponent.style.ability
+  if (rules >= SHOW_RULES && opponent) {
+    robots[1].special = rules === SHOW_RULES && stage === 3 ? null : opponent.style.ability
+  }
+  if (rules >= 18) for (const [side,bot] of robots.entries()) {
+    const forwardMount = side && opponent ? turnsToFire(opponent.style.shape) : walks(bot.build.chassis)
+    bot.handheld = forwardMount && weaponKind(bot.build.weapon) >= 2
+  }
   return {
     plan,
     rules,
@@ -241,6 +253,23 @@ function plan(p, other, index, m) {
   const weight = Math.min(1, (acceleration * STEP) / (Math.hypot(dxv, dzv) || 1))
   intent.vx = p.vx + dxv * weight
   intent.vz = p.vz + dzv * weight
+  if(p.special==='tailflip') {
+    const threatened=dist<2.45 && (other.charge>0 || m.tick-p.lastImpact.tick<11 && p.lastImpact.tick>=0)
+    if(threatened && !p.charge && m.time>(p.flipAt ?? -4)+4.8){
+      p.flipAt=m.time
+      p.flipHeading=Math.atan2(ux,uz)
+      m.events.push({kind:'tailflip',side:index})
+    }
+    const age=m.time-(p.flipAt ?? -10)
+    if(age<.65) {
+      intent.facing=p.flipHeading
+      intent.canStart=false
+      const speed=age<.14?0:4.8*Math.max(0,1-(age-.14)/.40)
+      intent.vx=-Math.sin(p.flipHeading)*speed
+      intent.vz=-Math.cos(p.flipHeading)*speed
+      p.tactic=age<.14?'Tail ready':'Tail flip!'
+    }
+  }
   return intent
 }
 export function step(m) {
@@ -250,6 +279,9 @@ export function step(m) {
   m.time = m.tick * STEP
   const pair = m.robots,
     intents = pair.map((p, i) => plan(p, pair[1 - i], i, m))
+  for (const bot of pair) {
+    if (bot.special === 'lock') bot.locked = !bot.rest && (m.time + bot.build.chassis*.41) % 5.8 < 1.15
+  }
   const pending = [0, 0],
     shieldCost = [0, 0]
   function impact(i, accuracy, inRange, weapon, source, shieldContact = true) {
@@ -275,7 +307,7 @@ export function step(m) {
     const absorption = weapon === 1 || weapon === 3 ? 0.68 : 0.38
     const opening = i === 0 && m.plan?.ready && !blocked
     const damage =
-      (opening ? 1.55 : 1) * 0.85 *
+      (q.locked ? .69 : 1) * (opening ? 1.55 : 1) * 0.85 *
       force *
       p.s.tool.power *
       strength *
@@ -362,8 +394,15 @@ export function step(m) {
     p.heading = v.heading
     p.vx = v.vx
     p.vz = v.vz
+    if (p.handheld || p.build.naturalAttack==='claws') {
+      v.facing = Math.atan2(v.ux,v.uz)
+      if (Math.abs(wrapAngle(v.facing - p.bodyHeading)) > .26) {
+        v.canStart = false
+        if (p.charge > 0) p.charge = Math.max(p.charge, STEP*2)
+      }
+    }
     v.fired = tickDrive(p, STEP, v.canStart)
-    if (!pose.charge && p.charge > 0) p.windingHand = leadingHand(p, q)
+    if (!pose.charge && p.charge > 0) p.windingHand = p.build.naturalAttack==='claws' ? ((p.hits+p.misses)%2 ? 1 : -1) : leadingHand(p,q)
   })
   for (let n = m.shots.length - 1; n >= 0; n--) {
     const shot = m.shots[n]
@@ -487,7 +526,7 @@ export function step(m) {
         m.events.push({ ...wave, kind: 'wave' })
       } else {
         const arc = meleeArc[Math.max(0, weapon)]
-        const reach = p.s.tool.reach + 0.42
+        const reach = p.s.tool.reach + (p.build.naturalAttack==='claws' ? .10 : .42)
         impact(i, accurate && v.aimError <= arc, v.dist <= reach, weapon)
         const blow = m.events.at(-1)
         if (burst) blow.burst = burst
@@ -550,8 +589,10 @@ export function step(m) {
       bot.lastBurstHit = e.burst
       bot.lastTapTick = m.tick
     }
-    if (e.weapon < 2 && ['hit', 'guard', 'miss'].includes(e.kind))
+    if (e.weapon < 2 && ['hit', 'guard', 'miss'].includes(e.kind)) {
       locateContact(pair[e.side], pair[1 - e.side], e)
+      if(pair[e.side].build.naturalAttack==='claws') e.naturalAttack='claws'
+    }
     if (e.weapon < 2 && e.damage && pair[1-e.side].special !== undefined) {
       e.y = (e.kind === 'guard' ? guardImpactHeight : .70) + altitude(pair[1-e.side],m.time)
       pair[e.side].palmY = e.y

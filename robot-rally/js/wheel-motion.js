@@ -39,6 +39,7 @@ export function rollWheels(p, intent, seconds) {
     if (Math.abs(bearing) > Math.PI * 0.64) bearing = angle(bearing + Math.PI)
     desired = p.heading + (Math.abs(bearing)<1e-8 ? 0 : clamp(bearing, -1.48, 1.48))
   }
+  if (intent.facing !== undefined) desired = intent.facing
   const rotation = clamp(angle(desired - p.bodyHeading), -seconds * 9.5, seconds * 9.5)
   const middle = p.bodyHeading + rotation / 2
   const forward = (intent.vx * Math.sin(middle) + intent.vz * Math.cos(middle)) * seconds

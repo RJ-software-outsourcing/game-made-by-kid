@@ -25,6 +25,7 @@
         <h1><i data-icon="league"></i>ROBOT <em>RALLY</em></h1>
         <span class="league-label">BOLT CUP</span>
         <div class="pit-buttons">
+            <button id="my-parts" data-act="inventory" class="glass">My parts <b>0</b></button>
             <button id="sound" aria-label="Sound" class="glass" data-icon="sound"></button
             ><button id="help" aria-label="How to play" class="glass" data-icon="help"></button>
           </div>
@@ -82,13 +83,13 @@
       <div class="ring-hud">
         <div id="scores"></div>
         <div class="clock" id="clock">48</div>
+        <ol id="fight-log" aria-label="Fight log"></ol>
       </div>
       <div id="victory-call" hidden><small id="victory-name"></small><b id="victory-title">VICTORY</b></div>
       <div id="practice-label" hidden></div>
       <div id="title-bout" hidden><div><small>BOLT CUP</small><strong>Championship</strong><span></span></div></div>
       <output id="countdown" hidden></output>
       <div class="battle-feed">
-        <ol id="fight-log" aria-label="Fight log"></ol>
         <div id="announcer-caption" hidden><span></span></div>
       </div>
       <div class="battle-tools">

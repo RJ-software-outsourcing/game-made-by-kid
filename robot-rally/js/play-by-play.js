@@ -12,7 +12,7 @@ function healthGap(match) {
 export const speakerFor = boothSpeaker
 
 const topics = {
-  glove: 'Glove', hammer: 'Hammer', corner: 'Corner', bash: 'Bash', bump: 'Ram', brush: 'Disc', pop: 'Rocket', laserHit: 'LaserHit',
+  pinch: 'Pinch', tailflip: 'Tail', glove: 'Glove', hammer: 'Hammer', corner: 'Corner', bash: 'Bash', bump: 'Ram', brush: 'Disc', pop: 'Rocket', laserHit: 'LaserHit',
   guard: 'Guard', counter: 'Counter', flank: 'Flank', evaded: 'Dodge', shortSwing: 'Short',
   combo: 'Combo', rest: 'Charge', bubble: 'Launch', beam: 'Beam', beamFire: 'Fire', dash: 'Dash', dodge: 'Step'
 }
@@ -133,10 +133,11 @@ export class PlayByPlay {
       else if (e.kind === 'guard') this.note(e.reply ? 'counter' : 'guard', defender, time, 6)
       else if (e.kind === 'hit') {
         if (robots[defender].rest) note.rechargeHits++
-        const tool =
+        const tool = e.naturalAttack==='claws' ? 'pinch' :
           e.weapon < 0 || robots[i].build.weapon < 0 ? 'bash' : [e.cornerRules ? 'glove' : 'bump', e.cornerRules ? 'hammer' : 'brush', 'pop', match.rules < STEEL_RULES ? 'waveHit' : 'laserHit'][e.weapon]
         this.note(e.doubleHit ? 'combo' : e.flanking ? 'flank' : tool || 'bash', i, time, e.doubleHit || e.flanking ? 7 : 5)
-      } else if (e.kind === 'launch') {
+      } else if (e.kind === 'tailflip') this.note('tailflip',i,time,6)
+      else if (e.kind === 'launch') {
         this.note('bubble', i, time, 3, e.shotId)
       } else if (e.kind === 'beam' || e.kind === 'beamFire') this.note(e.kind, i, time, 3, e.beamId)
       else if (e.kind === 'wave') this.note('wave', i, time, 2)

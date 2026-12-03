@@ -1,6 +1,6 @@
 import { altitude } from './rival-styles.js'
 import { ringName, weaponKind } from './catalog.js'
-import { Quaternion, Vector3 } from '../vendor/three.module.js'
+import { Vector3 } from '../vendor/three.module.js'
 import { supportPoints } from './model-outline.js'
 import { endurancePercent, finishPrecision } from './endurance.js'
 import { pitPhase, swapProgress } from './drive.js'
@@ -11,6 +11,8 @@ export function liveAction(p) {
   if (p.win) return 'Winner'
   if (p.defeated || p.hp <= 0) return 'Down'
   if (p.rest) return p.s.cornerBattery ? (p.swapping ? 'Battery swap' : 'To corner') : 'Refill'
+  if (p.special==='tailflip' && p.tactic==='Tail flip!') return p.tactic
+  if (p.locked) return 'Shell locked!'
   if (p.maneuver === 'dash') return 'Dash'
   if (p.maneuver === 'dodge') return 'Dodge'
   if (p.counter > 0.19) return 'Push back'
@@ -63,7 +65,6 @@ export class HeadLabels {
     const names = [ringName(match.robots[0].build, rival), rival]
     this.order = 1
     this.width = 0
-    this.settledLanes = 0
     this.lanes.forEach((lane, i) => {
       const model = models[i]
       lane.name.textContent = names[i]
@@ -74,19 +75,7 @@ export class HeadLabels {
       lane.lastEnergy = lane.lastHP = lane.lastAction = lane.lastTransform = lane.lastLine = undefined
     })
   }
-  update(match, camera, models, w, h, inside, settled = false) {
-    if (settled && this.settledLanes < 2) {
-      // Each fitted silhouette needs just one new sample. Give the fallen
-      // robot its plate first and measure the winner on the following frame.
-      const i = this.settledLanes === 0 ? 1 - match.winner : match.winner
-      const model = models[i]
-      const inverse = model.group.getWorldQuaternion(new Quaternion()).invert()
-      this.lanes[i].crown = supportPoints(
-        model,
-        crownDirections.map((d) => d.clone().applyQuaternion(inverse))
-      )
-      this.settledLanes++
-    }
+  update(match, camera, models, w, h, inside) {
     if (w !== this.width || h !== this.height || inside !== this.inside) {
       this.plateWidth = parseFloat(getComputedStyle(this.lanes[0].node).width)
       this.inside = inside
@@ -110,7 +99,7 @@ export class HeadLabels {
         const c = this.point.copy(corner).applyMatrix4(world).project(camera)
         if (c.z >= -1 && c.z <= 1) top = Math.max(top, c.y)
       }
-      lane.show = i !== inside && az >= -1 && az <= 1 && Math.abs(ax) < 1.02 && Math.abs(ay) < 1.02
+      lane.show = models[i].group.visible !== false && i !== inside && az >= -1 && az <= 1 && Math.abs(ax) < 1.02 && Math.abs(ay) < 1.02
       if (lane.node.hidden === lane.show) lane.node.hidden = !lane.show
       if (!lane.show) continue
       const hp = endurancePercent(p, places),

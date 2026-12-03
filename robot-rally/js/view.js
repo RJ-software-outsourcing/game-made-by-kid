@@ -1,6 +1,7 @@
-import { altitude, rivalStyle } from './rival-styles.js'
+import { altitude, rivalStyle, curlPhase } from './rival-styles.js'
 import { createRivalRobot } from './rival-robot.js'
-import { WreckEffects, wreckStyle } from './wreck-effects.js'
+import { ContactLabels } from './contact-labels.js'
+import { WreckEffects } from './wreck-effects.js'
 import { ringLights } from './ring-lights.js'
 import { factoryAngles, factoryView } from './factory-plates.js'
 import { weaponKind } from './catalog.js'
@@ -14,8 +15,7 @@ import { workshopProbe } from './workshop-light.js'
 import { addWorkshopSpotlight } from './workshop-spotlight.js'
 import { assembleHall } from './hall.js'
 import { ringsideLift } from './ringside.js'
-import { groundContact, contactTexture, landedContact } from './ground-contact.js'
-import { fallSupport } from './knockdown.js'
+import { groundContact, contactTexture } from './ground-contact.js'
 import { HeadLabels } from './head-labels.js'
 import { createBatteryStations } from './battery-stations.js'
 import { framePortrait } from './model-outline.js'
@@ -611,9 +611,8 @@ export class View {
     this.frozen = false
     this.titleOpening = false
     this.victoryTime = 0
-    this.fallFloor = null
-    this.landed = false
     this.shadows.forEach((shadow, i) => {
+      shadow.visible = true
       shadow.material.map = contactTexture(match.robots[i].build)
     })
     this.cheer = 0
@@ -627,6 +626,8 @@ export class View {
     this.ringsideLift = 0
     this.ringsideYaw = 0.37
     this.orbitReleasedAt = performance.now()
+    this.contactLabels ??= new ContactLabels(document.getElementById('float-hud'))
+    this.contactLabels.clear()
     this.headLabels ??= new HeadLabels(document.getElementById('float-hud'))
     this.labelModels = [this.player, this.enemy]
     // Highlights reuse the same two live rigs after the result screen.
@@ -756,12 +757,16 @@ export class View {
     if(e.kind==='clash' && !this.reduced) this.fx.spawn(e.x,e.z,false,e.heading,.72,e.y)
     if (e.kind === 'wave') this.weaponEffects.wave(e, this.match.time)
     if (e.flight) this.weaponEffects.arrive(e, this.match.time, !this.reduced)
+    if (['hit','guard','miss'].includes(e.kind)) this.contactLabels.add(e,this.match.time)
     if (e.kind !== 'hit' && e.kind !== 'guard') return
     if (e.kind === 'hit') (e.side ? this.player : this.enemy).scar(e.heading, e.damage)
-    if (this.reduced) return
+    if (this.reduced) {
+      this.fx.spawn(e.x,e.z,e.kind==='guard',e.heading,.48,e.y)
+      return
+    }
     if (e.flanking || e.reply > 0 || e.damage >= 15) this.hall.impactRails(this.match.time)
     this.cheer = e.kind === 'guard' || e.flanking ? 1 : 0.52
-    const force = T.MathUtils.clamp((e.damage ?? 12) / 14, .56, 1.5)
+    const force = T.MathUtils.clamp((e.damage ?? 12) / 10, 1.05, 1.75)
     this.fx.spawn(e.x, e.z, e.kind === 'guard', e.heading, e.weapon < 3 ? force * 1.38 : force, e.y)
   }
   panFor(fighter) {
@@ -855,6 +860,10 @@ export class View {
       this.scoutCam.aspect = pw / ph
       const theirChassis = this.round.build.chassis ?? 0
       factoryView(this.scoutCam, theirChassis, frames[theirChassis].center)
+      if(this.round.style?.shape==='shrimp'){
+        this.scoutCam.position.set(4.9,2.15,1.74)
+        this.scoutCam.lookAt(0,.75,-.06)
+      }
       this.enemy.update({time: 1.25})
       framePortrait(this.enemy, this.scoutCam, pw, ph)
       this.snapshotScout(this.scoutCam, this.portraitCanvas)
@@ -983,9 +992,6 @@ export class View {
     const alpha = m.winner === null ? this.blend : 1
     const time = Math.max(0, m.time - (1 - alpha) * STEP) + this.victoryTime
     const celebrate = m.winner === null ? 0 : T.MathUtils.smoothstep(this.victoryTime, 0.18, 0.68)
-    // The landing frame stamps the floor shadow. The next two frames sample
-    // the fighters' new outlines for their overhead displays.
-    const floorReady = this.landed
     this.palmTarget ??= new T.Vector3()
     this.toolAim ??= new T.Vector3()
     let followHeading = a.heading
@@ -1001,33 +1007,7 @@ export class View {
       const gaze = p.prevHeading + turn * alpha
       if (!i) followHeading = gaze
       const body = p.prevBodyHeading + (p.bodyHeading - p.prevBodyHeading) * alpha
-      const down =
-        m.winner !== null && m.winner < 2 && !p.win ? T.MathUtils.smoothstep(this.victoryTime, 0.1, 0.84) : 0
-      const bounce =
-        down === 1 && this.victoryTime < 1.5
-          ? 0.08 * Math.sin((this.victoryTime - 0.84) * 12) * Math.exp(-6 * (this.victoryTime - 0.84))
-          : 0
-      const proneAngle = [1.64, 2.94, 3.02, 1.53, 1.61, 2.98][p.build.chassis ?? 0]
-      const tilt = down * proneAngle + bounce
-      model.group.rotation.order = 'YXZ'
-      model.group.rotation.set(-tilt, body, 0)
-      if (down > 0) {
-        if (!this.fallFloor) {
-          // The robot lands on its folded hardware. An arm still extended on
-          // the last scoring tick should not hold the chassis above the floor.
-          model.update({
-            time: m.time + 0.68,
-            wheelLeft: p.leftTravel,
-            wheelRight: p.rightTravel,
-            look: gaze - body,
-            hand: p.hand,
-            energy: p.energy / p.s.capacity
-          })
-          this.fallFloor = fallSupport(model)
-        }
-        model.group.position.y = this.fallFloor(tilt) + flight*(1-down)
-      }
-
+      model.group.rotation.set(0,body,0,'YXZ')
       const opponent = m.robots[1 - i],
         pose = p.previousPose
       const strike = T.MathUtils.lerp(pose.attack, p.attack, alpha)
@@ -1074,7 +1054,8 @@ export class View {
         stepAcross: p.strideTravel!==undefined && travel>.0001 ? lateral/travel : 0,
         stepForward: p.strideTravel!==undefined && travel>.0001 ? along/travel : 1,
         damage: 1 - p.hp / p.s.hp,
-        wreck: down * (wreckStyle(m,i) === 1 ? 1 : .47),
+        locked: p.locked,
+        curl: curlPhase(p,time),
         look: Math.atan2(Math.sin(gaze - body), Math.cos(gaze - body)),
         move: m.winner !== null ? 0 : T.MathUtils.lerp(p.previousPose.move, p.move, alpha),
         attack: T.MathUtils.lerp(p.previousPose.attack, p.attack, alpha) * (1 - celebrate),
@@ -1095,11 +1076,8 @@ export class View {
       })
       this.shadows[i].position.set(x, 0.012, z)
       this.shadows[i].rotation.y = model.group.rotation.y
-      if (down === 1 && !this.landed) {
-        this.landed = true
-        this.landedMap = landedContact(model, proneAngle, this.fallFloor(proneAngle), this.landedMap)
-        this.shadows[i].material.map = this.landedMap
-      }
+      this.shadows[i].visible=!p.defeated
+      if(this.shadowModels) this.shadowModels[i].proxy.group.visible=this.leanShadows && !p.defeated
     }
     const own = this.player.group.position,
       rival = this.enemy.group.position
@@ -1236,14 +1214,14 @@ export class View {
     }
     this.fx.update(this.replayPaused ? 0 : dt * this.replaySpeed * fightPace(m.rules), this.arenaCam)
     this.renderer.render(this.arena, this.arenaCam)
+    this.contactLabels.update(this.arenaCam,time,this.width,this.height)
     this.headLabels.update(
       m,
       this.arenaCam,
       this.labelModels,
       this.width,
       this.height,
-      this.cam === 4 ? this.onboardSide : -1,
-      floorReady
+      this.cam === 4 ? this.onboardSide : -1
     )
   }
 }

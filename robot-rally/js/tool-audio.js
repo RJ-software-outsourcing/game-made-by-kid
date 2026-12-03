@@ -15,6 +15,7 @@ export function toolSound(audio, event, pan, distance) {
       ['sine', 658, 648, 0.38, 0.12],
       ['sine', 1493, 1480, 0.21, 0.048]
     ]
+  else if(event.naturalAttack==='claws' && event.kind==='hit') tones=[['triangle',1620,490,.063,.13],['sine',580,150,.10,.07]]
   else if(event.kind==='dash') tones=[['triangle',92,325,.22,.14],['sine',165,490,.14,.055]]
   else if(event.kind==='dodge') tones=[['triangle',465,215,.105,.080]]
   else if (event.weapon === 1 && event.kind === 'hit') tones = [['triangle', 149, 63, 0.11, 0.1]]

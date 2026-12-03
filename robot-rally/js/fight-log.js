@@ -9,6 +9,7 @@ export function fightLine(event, names) {
     case 'tie':
       return 'The bout ends in a tie.'
     case 'hit':
+      if(event.naturalAttack==='claws') return who+' pinches '+target+' with its little claw!'
       if (event.doubleHit) return who + ' lands two quick hits on ' + target + '!'
       if (event.flanking) return who + ' hits the open side of ' + target + '.'
       if (event.weapon === 2) return who + ' hits ' + target + ' with a rocket.'
@@ -18,13 +19,17 @@ export function fightLine(event, names) {
       if (event.weapon === 1) return who + ' sweeps ' + target + '.'
       return who + ' bumps ' + target + '.'
     case 'guard':
+      if(event.naturalAttack==='claws') return target+' blocks '+who+'’s claw!'
       return target + ' blocks ' + who + (event.reply ? ' and hits back!' : '.')
     case 'miss':
+      if(event.naturalAttack==='claws') return who+' snaps its claw. It misses '+target+'!'
       if (event.evaded) return target + ' dodges ' + who + (event.weapon === 2 ? '’s rocket!' : '’s swing!')
       if (event.outOfReach) return who + ' swings. ' + target + ' is out of reach.'
       if (event.weapon === 2) return who + '’s rocket misses ' + target + '.'
       if (event.weapon === 3) return who + (event.beamId ? '’s laser misses ' : '’s wave stops short of ') + target + '.'
       return who + ' misses ' + target + '.'
+    case 'tailflip':
+      return who + ' curls its tail and darts back!'
     case 'dodge':
       return who + ' dodges sideways.'
     case 'swap':

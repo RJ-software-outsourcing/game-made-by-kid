@@ -487,7 +487,8 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   paintedMeshes.push(toolMesh)
   const carriage = joint(chest,'Weapon turntable',0,0,0)
   const rails = makeMesh(carriage,'Telescoping breech rails',material)
-  const carriageLength = () => chassis===0 ? .64 : walks(chassis) ? .51 : .46
+  const carriageLength = () => chassis===1 ? .53 : .38
+  const turretHeight = () => chassis === 5 ? .72 : .60
   const surfaceMeshes = []
   group.traverse((node) => {
     if (node.isMesh) surfaceMeshes.push(node)
@@ -571,23 +572,25 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
   // The offsets are measured in each part's existing joint space. Only changed
   // vertex ranges are uploaded during movement. A stationary inspection costs
   // the same draw count as the assembled model.
+  let scars = null
   function positionToolSocket(slot, spring, spread, goal=null, yaw=0) {
     const hand = form.toolHand
     const socket = form.handSocket ?? [0.04, -0.363, 0.193]
-    if (weaponKind(active.weapon) >= 2) {
-      const high = walks(chassis)
-      carriage.position.set(high ? .09 : 0, high ? .46 : .35, 0)
+    if (weaponKind(active.weapon) >= 2 && !walks(chassis)) {
+      carriage.position.set(0, turretHeight(), 0)
       aimCarriage(carriage,toolMount,carriageLength(),goal && chest.worldToLocal(toolSight.copy(goal)),yaw)
     } else if (hand && active.weapon >= 0) {
       const i = hand < 0 ? 0 : 1,
         arm = arms[i]
+      const grip = weaponKind(active.weapon) >= 2 ? palmAt[i] : socket
       const travel = arm.children[0].morphTargetInfluences[0] * wristStroke
       arm.updateMatrix()
       toolMount.position
-        .set(hand * socket[0], socket[1], socket[2])
+        .set(hand * grip[0], grip[1], grip[2])
         .addScaledVector(handDirections[i], travel)
         .applyMatrix4(arm.matrix)
-      toolMount.position.z += 0.062
+      if (weaponKind(active.weapon) >= 2) toolMount.position.y += .075
+      else toolMount.position.z += .062
     } else toolMount.position.fromArray(form.tool)
     if (active.weapon >= 0) {
       toolMount.position.x -= 0.29 * spread
@@ -729,10 +732,12 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
           tier >= 0 ? assembleWeapon(p, tier) : p.geometry()
         )
         toolMesh.updateMorphTargets()
-        carriage.visible = weaponKind(tier)>=2
+        carriage.visible = weaponKind(tier)>=2 && !walks(chassis)
         replaceGeometry(rails,carriage.visible ? carriageRails(p,carriageLength()) : p.geometry())
         if (carriage.visible) {
-          const x = walks(chassis) ? .09 : 0, y = walks(chassis) ? .46 : .35, z = 0
+          const x = 0, y = turretHeight(), z = 0
+          p.cylinder([0,(y+.12)/2,0],.106,y-.12,graphite,'y',metal,14)
+          for (let ring=.18;ring<y-.06;ring+=.11) p.cylinder([0,ring,0],.123,.034,steel,'y',metal,12)
           p.cylinder([x,y-.10,z],.112,.18,graphite,'y',metal,14)
           p.cylinder([x,y-.025,z],.136,.052,steel,'y',metal,16)
         }
@@ -824,6 +829,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     const sleepy = rest && !win ? clamp((0.75 - energy) * 1.8, 0, 1) : 0
     const bodyBump = !walks(chassis) && active.weapon < 0
     const reach = palmTarget ? (bodyBump ? 0.29 : 0.115) * lift : 0
+    scars?.swing(time,damage)
     chest.scale.set(1 + wreck*.14, 1 - damage*.13 - wreck*.34, 1 - damage*.08)
     chest.position.x = Math.sin(look) * reach
     chest.position.z = Math.cos(look) * reach
@@ -914,6 +920,12 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       // A tool-bearing wrist retains room for its pad; the other hand can
       // brace against the target. Both move on the same draw joints used in LOD.
       extension *= 0.46 / wristStroke
+      if (walks(chassis) && weapon >= 2 && s === form.toolHand) {
+        // Shoulder carries the entire gun into a braced, forward firing pose.
+        palm.set(s*.21,-.35-.08*pulse,.93).normalize()
+        arms[i].quaternion.setFromUnitVectors(handDirections[i],palm)
+        extension = 0
+      }
       const usingTool = s === form.toolHand && toolContact && pulse > 0 && weapon >= 0 && weapon < 2
       const handGoal = usingTool ? toolContact : s === hand ? palmTarget : null
       const effort = usingTool ? Math.sin((pulse * Math.PI) / 2) : lift
@@ -971,7 +983,7 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
       bearing += swingSide * ((.38 + .61 * drawBack) * free - .5 * Math.sin(PI*pulse))
     }
     const loaded = melee && Boolean(toolContact)
-    const yaw = loaded ? Math.PI : melee ? 1.24 : Math.PI
+    const yaw = loaded ? Math.PI : melee ? 1.24 : walks(chassis) ? 1.12 : Math.PI
     toolMount.rotation.set(
       -clamp(
         elevation,
@@ -1150,7 +1162,6 @@ export function createRobot(build = {}, color = '#f0a24f', compact = false) {
     }
     target.normalize().add(origin)
   }
-  let scars = null
   function scar(heading, damage) {
     if (!damage) return
     if (!scars) scars = new ImpactScars(chest)

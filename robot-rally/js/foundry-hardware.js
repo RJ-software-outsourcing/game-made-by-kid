@@ -463,10 +463,12 @@ export function foundryWeapon(p, id) {
 }
 
 export const slideTravel = [1.82, 1.96]
-export function assembleWeapon(p, id) {
+export function assembleWeapon(p, id, strikingHead=foundryWeapon) {
   const kind = weaponKind(id)
   p.cylinder([0, 0, 0], kind < 2 ? 0.1 : 0.088, 0.083, graphite, 'x', metal, 12)
   if (kind >= 2) {
+    p.block([0,-.091,.013],[.080,.177,.089],.016,graphite,soft,[-.18,0,0])
+    p.block([0,-.077,.094],[.095,.040,.147],.008,steel,metal)
     foundryWeapon(p, id)
     return p.geometry()
   }
@@ -509,7 +511,7 @@ export function assembleWeapon(p, id) {
       rails.push({ near, far, stage })
     }
   }
-  foundryWeapon(p, id)
+  strikingHead(p, id)
   const counts = p.pieces.map((piece) => piece.geometry.attributes.position.count)
   const geometry = p.geometry(),
     pos = geometry.attributes.position

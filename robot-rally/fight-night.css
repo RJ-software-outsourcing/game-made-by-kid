@@ -410,3 +410,19 @@ rally-part-picture.part-art canvas { position:static; display:block; width:100%;
 #garage .frame-option .body-art:not(.live-body) { border-top:5px solid #151e25; box-sizing:border-box; }
 #garage[data-mode='body'] .frame-option .trait small { display:block; color:#c1cbd1; font-size:clamp(12px,1vw,15px); line-height:1.16; font-weight:500; }
 #garage[data-mode='body'] .frame-option .trait b { font-weight:750; }
+
+#garage #my-parts { width:auto; display:flex; align-items:center; gap:7px; padding:0 11px; font-weight:850; white-space:nowrap; }
+#my-parts b { background:#ffc052; color:#1a1813; border-radius:3px; padding:2px 6px; }
+.sell-all { width:100%; min-height:48px; margin-top:16px; border:1px solid #ffc46e; background:#ffb748; color:#18130c; font-weight:900; }
+.empty-inventory { line-height:1.5; }
+#battle #fight-log { width:min(68vw,640px); max-width:100%; min-height:48px; margin:6px auto 0; }
+#fight-log li { border-radius:2px; padding:4px 10px; background:#101820df; font-size:clamp(12px,1.4vw,17px); }
+#fight-log li:not(:nth-last-child(-n+2)) { display:none; }
+.battle-feed { display:flex; justify-content:flex-end; }
+.contact-word { position:absolute; top:0; left:0; pointer-events:none; color:#ffc25c; font:italic 950 clamp(19px,2.9vw,35px)/1 system-ui,sans-serif; letter-spacing:.025em; -webkit-text-stroke:3px #171511; paint-order:stroke fill; text-shadow:0 2px 2px #080909; }
+.contact-word[data-kind=miss] {color:#f2f4f5;}
+.contact-word[data-kind=guard] {color:#91eeff;}
+@media(max-width:560px),(max-height:550px) {
+  #battle #fight-log {width:min(89vw,530px); min-height:22px;}
+  #fight-log li:not(:last-child) {display:none;}
+}

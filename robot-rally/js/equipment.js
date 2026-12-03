@@ -7,10 +7,11 @@ const coins = (n) => icon('coin', 19) + '<b>' + n + '</b>'
 export const wallet = (amount) =>
   '<span class="wallet-chip" aria-label="' + amount + ' coins">' + coins(amount) + '</span>'
 
-export function inventory(build, activeSlot) {
+export function inventory(build, activeSlot, purchasedOnly=false) {
   return (
-    '<div class="loadout-list"><strong>On your bot</strong>' +
+    '<div class="loadout-list">' + (purchasedOnly ? '' : '<strong>On your bot</strong>') +
     driveSlots(build.chassis)
+      .filter(s=>!purchasedOnly || build[s.id]>=0)
       .map(({ id, short, icon: glyph }) => {
         const fitted = build[id] >= 0,
           item = partFor(id, build[id], build.chassis)

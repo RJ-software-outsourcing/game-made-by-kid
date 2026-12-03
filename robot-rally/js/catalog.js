@@ -113,7 +113,10 @@ const framePoints = {
   weapon: [51, 19, 37, 45, 38, 32]
 }
 export const basePoints = (id, chassis = 0) => framePoints[id][chassis] ?? framePoints[id][0]
-export const ability = (build, id) => basePoints(id, build.chassis) + partGain(id, build[id])
+// The Goldback's pinch is part of its body and never occupies a shop slot.
+const twinClaws = { name:'Twin claws', gain:49, reach:1.56, delay:.87, drain:1.18 }
+const fittedGain = (build,id) => build.naturalAttack==='claws' && id==='weapon' ? twinClaws.gain : partGain(id,build[id])
+export const ability = (build, id) => basePoints(id, build.chassis) + fittedGain(build,id)
 export function comparePart(id, index, fitted, chassis = 0) {
   const base = basePoints(id, chassis), gain = partGain(id, index)
   const from = base + partGain(id, fitted), to = base + gain
@@ -273,9 +276,9 @@ export function validBuild(build, budget) {
   )
 }
 export function cornerStats(build, base = oldBasePoints) {
-  const points = (id) => base(id, build.chassis) - statScales[id][1] + partGain(id, build[id])
+  const points = (id) => base(id, build.chassis) - statScales[id][1] + fittedGain(build,id)
   const shell = partFor('shell', build.shell)
-  const tool = partFor('weapon', build.weapon ?? 0)
+  const tool = build.naturalAttack==='claws' ? twinClaws : partFor('weapon', build.weapon ?? 0)
   return {
     cornerBattery: true,
     tool: { ...tool, power: .68 + points('weapon') * .032 },
@@ -295,7 +298,7 @@ export function cornerStats(build, base = oldBasePoints) {
 
 export function enduranceStats(build, base = oldBasePoints) {
   const s = cornerStats(build, base)
-  const points = id => base(id, build.chassis) - statScales[id][1] + partGain(id, build[id])
+  const points = id => base(id, build.chassis) - statScales[id][1] + fittedGain(build,id)
   const cell = points('cell')
   return { ...s, hp: 118 + points('shell') * 1.15, capacity: 27 + cell * .84,
     draw: 1.14, swapSeconds: 1.32 - cell * .013 }
@@ -330,14 +333,15 @@ export function quoteSwap(build, id, index, budget) {
 const tournamentKits = rivalKits.map((heat, stage) => heat.map((kit, chassis) => {
   const [brain, motor, cell, shell, lens, weapon, mode] = kit
   const build = { chassis, brain, motor, cell, shell, lens, weapon, mode, scoutStage: stage }
+  const style = rivalStyle(stage,chassis)
+  if(style.shape==='shrimp') {build.weapon=-1;build.naturalAttack='claws'}
   const ranked = [...slots].sort((a,b) => ability(build,b.id) - ability(build,a.id))
   const strong = ranked.slice(0, [1,2,3,3][stage]).map(s => s.id)
   const weak = ranked.slice(-[3,3,2,1][stage]).map(s => s.id)
-  const style = rivalStyle(stage,chassis)
   return { build, style, strong, weak, focus: weak[0],
-    habit: style.name + ' · ' + modes[mode].name + ' · ' + partFor('weapon',weapon).name,
+    habit: style.name + ' · ' + modes[mode].name + ' · ' + (build.naturalAttack==='claws' ? twinClaws.name : partFor('weapon',weapon).name),
     hint: ['Beat one low stat.', 'This bot flies! Fit a rocket or laser. Beat two low stats.', 'This bot jumps! Swing when it lands, or shoot. Beat both low stats. Keep up in one strong stat.',
-      'Beat the low stat. Keep up in two strong stats.'][stage] }
+      style.ability==='tailflip' ? 'Watch its gold tail. It curls up and darts back! Chase when it lands. Beat the low stat and match two strong stats.' : 'Its shell locks shut for a moment. Beat the low stat. Keep up in two strong stats.'][stage] }
 }))
 
 export function scoutPlan(build, round, stage, specials = true) {
