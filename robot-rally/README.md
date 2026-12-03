@@ -10,7 +10,7 @@ Open the game from the repository’s game picker. To serve just the game on you
 python3 -m http.server 8135 --bind 127.0.0.1 --directory robot-rally
 ```
 
-For a ready-to-play laser-versus-rocket match, open [the sparring ring](http://127.0.0.1:8135/?sparring=rockets) and tap **Fight**. Its loadout is temporary.
+For a ready-to-play laser-versus-rocket match, open [the sparring ring](http://127.0.0.1:8135/?sparring=rockets) and tap **Fight**. For the claw-only Goldback Shrimp final, open [the Goldback sparring ring](http://127.0.0.1:8135/?sparring=goldback). Both practice links use temporary garages.
 
 For an iPad on the same Wi-Fi, bind to the computer’s Wi-Fi address and open that address and port in Safari. Adding the game to the Home Screen gives it its own app window. Offline installation uses a service worker on HTTPS or localhost. The game ships its own models, textures, robot sounds and rendering library.
 
@@ -19,11 +19,11 @@ For an iPad on the same Wi-Fi, bind to the computer’s Wi-Fi address and open t
 - **Body** offers six free chassis. Every card shows one strength and one weakness. For example, Knuckle takes bigger hits but moves slowly. Rover moves quickly but hits lightly. These differences affect the simulation with any kit fitted.
 - **Tactics** offers four free fight styles. Rush in closes the gap for heavy hits. Circle moves around the rival to attack from the side. Guard saves charge to block and counter. Zigzag cuts across the ring, dodges and tries to hit twice. A style stays selected when buying or selling a timer.
 - **Parts** has six shelves. The timer improves **Quick hits**, wheels improve **Speed**, the battery improves **Battery** so a bot can fight longer between stops, plates improve **Armor**, the sight improves **Aim**, and the weapon improves **Hit strength**. Close and long range each have six weapons. Within either range a higher price buys more hit strength. The other five shelves give one ability point per coin. A weapon’s reach, a sight's field of view and a plate's weight also matter in a fight.
-- Tap a part to preview it. Buy it, or swap by paying the difference and receiving the full value of the old part. The radar stays on the robot preview. Tap it to see all six abilities and their values, compare the rival or sell a part. **Hear it** on the body, style and parts screens uses recordings bundled with the game.
+- Tap a part to preview it. Buy it, or swap by paying the difference and receiving the full value of the old part. **My parts** at the top of the garage lists everything you own and the refund for selling one or all of your parts. The radar stays on the robot preview. Tap it to see all six abilities and their values, compare the rival or sell a part. **Hear it** on the body, style and parts screens uses recordings bundled with the game.
 - **Test drive** compares builds in the same eight seconds of a real match. After a loss, the coach tests affordable changes against the same rival before offering a refit. The result names what helped the rival win and opens the matching parts shelf.
 - **Paint** changes your fighter's finish. Tap its name to rename it. **Fight** shows the next rival. You can scout its equipment, see the bracket or enter the ring.
 
-Each new cup draws one of six kits per round. The same rival waits for a rematch after a loss or reload. **Bolt Cup → New cup** draws four different kits. The scout shows the rival’s ratings and the exact targets for the part you are trying.
+Across the four rounds, nine enemy body designs carry 24 stat profiles. Flying, jumping, locking armor and a backwards tail flip each change how an opponent fights. The Goldback Shrimp attacks with its own two claws. Each new cup draws one of six kits per round. The same rival waits for a rematch after a loss or reload. **Bolt Cup → New cup** draws four different kits. The scout shows the rival’s ratings and the exact targets for the part you are trying.
 
 | Round | Their strong / low stats | Your fight plan |
 | --- | --- | --- |

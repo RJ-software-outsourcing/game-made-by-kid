@@ -757,7 +757,7 @@ export class View {
     if(e.kind==='clash' && !this.reduced) this.fx.spawn(e.x,e.z,false,e.heading,.72,e.y)
     if (e.kind === 'wave') this.weaponEffects.wave(e, this.match.time)
     if (e.flight) this.weaponEffects.arrive(e, this.match.time, !this.reduced)
-    if (['hit','guard','miss'].includes(e.kind)) this.contactLabels.add(e,this.match.time)
+    if (['hit','guard','miss'].includes(e.kind)) this.contactLabels.add(e,this.match.time,this.labelModels[e.side])
     if (e.kind !== 'hit' && e.kind !== 'guard') return
     if (e.kind === 'hit') (e.side ? this.player : this.enemy).scar(e.heading, e.damage)
     if (this.reduced) {

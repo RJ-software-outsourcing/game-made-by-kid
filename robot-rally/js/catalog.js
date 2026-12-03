@@ -341,7 +341,7 @@ const tournamentKits = rivalKits.map((heat, stage) => heat.map((kit, chassis) =>
   return { build, style, strong, weak, focus: weak[0],
     habit: style.name + ' · ' + modes[mode].name + ' · ' + (build.naturalAttack==='claws' ? twinClaws.name : partFor('weapon',weapon).name),
     hint: ['Beat one low stat.', 'This bot flies! Fit a rocket or laser. Beat two low stats.', 'This bot jumps! Swing when it lands, or shoot. Beat both low stats. Keep up in one strong stat.',
-      style.ability==='tailflip' ? 'Watch its gold tail. It curls up and darts back! Chase when it lands. Beat the low stat and match two strong stats.' : 'Its shell locks shut for a moment. Beat the low stat. Keep up in two strong stats.'][stage] }
+      style.ability==='tailflip' ? 'Watch its gold tail. It curls up and darts back! Move in as its tail opens. Beat the low stat and match two strong stats.' : 'Its shell locks shut for a moment. Beat the low stat. Keep up in two strong stats.'][stage] }
 }))
 
 export function scoutPlan(build, round, stage, specials = true) {
