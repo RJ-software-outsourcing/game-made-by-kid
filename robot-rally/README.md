@@ -46,6 +46,8 @@ Matches use fixed 1/30-second simulation steps and play at three-quarter speed. 
 
 ## Performance and checks
 
+[Read the matchup, equipment-cost and first-round win tables (繁體中文).](reviews/counterplay-balance.md)
+
 **How to play → Options → Run device check** measures five camera views on the current device. Each view watches the same piece of a bout. Results include FPS, 95th-percentile frame time and render scale. Save the CSV for draw calls and triangle counts. Add `?perf` to the game address for a live rendering readout.
 
 ```sh

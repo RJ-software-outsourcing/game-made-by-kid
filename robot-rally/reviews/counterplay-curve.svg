@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg width="720" height="360" preserveAspectRatio="xMinYMin meet" viewBox="0 0 720 360" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>重擊與防守投資比例的勝率變化</title>
+	<desc>同樣花 120 枚金幣，重擊投資由 10% 升至 90% 時，對重擊型的勝率由 75.9% 降至 14.8%，對追擊型則由 10.2% 升至 39.6%。</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="720" height="360"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-360)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="0" width="720" height="360" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(97%,98%,98%); fill-rule: evenodd;"/>
+			<text x="38" y="326" style="font-family: Helvetica-Bold; font-size: 23px;fill: rgb(9%,17%,21%); stroke:none;" transform="translate(0,652) scale(1,-1)">同樣 120 枚金幣，改配重擊或防守</text>
+			<text x="38" y="302" style="font-family: Helvetica; font-size: 13px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,604) scale(1,-1)">橫軸只計重擊與防守的預算。每個點都來自 1,152 場實戰。</text>
+			<path d="M 430,260 L 455,260 Z" style="stroke: rgb(67%,28%,10%); stroke-linecap: butt; stroke-width: 3;"/>
+			<text x="462" y="255" style="font-family: Helvetica; font-size: 13px;fill: rgb(67%,28%,10%); stroke:none;" transform="translate(0,510) scale(1,-1)">對重擊型</text>
+			<path d="M 550,260 L 575,260 Z" style="stroke: rgb(9%,39%,55%); stroke-linecap: butt; stroke-width: 3;"/>
+			<text x="582" y="255" style="font-family: Helvetica; font-size: 13px;fill: rgb(9%,39%,55%); stroke:none;" transform="translate(0,510) scale(1,-1)">對追擊型</text>
+			<text x="40" y="256" style="font-family: Helvetica; font-size: 13px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,512) scale(1,-1)">勝率（%）</text>
+			<g transform="">
+				<g transform="">
+					<g transform="">
+						<path d="M 83,69 L 651,69 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<path d="M 83,69 L 83,64 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 225,69 L 225,64 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 367,69 L 367,64 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 509,69 L 509,64 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 651,69 L 651,64 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<g transform=" matrix(1,0,0,1,83,62)">
+							<text x="-6.672000000000001" y="-12.0" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-24) scale(1,-1)">10</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,225,62)">
+							<text x="-6.672000000000001" y="-12.0" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-24) scale(1,-1)">30</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,367,62)">
+							<text x="-6.672000000000001" y="-12.0" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-24) scale(1,-1)">50</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,509,62)">
+							<text x="-6.672000000000001" y="-12.0" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-24) scale(1,-1)">70</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,651,62)">
+							<text x="-6.672000000000001" y="-12.0" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-24) scale(1,-1)">90</text>
+						</g>
+					</g>
+				</g>
+				<g transform="">
+					<g transform="">
+						<path d="M 83,69 L 83,235 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<path d="M 83,69 L 78,69 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 83,110.5 L 78,110.5 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 83,152 L 78,152 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 83,193.5 L 78,193.5 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 83,235 L 78,235 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<g transform=" matrix(1,0,0,1,78,69)">
+							<text x="-6.672000000000001" y="-4.800000000000001" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-9) scale(1,-1)">0</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,78,110.5)">
+							<text x="-13.344000000000001" y="-4.800000000000001" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-9) scale(1,-1)">25</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,78,152)">
+							<text x="-13.344000000000001" y="-4.800000000000001" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-9) scale(1,-1)">50</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,78,193.5)">
+							<text x="-13.344000000000001" y="-4.800000000000001" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-9) scale(1,-1)">75</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,78,235)">
+							<text x="-20.016" y="-4.800000000000001" style="font-family: Helvetica; font-size: 12px;fill: rgb(26%,34%,41%); stroke:none;" transform="translate(0,-9) scale(1,-1)">100</text>
+						</g>
+					</g>
+				</g>
+				<path d="M 83,110.5 L 651,110.5 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 0.6;"/>
+				<path d="M 83,152 L 651,152 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 0.6;"/>
+				<path d="M 83,193.5 L 651,193.5 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 0.6;"/>
+				<path d="M 83,235 L 651,235 Z" style="stroke: rgb(84%,87%,89%); stroke-linecap: butt; stroke-width: 0.6;"/>
+				<g transform="">
+					<polyline points="83 194.941, 225 163.816, 367 144.7951, 509 120.875, 651 93.49653" style="stroke: rgb(67%,28%,10%); stroke-linecap: round; stroke-width: 3; fill: None; fill-rule: evenodd;"/>
+					<circle cx="83.0" cy="194.94097222222223" r="4.0" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(67%,28%,10%); fill-rule: evenodd;"/>
+					<circle cx="225.0" cy="163.81597222222223" r="4.0" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(67%,28%,10%); fill-rule: evenodd;"/>
+					<circle cx="367.0" cy="144.79513888888889" r="4.0" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(67%,28%,10%); fill-rule: evenodd;"/>
+					<circle cx="509.0" cy="120.875" r="4.0" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(67%,28%,10%); fill-rule: evenodd;"/>
+					<circle cx="651.0" cy="93.49652777777777" r="4.0" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(67%,28%,10%); fill-rule: evenodd;"/>
+					<polyline points="83 86.00347, 225 98.10764, 367 115.9757, 509 129.2326, 651 134.7083" style="stroke: rgb(9%,39%,55%); stroke-linecap: round; stroke-width: 3; fill: None; fill-rule: evenodd;"/>
+					<polygon points="79 86.00347, 83 90.00347, 87 86.00347, 83 82.00347" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(9%,39%,55%); fill-rule: evenodd;"/>
+					<polygon points="221 98.10764, 225 102.1076, 229 98.10764, 225 94.10764" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(9%,39%,55%); fill-rule: evenodd;"/>
+					<polygon points="363 115.9757, 367 119.9757, 371 115.9757, 367 111.9757" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(9%,39%,55%); fill-rule: evenodd;"/>
+					<polygon points="505 129.2326, 509 133.2326, 513 129.2326, 509 125.2326" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(9%,39%,55%); fill-rule: evenodd;"/>
+					<polygon points="647 134.7083, 651 138.7083, 655 134.7083, 651 130.7083" style="stroke: rgb(100%,100%,100%); stroke-linecap: butt; stroke-width: 0.1; fill: rgb(9%,39%,55%); fill-rule: evenodd;"/>
+				</g>
+			</g>
+			<text x="310.834" y="20" style="font-family: Helvetica; font-size: 14px;fill: rgb(9%,17%,21%); stroke:none;" transform="translate(0,40) scale(1,-1)">重擊分到的金幣（%）</text>
+		</g>
+	</g>
+</svg>
