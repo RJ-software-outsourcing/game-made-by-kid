@@ -51,31 +51,68 @@ async function installRelease() {
   }
 }
 
-// An interrupted download never replaces the last complete cup. A new worker
-// takes over after the previous game windows close, including an active bout.
-self.addEventListener('install', (event) => {
-  event.waitUntil(installRelease())
+// Keep an open fight on the release it started with. A freshly navigated tab
+// gets the verified new release even if another tab is still in the ring.
+const pinsName = 'robot-rally-clients:' + root.pathname
+const activeKey = new URL('offline-active-release',root).href
+const clientKey = id => new URL('offline-clients/' + encodeURIComponent(id),root).href
+const releases = new Map()
+const pins = () => caches.open(pinsName)
+
+async function pin(id, name) {
+  if (!id) return
+  releases.set(id,name)
+  await (await pins()).put(clientKey(id),new Response(name))
+}
+async function releaseFor(id) {
+  if (!id) return cacheName
+  if (releases.has(id)) return releases.get(id)
+  const saved = await (await pins()).match(clientKey(id))
+  const name = saved ? await saved.text() : cacheName
+  releases.set(id,name)
+  return name
+}
+async function adoptRelease() {
+  const store = await pins(), known = await caches.keys()
+  const wasActive = await store.match(activeKey)
+  // Workers shipped before per-tab tracking kept the active cache first;
+  // any later complete cache may have been waiting behind an open window.
+  const older = known.slice(0,known.indexOf(cacheName)).filter(name=>name.startsWith(prefix))
+  const previous = wasActive ? await wasActive.text() : older[0] || cacheName
+  const clients = (await self.clients.matchAll({type:'window',includeUncontrolled:true}))
+    .filter(client=>client.url.startsWith(root.href))
+  const live = new Set(clients.map(client=>clientKey(client.id)))
+  const keep = new Set([cacheName,previous])
+  for (const client of clients) {
+    if (!await store.match(clientKey(client.id))) await pin(client.id,previous)
+    keep.add(await releaseFor(client.id))
+  }
+  await store.put(activeKey,new Response(cacheName))
+  await self.clients.claim()
+  for (const req of await store.keys())
+    if (req.url !== activeKey && !live.has(req.url)) await store.delete(req)
+  for (const name of older) if (!keep.has(name)) await caches.delete(name)
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil(installRelease().then(()=>self.skipWaiting()))
 })
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    (async () => {
-      for (const key of await caches.keys()) {
-        if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key)
-      }
-      await self.clients.claim()
-    })()
-  )
-})
-self.addEventListener('fetch', (event) => {
-  const request = event.request,
-    url = new URL(request.url)
-  if (request.method !== 'GET' || url.origin !== root.origin) return
-  const target = url.pathname === root.pathname ? new URL('index.html', root).href : files.get(url.pathname)
-  if (!target) return
-  event.respondWith(
-    (async () => {
-      const saved = await (await caches.open(cacheName)).match(target)
-      return saved || fetch(request)
-    })()
-  )
+self.addEventListener('activate', event => event.waitUntil(adoptRelease()))
+self.addEventListener('fetch', event => {
+  const {request} = event, url = new URL(request.url)
+  if (request.method !== 'GET' || !url.href.startsWith(root.href)) return
+  const document = request.mode==='navigate' &&
+    (url.pathname===root.pathname || url.pathname===root.pathname+'index.html')
+  // A previous release can still request art that the new one no longer lists.
+  const target = url.pathname===root.pathname ? new URL('index.html',root).href :
+    files.get(url.pathname) || url.origin+url.pathname
+  event.respondWith((async()=>{
+    let name
+    if (document) {
+      name=cacheName
+      await pin(event.resultingClientId || event.clientId,name)
+    } else name=await releaseFor(event.clientId)
+    const saved=await (await caches.open(name)).match(target)
+    return saved || fetch(request)
+  })())
 })
