@@ -10,6 +10,7 @@ import {
   modes,
   cost,
   partFor,
+  attackFor,
   withPart,
   tradePart,
   sellPart,
@@ -466,14 +467,17 @@ function scout() {
       (r.weak ? '' : ' ' + r.hint) +
       '</p>' + planCard(preview(),r,true) + '<div class="spec-row"><span>Fight style</span><b>' + modes[r.build.mode].name + '</b></div><div class="scout-list">' +
       slots
-        .map(
-          (s) =>
-            '<div class="spec-row"><span>' +
-            s.short +
-            '</span><b>' +
-            partFor(s.id, r.build[s.id]).name +
-            '</b></div>'
-        )
+        .map(s => {
+          let label = s.short, item = partFor(s.id,r.build[s.id])
+          if (s.id === 'weapon') {
+            item = attackFor(r.build)
+            if (r.build.naturalAttack) label = 'Attack'
+          }
+          if (s.id === 'motor' && r.style?.shape === 'shrimp') {
+            return '<div class="spec-row"><span>Drive</span><b>Walking legs</b></div>'
+          }
+          return '<div class="spec-row"><span>' + label + '</span><b>' + item.name + '</b></div>'
+        })
         .join('') +
       '</div><div class="summary-line"><span class="small">Same budget as you</span>' +
       money(r.budget) +

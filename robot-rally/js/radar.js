@@ -1,8 +1,8 @@
-import { slots, statScales, partGain, basePoints, stats } from './catalog.js'
+import { slots, statScales, ability, stats } from './catalog.js'
 import { trackingChance } from './match.js'
 const labels = slots.map((s) => statScales[s.id][0])
 export function rating(build) {
-  return slots.map(({ id }) => (basePoints(id, build.chassis) + partGain(id, build[id])) / 100)
+  return slots.map(({ id }) => ability(build, id) / 100)
 }
 const comparisons = [
   ['Your weapon gets ready sooner.', ' can hit again sooner.'],

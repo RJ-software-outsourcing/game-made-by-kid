@@ -4,6 +4,7 @@ import { Group, Raycaster, Vector3 } from '../vendor/three.module.js'
 import { bareBuild, cupRound, driveSlots, partFor, weaponKind } from '../js/catalog.js'
 import { SCOUT_RULES, createMatch, roundSeed, step } from '../js/match.js'
 import { altitude } from '../js/rival-styles.js'
+import { rating } from '../js/radar.js'
 import { createRivalRobot } from '../js/rival-robot.js'
 import { createRobot } from '../js/robot.js'
 
@@ -178,6 +179,7 @@ test('one cup finalist picks forward then curls its linked tail to escape a clos
   assert.equal(r.style.shape,'shrimp')
   assert.equal(r.build.weapon,-1)
   assert.match(r.habit,/Twin claws/)
+  assert.equal(Math.round(rating(r.build).at(-1)*100),68)
   const model=createRivalRobot(r.build,r.style)
   try {
     assert.equal(model.shadowParts().filter(({node})=>node.name==='Curved pincer finger').length,4)
