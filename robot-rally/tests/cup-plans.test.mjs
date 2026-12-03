@@ -70,3 +70,24 @@ test('a named drawn rival replays its scored plan and debrief from the same hits
   assert.match(report,/Try .+ to raise your /)
   assert.doesNotMatch(report,/damage|saved.*health|health.*hit/i)
 })
+
+test('the result names a winning strength and the separate rating the child can improve', () => {
+  const build = {chassis:3, brain:2, motor:1, cell:2, shell:2, lens:0, weapon:3, mode:2}
+  const rival = cupRound({draw:25},1)
+  const match = createMatch(build,rival.build,roundSeed(1))
+  while (match.winner === null) step(match)
+  const report = roundDebrief(match,['Knuckle','Whirl'])
+  assert.match(report,/Knuckle had better Aim than Whirl \(45 to 29\)/)
+  assert.match(report,/Knuckle had lower Speed than Whirl \(39 to 68\)/)
+  assert.match(report,/Try a faster drive to raise your Speed/)
+})
+
+test('a winner with equal ratings gets credit for its actual play', () => {
+  const build = bareBuild(0)
+  const match = createMatch(build,build,roundSeed(0))
+  match.winner = 1
+  match.robots[1].cleanHits = 2
+  const report = roundDebrief(match,['Blue','Iron'])
+  assert.match(report,/Iron landed more clean hits/)
+  assert.doesNotMatch(report,/had better|had lower/)
+})

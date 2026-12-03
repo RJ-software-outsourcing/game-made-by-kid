@@ -124,7 +124,7 @@ export function upgradeFocus(match, descending=equipmentGaps(match)) {
 export function roundDebrief(match, names) {
   const [own, rival] = match.robots
   if (rival.special === 'flight' && own.s.tool && (own.build.weapon ?? -1) % 4 < 2)
-    return names[1] + ' could fly above your hits. Fit a rocket or laser to reach it.'
+    return names[1] + ' flew above ' + names[0] + '’s close hits. Fit a rocket or laser to reach it.'
   const descending = equipmentGaps(match)
   const winner = match.winner === 1 ? rival : own, otherBot = winner === own ? rival : own
   const mean = bot => bot.cleanDamage / (bot.cleanHits || 1)
@@ -137,9 +137,19 @@ export function roundDebrief(match, names) {
   plays.sort((a,b)=>b[1]-a[1])
   const edge = descending.find(x=>x.id===plays[0]?.[0]) ?? (match.winner===1?descending.at(-1):descending[0])
   const better = edge.gap > 0 ? 0 : 1, other = 1-better
+  const hasWinningEdge = match.winner === 2 || (edge.gap !== 0 && better === match.winner)
   const next = upgradeFocus(match,descending)
-  const line = edge.gap ? names[better] + ' had better ' + edge.stat + ' than ' + names[other] + ' (' +
+  let line = edge.gap ? names[better] + ' had better ' + edge.stat + ' than ' + names[other] + ' (' +
     ability(match.robots[better].build,edge.id) + ' to ' + ability(match.robots[other].build,edge.id) + ').' :
     names[0] + ' and ' + names[1] + ' matched on ' + edge.stat + '.'
+  if (!hasWinningEdge) {
+    const action = winner.cleanHits > otherBot.cleanHits ? ' landed more clean hits.' :
+      winner.blocks > otherBot.blocks ? ' blocked more hits.' : ' finished with more health left.'
+    line = names[match.winner] + action
+  }
+  if (next && next.gap < 0 && (edge.id !== next.id || !hasWinningEdge)) {
+    line += ' ' + names[0] + ' had lower ' + next.stat + ' than ' + names[1] +
+      ' (' + ability(own.build,next.id) + ' to ' + ability(rival.build,next.id) + ').'
+  }
   return line + (next ? ' Try ' + upgrades[next.id] + ' to raise your ' + next.stat + '.' : '')
 }
