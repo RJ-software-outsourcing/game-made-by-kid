@@ -1,3 +1,4 @@
+import { prepareCounterplay } from './counterplay.js'
 import { walks } from './footprint.js'
 import { altitude, turnsToFire } from './rival-styles.js'
 import { legacyStats, steelStats } from './legacy-stats.js'
@@ -7,7 +8,7 @@ import { driveManeuver, maneuverState } from './maneuvers.js'
 import { bubbleContact } from './bubble-motion.js'
 import { wheelState, rollWheels } from './wheel-motion.js'
 import { checkBattery, driveState, tickDrive, cornerX } from './drive.js'
-import { stats, pitStats, enduranceStats, cornerStats, strikeForce, normalizeBuild, scoutPlan, cupRound, rounds, weaponKind } from './catalog.js'
+import { stats, pitStats, enduranceStats, cornerStats, strikeForce, normalizeBuild, scoutPlan, classicAbility, cupRound, rounds, weaponKind } from './catalog.js'
 import {
   guardHalfAngle,
   leadingHand,
@@ -29,7 +30,8 @@ export const ENDURANCE_RULES = 14
 export const PIT_RULES = 15
 export const SCOUT_RULES = 16
 export const SHOW_RULES = 17
-export const MATCH_RULES = 18
+export const COUNTERPLAY_RULES = 19
+export const MATCH_RULES = COUNTERPLAY_RULES
 // Keep fixed simulation ticks reproducible. Current bouts show three ticks
 // in the time older bouts showed four, including travel, shots and pit stops.
 export const fightPace = (rules = MATCH_RULES) => rules >= PIT_RULES ? .75 : 1
@@ -40,14 +42,19 @@ export function partsForRules(build, rules) {
   return ['brain', 'motor', 'cell', 'shell', 'lens'].every(id => (build[id] ?? -1) < 4) &&
     (build.weapon ?? 0) < (rules >= CORNER_RULES ? 8 : 4)
 }
-export const roundSeed = (stage) => 197 + stage * 101
+export const roundSeed = (stage, draw = 0, rules = MATCH_RULES) =>
+  (197 + stage * 101 + (rules >= COUNTERPLAY_RULES ? Math.imul(draw, 2654435761) : 0)) >>> 0
 function opponentForRules(build,rules) {
+  if (build.kitRules > rules) {
+    const stage=build.scoutStage
+    return cupRound({draw:1+build.chassis*6**stage},stage,rules).build
+  }
   if (rules>=18 || build.naturalAttack!=='claws') return build
   const {naturalAttack,...archived}=build
   return {...archived,weapon:9}
 }
 export function rivalBuild(stage, rules = MATCH_RULES, draw = 0) {
-  if (draw && rules >= SCOUT_RULES) return opponentForRules(cupRound({draw}, stage).build,rules)
+  if (draw && rules >= SCOUT_RULES) return opponentForRules(cupRound({draw}, stage, rules).build,rules)
   const build = rounds[stage].build
   if (rules < ENDURANCE_RULES && stage === 0) return { ...build, cell: 0, lens: 1 }
   if (rules < ENDURANCE_RULES && stage === 1) return { ...build, motor: 1, lens: 2, cell: rules < STEEL_RULES ? 2 : 0 }
@@ -65,7 +72,7 @@ function fighter(build, side, seed, rules) {
   build = normalizeBuild(build)
   const mode = rules < STEEL_RULES ? build.brain : build.mode
   const s = rules < STEEL_RULES ? legacyStats(build) : rules < CORNER_RULES ? steelStats(build, cornerStats(build)) : rules === CORNER_RULES ? cornerStats(build)
-    : rules === ENDURANCE_RULES ? enduranceStats(build) : rules === PIT_RULES ? pitStats(build) : stats(build)
+    : rules === ENDURANCE_RULES ? enduranceStats(build) : rules === PIT_RULES ? pitStats(build) : stats(build, rules < COUNTERPLAY_RULES)
   return {
     ...driveState(build, s, rules === ORIGINAL_REFILL_RULES, mode),
     ...maneuverState(),
@@ -73,6 +80,7 @@ function fighter(build, side, seed, rules) {
     ringScale: rules >= SCOUT_RULES ? ringScale : 1,
     swapping: false,
     ...wheelState((-side * Math.PI) / 2),
+    aimRoll: rules >= COUNTERPLAY_RULES ? seed >>> 0 || 1 : undefined,
     aimPhase: 0.45 + ((seed * 37) % 101) / 420,
     x: side * 2.5,
     z: 0,
@@ -120,8 +128,8 @@ export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
   b = opponentForRules(b,rules)
   const stage = b.scoutStage
   const opponent = rules >= SCOUT_RULES && Number.isInteger(stage)
-    ? cupRound({ draw: 1 + b.chassis * 6 ** stage }, stage) : null
-  const plan = opponent && scoutPlan(a, opponent, stage, rules >= SHOW_RULES)
+    ? cupRound({ draw: 1 + b.chassis * 6 ** stage }, stage, rules) : null
+  const plan = opponent && scoutPlan(a, opponent, stage, rules >= SHOW_RULES, rules < COUNTERPLAY_RULES ? classicAbility : undefined)
   const robots = [fighter(a, -1, seed, rules), fighter(b, 1, seed, rules)]
   if (rules >= SHOW_RULES && opponent) {
     robots[1].special = rules === SHOW_RULES && stage === 3 ? null : opponent.style.ability
@@ -130,7 +138,9 @@ export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
     const forwardMount = side && opponent ? turnsToFire(opponent.style.shape) : walks(bot.build.chassis)
     bot.handheld = forwardMount && weaponKind(bot.build.weapon) >= 2
   }
+  const openingPower = rules >= COUNTERPLAY_RULES ? prepareCounterplay(robots, opponent, plan) : plan?.ready ? 1.55 : 1
   return {
+    openingPower,
     plan,
     rules,
     robots,
@@ -145,9 +155,13 @@ export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
     winner: null
   }
 }
-// A lens accumulates tracking confidence between attempts. Equal builds on
-// opposite starting marks get the same precision, with no first-mover luck.
+// Both sides start on the same reproducible aim sequence. Archived rules
+// accumulate tracking confidence between attempts.
 function aimed(p, chance) {
+  if (p.aimRoll !== undefined) {
+    p.aimRoll = (Math.imul(p.aimRoll, 1664525) + 1013904223) >>> 0
+    return p.aimRoll / 4294967296 < chance
+  }
   p.aimPhase += chance
   if (p.aimPhase < 1) return false
   p.aimPhase -= 1
@@ -237,6 +251,12 @@ function plan(p, other, index, m) {
     return intent
   }
   chooseLane(p, other, intent, m.time)
+  if (m.rules >= COUNTERPLAY_RULES && guarding && !p.rest && weaponKind(p.build.weapon) < 2 &&
+      weaponKind(other.build.weapon) >= 2 && dist > p.s.tool.reach + .35) {
+    intent.vx = ux * p.s.speed * .86
+    intent.vz = uz * p.s.speed * .86
+    p.tactic = 'Shield advance'
+  }
   driveManeuver(p, other, index, m, intent, STEP)
   if (m.rules >= STEEL_RULES && intent.canStart) {
     // A timer sets the shortest break. The pilot chooses whether to swing now.
@@ -304,10 +324,11 @@ export function step(m) {
     const strength = strategy === 0 ? 1.19 : strategy === 3 ? 0.83 : 1
     const force = strikeForce(p.build, p.s)
     const armor = weapon === 3 ? q.s.armor * 0.18 : q.s.armor
-    const absorption = weapon === 1 || weapon === 3 ? 0.68 : 0.38
-    const opening = i === 0 && m.plan?.ready && !blocked
+    const absorption = m.rules >= COUNTERPLAY_RULES && weapon === 3 ? .42 : weapon === 1 || weapon === 3 ? 0.68 : 0.38
+    const exploit = i === 0 ? m.openingPower : 1
+    const opening = blocked ? 1 + (m.rules >= COUNTERPLAY_RULES ? .62 : 0)*(exploit-1) : exploit
     const damage =
-      (q.locked ? .69 : 1) * (opening ? 1.55 : 1) * 0.85 *
+      (q.locked ? .69 : 1) * opening * (p.contactPower ?? 1) * 0.85 *
       force *
       p.s.tool.power *
       strength *
@@ -315,7 +336,7 @@ export function step(m) {
       (blocked ? absorption : 1) *
       (flanking ? 1.47 : 1)
     pending[1 - i] += damage
-    if (opening) p.planDamage = (p.planDamage || 0) + damage - damage / 1.55
+    if (opening > 1) p.planDamage = (p.planDamage || 0) + damage - damage / opening
     p.damage += damage
     p.hits++
     if (flanking) {
@@ -327,7 +348,7 @@ export function step(m) {
       q.blocks++
       shieldCost[1 - i] += shieldEnergy(q)
       if (intents[i].dist <= 1.95 && altitude(p,m.time) <= .38) {
-        reply = q.s.force * 0.43 * (1 - p.s.armor)
+        reply = q.s.force * 0.43 * (1 - p.s.armor) * (q.contactPower ?? 1)
         pending[i] += reply
         q.damage += reply
         q.counter = 1

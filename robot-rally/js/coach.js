@@ -1,4 +1,5 @@
-import { slots, partFor, modes, frames, parts, partGain, ability, strikeForce } from './catalog.js'
+import { slots, partFor, modes, frames, parts, partGain, ability, classicAbility, strikeForce } from './catalog.js'
+import { COUNTERPLAY_RULES } from './match.js'
 import { endurancePercent } from './endurance.js'
 
 export function attemptSummary(match, stage, draw = 0) {
@@ -111,9 +112,12 @@ const upgrades = {
   shell:'thicker armor', lens:'a better sight', weapon:'a stronger weapon'
 }
 
+const scoredAbility = match => match.rules < COUNTERPLAY_RULES ? classicAbility : ability
+
 function equipmentGaps(match) {
+  const score = scoredAbility(match)
   const [own,rival]=match.robots
-  return slots.map(({id,stat})=>({id,stat,gap:ability(own.build,id)-ability(rival.build,id)})).sort((a,b)=>b.gap-a.gap)
+  return slots.map(({id,stat})=>({id,stat,gap:score(own.build,id)-score(rival.build,id)})).sort((a,b)=>b.gap-a.gap)
 }
 export function upgradeFocus(match, descending=equipmentGaps(match)) {
   const [own,rival]=match.robots
@@ -122,6 +126,7 @@ export function upgradeFocus(match, descending=equipmentGaps(match)) {
 }
 
 export function roundDebrief(match, names) {
+  const score = scoredAbility(match)
   const [own, rival] = match.robots
   if (rival.special === 'flight' && own.s.tool && (own.build.weapon ?? -1) % 4 < 2)
     return names[1] + ' flew above ' + names[0] + '’s close hits. Fit a rocket or laser to reach it.'
@@ -133,14 +138,14 @@ export function roundDebrief(match, names) {
     ['shell',winner.savedByShell-otherBot.savedByShell], ['cell',winner.openDamage-otherBot.openDamage],
     ['motor',(winner.evades-otherBot.evades)*8], ['lens',(otherBot.misses-winner.misses)*5],
     ['brain',(winner.cleanHits-otherBot.cleanHits)*6]
-  ].filter(([id,weight]) => weight>0 && ability(winner.build,id)>ability(otherBot.build,id))
+  ].filter(([id,weight]) => weight>0 && score(winner.build,id)>score(otherBot.build,id))
   plays.sort((a,b)=>b[1]-a[1])
   const edge = descending.find(x=>x.id===plays[0]?.[0]) ?? (match.winner===1?descending.at(-1):descending[0])
   const better = edge.gap > 0 ? 0 : 1, other = 1-better
   const hasWinningEdge = match.winner === 2 || (edge.gap !== 0 && better === match.winner)
   const next = upgradeFocus(match,descending)
   let line = edge.gap ? names[better] + ' had better ' + edge.stat + ' than ' + names[other] + ' (' +
-    ability(match.robots[better].build,edge.id) + ' to ' + ability(match.robots[other].build,edge.id) + ').' :
+    score(match.robots[better].build,edge.id) + ' to ' + score(match.robots[other].build,edge.id) + ').' :
     names[0] + ' and ' + names[1] + ' matched on ' + edge.stat + '.'
   if (!hasWinningEdge) {
     const action = winner.cleanHits > otherBot.cleanHits ? ' landed more clean hits.' :
@@ -149,7 +154,7 @@ export function roundDebrief(match, names) {
   }
   if (next && next.gap < 0 && (edge.id !== next.id || !hasWinningEdge)) {
     line += ' ' + names[0] + ' had lower ' + next.stat + ' than ' + names[1] +
-      ' (' + ability(own.build,next.id) + ' to ' + ability(rival.build,next.id) + ').'
+      ' (' + score(own.build,next.id) + ' to ' + score(rival.build,next.id) + ').'
   }
   return line + (next ? ' Try ' + upgrades[next.id] + ' to raise your ' + next.stat + '.' : '')
 }

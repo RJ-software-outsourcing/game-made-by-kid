@@ -1,10 +1,11 @@
+import { tacticFit, fitLabel, profileHint } from './counterplay.js'
 import { newCupDraw } from './cup-draw.js'
 import {
   slots,
   weaponRange,
   parts,
   rounds,
-  cupRound, scoutPlan, ability, driveSlots, statScales,
+  cupRound, scoutPlan, scoutTarget, ability, driveSlots, statScales, framePercent,
   frames,
   guideReading,
   modes,
@@ -30,7 +31,7 @@ import {
   isAudioKey,
   garageReceipts
 } from './progress.js'
-import { createMatch, rivalBuild, roundSeed, step, STEP, fightPace } from './match.js'
+import { createMatch, rivalBuild, roundSeed, step, STEP, fightPace, COUNTERPLAY_RULES } from './match.js'
 import { finishPanel } from './endurance.js'
 import {
   openingScore,
@@ -161,7 +162,8 @@ function hearGarageChoice() {
   silenceVoice()
   const generation = voiceGeneration
   const section = mode, build = cup.build
-  if (section === 'body' || (section === 'pick' && slot === 'motor' && driveSlots(build.chassis)[1].short === 'Legs')) return hear(spoken)
+  if (section === 'tactics' || (section === 'pick' && framePercent(slot,build.chassis)!==100) ||
+      (section === 'pick' && slot === 'motor' && driveSlots(build.chassis)[1].short === 'Legs')) return hear(spoken)
   const play = section === 'pick' ? partReader.play(slot, choice, build[slot]) :
     partReader.play(section, section === 'body' ? build.chassis : build.mode)
   play.then((played) => {
@@ -219,7 +221,7 @@ function draw() {
   document.querySelector('#home .eyebrow').textContent = cup.champion ? 'FINAL RIVAL' : 'NEXT RIVAL'
   if (home) {
     $('cup-draw').innerHTML = '<div class="bout-card"><i>' + marks('flag', 28) +
-      '</i><div><small>Your fight style</small><b>' + modes[b.mode].name + '</b></div>' +
+      '</i><div><small>Your fight style · ' + fitLabel(tacticFit(b)) + '</small><b>' + modes[b.mode].name + '</b></div>' +
       '<button data-nav="tactics" class="soft">Change</button></div>' +
       planCard(b,r) + btn('bracket', marks('trophy') + ' See bracket')
   }
@@ -283,16 +285,16 @@ function drawBay(b) {
         const f = frames[i]
         return `<button class="frame-option" data-frame="${i}" aria-pressed="${b.chassis === i}">
           <i class="body-art" style="--body-x:${i * 20}%"></i><span class="frame-copy">
-          <strong>${f.name}</strong><span class="trait good"><i>+</i><span><b>${statScales[f.strong][0]}</b><small>${f.good}</small></span></span>
-          <span class="trait weak"><i>−</i><span><b>${statScales[f.weak][0]}</b><small>${f.trade}</small></span></span></span></button>`
+          <strong>${f.name}</strong><span class="trait good"><i>+</i><span><b>${statScales[f.strong][0]} +${framePercent(f.strong,i)-100}%</b><small>${f.good}</small></span></span>
+          <span class="trait weak"><i>−</i><span><b>${statScales[f.weak][0]} −${100-framePercent(f.weak,i)}%</b><small>${f.trade}</small></span></span></span></button>`
       }).join('') + '</div>' + nextStep('tactics', 'Pick fight style')
   } else if (mode === 'tactics') {
-    spoken = guideReading('tactics', b.mode)
+    spoken = guideReading('tactics', b.mode) + ' ' + fitLabel(tacticFit(b)) + ' for ' + nameOf(b) + '.'
     html = bayHead('Fight style') + '<div class="mode-options" role="group" aria-label="Attack mode">' +
       modes.map((m, i) => `<button class="mode-card" data-mode-choice="${i}" aria-pressed="${i === b.mode}">
         <i class="mode-symbol">${marks(m.icon, 31)}</i><span><strong>${m.name}</strong>
-        <small>${m.fit}</small><span>${m.line}</span><span class="trait good"><i>+</i>${m.good}</span><span class="trait weak"><i>−</i>${m.weak}</span></span></button>`).join('') +
-      '</div>' + nextStep('parts', 'Pick parts')
+        <small class="style-fit" data-fit="${fitLabel(tacticFit(b,i)).split(' ')[0]}">${fitLabel(tacticFit(b,i))} · ${m.fit}</small><span>${m.line}</span><span class="trait good"><i>+</i>${m.good}</span><span class="trait weak"><i>−</i>${m.weak}</span></span></button>`).join('') +
+      '</div><p class="panel-note">Big hits catch fast bots. Fast bots can get past shields. Shields stop big hits.</p>' + nextStep('parts', 'Pick parts')
   } else if (mode === 'paint') {
     html =
       bayHead('Paint shop') +
@@ -433,18 +435,18 @@ function planCard(b, r, detail = false) {
   const plan = scoutPlan(b, r, cup.round)
   if (!plan) return ''
   const rows = (ids, met, low) => ids.map(id => {
-    const goal = low ? Math.max(56, ability(r.build,id) + 12) : ability(r.build,id) - 10
+    const goal = scoutTarget(r,id,low)
     return '<div class="plan-goal"><b>' + (met.includes(id) ? '✓ ' : '') +
       slots.find(s => s.id === id).stat + '</b><span>Them ' + ability(r.build,id) + ' · You ' + ability(b,id) + ' · Goal ' + goal + '</span></div>'
   }).join('')
   const total = Math.min(plan.leads.length,plan.need) + Math.min(plan.covered.length,plan.cover)
   const label = plan.needsRange ? 'Flying rival · Fit a rocket or laser' : plan.ready ? '✓ Fight plan ready' : 'Fight plan · ' + total + ' of ' + (plan.need + plan.cover)
   return detail ? '<section class="fight-plan"><h3>' + label + '</h3><p>' + r.hint +
-    ' Finish the plan for 55% more damage on hits that get past the shield.</p><strong>Their low stats · beat ' +
+    (cup.round === 0 ? ' Each step toward a weak spot helps your hits.' : ' Meet the goals for stronger hits.') + '</p><strong>Their low stats · beat ' +
     plan.need + '</strong>' + rows(r.weak,plan.leads,true) + '<strong>Their strong stats' +
     (plan.cover ? ' · keep up in ' + plan.cover : '') + '</strong>' +
-    (plan.cover ? rows(r.strong,plan.covered,false) : r.strong.map(id => slots.find(s => s.id === id).stat).join(', ')) +
-    '</section>' : '<button class="plan-link" data-act="scout">' + label + ' ›</button>'
+    (plan.cover ? rows(r.strong,plan.covered,false) + '<small>Get close to these goals to soften their hits.</small>' : r.strong.map(id => slots.find(s => s.id === id).stat).join(', ')) +
+    '<p>' + profileHint(r.build) + '</p></section>' : '<button class="plan-link" data-act="scout">' + label + ' ›</button>'
 }
 function openFlyingShelf() {
   hide()
@@ -733,7 +735,7 @@ function practiceResult() {
     newPart = partFor(id, practice.build[id],practice.build.chassis).name
   const same = oldPart === newPart
   const seen = trialScore(match, practice.run)
-  const other = same ? seen : openingScore(practice.candidate ? practice.fitted : practice.build, matchStage, match.robots[1].build)
+  const other = same ? seen : openingScore(practice.candidate ? practice.fitted : practice.build, matchStage, match.robots[1].build,cup.draw)
   const [before, after] = practice.candidate ? [other, seen] : [seen, other]
   const pair = practice.secondSlot
   const rows = trialDetail(pair ? 'pair' : id, before, after)
@@ -844,7 +846,7 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   const paint = paintById(asReplay ? savedResult.paint : resumed?.paint) || enamel
   view.setPaint(paint[2])
   view.setRobots(b, r, false)
-  match = createMatch(b, r.build, roundSeed(matchStage), rules)
+  match = createMatch(b, r.build, roundSeed(matchStage,cup.draw,rules), rules)
   match.paint = paint[0]
   if (trial) {
     trial.run = trialRun()
@@ -1104,7 +1106,12 @@ function resultScreen() {
       ? 'Four wins! Your bot takes home the Bolt Cup.'
       : 'Next up is ' + round().rival + '. You can now spend ' + round().budget + ' coins.'
     : ''
-  const debrief = roundDebrief(match, [ownName,r.rival])
+  let debrief = roundDebrief(match, [ownName,r.rival])
+  const hardStyle = !won && match.rules >= COUNTERPLAY_RULES && fitLabel(tacticFit(a.build)) === 'Hard fit'
+  if (hardStyle) {
+    const best = modes.reduce((best,_,i) => tacticFit(a.build,i) > tacticFit(a.build,best) ? i : best, 0)
+    debrief += ' ' + modes[a.build.mode].name + ' is hard for your bot. Try ' + modes[best].name + ' for free.'
+  }
   spoken = [title, debrief, note].filter(Boolean).join(' ').replaceAll(' → ', ' to ')
   show(
     'result',
@@ -1121,6 +1128,7 @@ function resultScreen() {
         : '') +
       '<div class="result-actions">' +
       (!won ? btn('result-parts', marks('wrench') + ' Change parts', 'primary') : '') +
+      (hardStyle ? btn('result-tactics', 'Change fight style') : '') +
       (won && matchStage === 3 ? btn('new-cup', 'Play a new cup', 'primary') : '') +
       btn('garage', won ? (matchStage === 3 ? 'See trophy' : 'Next round') : 'Back to garage',
         won && matchStage !== 3 ? 'dark-action' : '') +
@@ -1361,6 +1369,7 @@ function runAction(act) {
     view.facePart(slot)
     return
   }
+  if (act === 'result-tactics' && modal === 'result') return backToGarage('tactics')
   if (act === 'result-parts' && modal === 'result') {
     return backToGarage('parts', upgradeFocus(match)?.id ?? 'weapon')
   }

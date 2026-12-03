@@ -8,6 +8,9 @@ import { slots, parts, frames, modes, ability, cupRound, scoutPlan } from '../js
 import { createMatch, roundSeed, step } from '../js/match.js'
 
 const all = isMainThread ? process.argv.includes('--all') : workerData.all
+const stageOption = process.argv.find(arg=>arg.startsWith('--stages='))
+const stages = isMainThread ? (stageOption ? stageOption.slice(9).split(',').map(n => Number(n)-1) : [0,1,2,3]) : workerData.stages
+if (isMainThread) assert.ok(stages.length && stages.every(s => Number.isInteger(s) && s>=0 && s<4))
 const sampleRate = Number(process.env.RALLY_SAMPLE_RATE || 400)
 function examine(chassis, mode) {
   const stats = Array.from({length:4}, () => Array.from({length:6}, () =>
@@ -29,11 +32,15 @@ function examine(chassis, mode) {
     for (let stage=0;stage<4;stage++) {
       roll = (Math.imul(roll,1664525)+1013904223) >>> 0
       const v = Math.floor(roll / 4294967296 * 6), rival = opponents[stage][v]
-      if (cost > rival.budget) continue
+      if (!stages.includes(stage) || cost > rival.budget) continue
       const group=stats[stage][v][Number(scoutPlan(build,rival,stage).ready)]
       group.legal++
       if (!all && roll % sampleRate !== 0) continue
-      const m=createMatch(build,rival.build,roundSeed(stage))
+      // Keep the published rival draw, and distribute the other three cup
+      // digits independently so we exercise seeds that a real cup can have.
+      const place=6**stage, other=(roll>>>8)%216
+      const draw=1+other%place+v*place+Math.floor(other/place)*place*6
+      const m=createMatch(build,rival.build,roundSeed(stage,draw))
       while (m.winner===null) step(m)
       group.played++
       group.won+=Number(m.winner===0)
@@ -54,10 +61,11 @@ if (!isMainThread) {
   const n=Math.min(8,availableParallelism())
   const result=[]
   await Promise.all(Array.from({length:n},(_,i)=>new Promise((resolve,reject)=>{
-    const w=new Worker(new URL(import.meta.url),{workerData:{all,jobs:jobs.filter((_,j)=>j%n===i)}})
+    const w=new Worker(new URL(import.meta.url),{workerData:{all,stages,jobs:jobs.filter((_,j)=>j%n===i)}})
     w.on('message',s=>{result.push(s); if(all)console.log('Finished',result.length,'of',jobs.length,'chassis/style pairs')}).on('error',reject).on('exit',code=>code?reject(Error('Worker '+code)):resolve())
   })))
-  for(let stage=0;stage<4;stage++){
+  const issues=[]
+  for(const stage of stages){
     const total=[{legal:0,played:0,won:0},{legal:0,played:0,won:0}]
     const byRival=[]
     for(let v=0;v<6;v++){
@@ -69,9 +77,10 @@ if (!isMainThread) {
       }
       byRival.push(Math.round(100*wins/bouts))
     }
-    assert.ok(byRival.every(rate => rate >= 60), 'Every rival must have a practical counter')
-    assert.ok(total[1].won / total[1].played >= .70, 'Meeting the plan should usually win')
+    if(byRival.some(rate => rate < 60)) issues.push('Round '+(stage+1)+' has a rival below 60% with the plan')
+    if(total[1].won / total[1].played < .70) issues.push('Round '+(stage+1)+' has plan wins below 70%')
     if (all) assert.ok(total.every(cell => cell.legal === cell.played))
     console.log('Round',stage+1,JSON.stringify(total),'plan win % by rival',byRival.join('/'))
   }
+  assert.deepEqual(issues,[])
 }

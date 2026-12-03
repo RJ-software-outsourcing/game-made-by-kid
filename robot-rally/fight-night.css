@@ -150,6 +150,8 @@
 .mode-card > span { display:grid; gap:7px; }
 .mode-card strong { font-size:clamp(22px,2.05vw,30px); letter-spacing:-.04em; }
 .mode-card small { width:fit-content; color:#f7cb82; font-size:14px; }
+.mode-card .style-fit[data-fit="Good"] { color:#a6edc8; }
+.mode-card .style-fit[data-fit="Hard"] { color:#ffab94; }
 .mode-card span span { font-size:clamp(16px,1.3vw,20px); color:#e0e5e8; line-height:1.23; }
 #garage #dock { position:static; transform:none; display:flex; width:100%; margin:0; justify-content:center; flex-shrink:0; gap:3px;
   padding:5px max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left)); border:0; border-top:1px solid #414a53; border-radius:0; background:#11171c; box-shadow:none; }

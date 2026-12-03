@@ -1,4 +1,4 @@
-import { parts, driveSlots, slots, partFor, comparePart, partReading, weaponRange } from './catalog.js'
+import { parts, driveSlots, slots, partFor, comparePart, partReading, weaponRange, framePercent } from './catalog.js'
 import { icon } from './icons.js'
 import { partArt } from './part-art.js'
 import { rating, compareLine } from './radar.js'
@@ -68,7 +68,7 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
   const cards = parts[id].map((_, i) => ({ p:partFor(id,i,build.chassis), i })).filter(({i}) => !range || weaponRange(i) === range).sort((a, b) => a.p.price - b.p.price)
     .map(
       ({ p, i }) =>
-        '<button class="kit-card" data-change="' + (i === fitted ? 'same' : comparePart(id,i,fitted).delta < 0 ? 'down' : 'up') + '" data-choice="' +
+        '<button class="kit-card" data-change="' + (i === fitted ? 'same' : comparePart(id,i,fitted,build.chassis).delta < 0 ? 'down' : 'up') + '" data-choice="' +
         i +
         '" aria-pressed="' +
         (i === choice) +
@@ -80,7 +80,7 @@ export function partShelf(build, shelf, choice, bank, canSpeak, paintId) {
         partArt(id, i, build.chassis, paintId) +
         '<b>' +
         p.name +
-        '</b><small>' + (i === fitted ? '+0' : deltaLabel(comparePart(id, i, fitted).delta)) + '</small><span>' +
+        '</b><small>' + (i === fitted ? '+0' : deltaLabel(comparePart(id, i, fitted, build.chassis).delta)) + '</small><span>' +
         coins(p.price) +
         '</span></button>'
     )
@@ -135,9 +135,11 @@ export function previewStats(before, after, rival, name, compare, activeSlot) {
   const mine = rating(after), theirs = rating(rival)
   const trying = slots.some(({ id }) => before[id] !== after[id])
   const helps = ['Hit again sooner', 'Move faster', 'Fight longer before a swap', 'Take bigger hits', 'Miss less', 'Hit harder']
-  const rows = slots.map(({ stat, icon: glyph }, i) => {
+  const rows = slots.map(({ id, stat, icon: glyph }, i) => {
     const value = Math.round(mine[i] * 100), other = Math.round(theirs[i] * 100)
-    return `<div class="ability-row">${icon(glyph, 19)}<div><b>${stat}</b><small>${helps[i]}</small>
+    const percent = framePercent(id,after.chassis) - 100
+    const body = percent ? ' · Body ' + (percent > 0 ? '+' : '−') + Math.abs(percent) + '%' : ''
+    return `<div class="ability-row">${icon(glyph, 19)}<div><b>${stat}</b><small>${helps[i]}${body}</small>
       <div class="ability-track"><i style="width:${value}%"></i></div>
       ${compare ? `<div class="ability-track rival"><i style="width:${other}%"></i></div>` : ''}</div>
       <span>${value}${compare ? `<small>${other}</small>` : ''}</span></div>`

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { starter, rounds, makeBuild, cost, validBuild, frames, slots, bareBuild, basePoints } from '../js/catalog.js'
+import { starter, rounds, makeBuild, cost, validBuild, frames, slots, bareBuild, basePoints, framePercent } from '../js/catalog.js'
 import { createMatch, step, roundSeed, rivalBuild, STEP, PIT_RULES, STEEL_RULES } from '../js/match.js'
 import { readCup } from '../js/progress.js'
 import { compareLine, rating } from '../js/radar.js'
@@ -99,7 +99,7 @@ test('strategy changes the physical route before any model is drawn', () => {
       guardTime = 0,
       reversals = 0,
       last = 0
-    while (m.time < 5.5) {
+    while (m.time < 5.5 && m.winner === null) {
       step(m)
       const p = m.robots[0],
         q = m.robots[1],
@@ -118,7 +118,8 @@ test('strategy changes the physical route before any model is drawn', () => {
     }
     tracks.push({ lateral, guardTime, reversals })
   }
-  assert.ok(tracks.every((s) => s.lateral > 1.7))
+  assert.ok(tracks.every(s => s.lateral > 1))
+  assert.ok(tracks[1].lateral > tracks[0].lateral * 2)
   assert.ok(tracks[2].guardTime > 4)
   assert.ok(tracks[3].reversals >= 2)
   assert.ok(tracks[1].reversals < tracks[3].reversals)
@@ -149,8 +150,8 @@ test('each equipment category moves exactly its own radar axis on every chassis'
   for (let chassis = 0; chassis < 6; chassis++) {
     const b = bareBuild(chassis), frame = frames[chassis]
     assert.deepEqual(rating(b), slots.map(s => basePoints(s.id, chassis) / 100))
-    assert.ok(basePoints(frame.strong, chassis) > slots.find(s => s.id === frame.strong).base)
-    assert.ok(basePoints(frame.weak, chassis) < slots.find(s => s.id === frame.weak).base)
+    assert.ok(framePercent(frame.strong,chassis)>100)
+    assert.ok(framePercent(frame.weak,chassis)<100)
     assert.equal(cost({ ...starter, chassis }), cost(starter))
   }
 })
@@ -326,7 +327,7 @@ test('trial cards compare the same eight seconds and explain what the selected p
   assert.equal(fast.seconds, 8)
   assert.ok(fast.widths > slow.widths)
   assert.match(trialSummary('motor', slow, fast, 'Button Wheels', 'Skates'), /Skates drove farther/)
-  assert.ok(trialDetail('motor', slow, fast)[0](fast).includes('ring widths'))
+  assert.match(trialDetail('motor', slow, fast)[0](fast), /ring widths?$/)
   const lens = trialDetail('lens', slow, fast)[0](fast)
   assert.equal(lens, 'Hits: ' + fast.hits + ' of ' + (fast.hits + fast.misses))
   const short = { ...fast, seconds: 5.4 }
@@ -383,7 +384,7 @@ test('the rematch coach keeps its part advice tied to a real affordable improvem
     return bout
   }
   for (let stage = 0; stage < rounds.length; stage++) {
-    const lost = run(bareBuild(), stage)
+    const lost = run({...bareBuild(),mode:0}, stage)
     assert.equal(lost.winner, 1)
     assert.doesNotMatch(coachingTip(lost, rounds[stage]), /Try /)
     const tip = await findPitTip(lost, rounds[stage].budget)

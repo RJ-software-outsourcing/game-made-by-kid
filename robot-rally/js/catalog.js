@@ -1,6 +1,6 @@
 import { walks } from './footprint.js'
 import { rivalStyle } from './rival-styles.js'
-import { rivalKits } from './cup-draw.js'
+import { rivalKits, copperRexOpening } from './cup-draw.js'
 export const modes = [
   { name: 'Rush in', fit: 'Close range', icon: 'rush', line: 'Dash up close.', good: 'Hits hard', weak: 'No shield' },
   { name: 'Circle', fit: 'Long range', icon: 'rotate', line: 'Circle around the rival.', good: 'Hard to hit', weak: 'No shield' },
@@ -17,8 +17,8 @@ export const slots = [
   { id: 'weapon', name: 'Weapons', short: 'Weapon', icon: 'weapon', stat: 'Hit strength', base: 43 }
 ]
 
-// Part indices and prices stay stable across saved garages. One coin buys one
-// point on the shelf's axis. Reach, weight and angle describe how a part handles.
+// Part indices and prices stay stable across saved garages. Shelf gains are scaled by the chosen chassis.
+// Reach, weight and angle describe how a part handles.
 const part = (name, price, tag, description, properties = {}) => ({ name, price, tag, description, ...properties })
 export const parts = {
   brain: [
@@ -112,20 +112,52 @@ const framePoints = {
   lens:   [34, 42, 62, 36, 20, 43],
   weapon: [51, 19, 37, 45, 38, 32]
 }
-export const basePoints = (id, chassis = 0) => framePoints[id][chassis] ?? framePoints[id][0]
+const classicBase = (id, chassis = 0) => framePoints[id][chassis] ?? framePoints[id][0]
+// Percent of the stock unit and each upgrade this frame can use. Each column
+// totals 600, so every body gets the same allowance across its six ratings.
+const tuning = {
+  brain:  [100,110, 68,100,125,100],
+  motor:  [ 90,124,100, 72,106,102],
+  cell:   [ 82,100,110,100, 93,120],
+  shell:  [103,100,100,120,100, 80],
+  lens:   [100, 98,122,100, 76,106],
+  weapon: [125, 68,100,108,100, 92]
+}
+const stock = {brain:32,motor:32,cell:31,shell:30,lens:32,weapon:31}
+export const framePercent = (id, chassis = 0) => tuning[id][chassis] ?? 100
+export const basePoints = (id, chassis = 0) => Math.round(stock[id]*framePercent(id,chassis)/100)
+const fittedRatings = Object.fromEntries(slots.map(({id}) => [id, tuning[id].map(percent => {
+  const ratings = []
+  const previous = new Map()
+  for (const index of [...parts[id].keys()].sort((a,b)=>partGain(id,a)-partGain(id,b))) {
+    const range = id === 'weapon' ? weaponRange(index) : id
+    const scaled = Math.round((stock[id]+partGain(id,index))*percent/100)
+    ratings[index] = Math.max(scaled,(previous.get(range) ?? 0)+1)
+    previous.set(range,ratings[index])
+  }
+  return ratings
+})]))
+const fittedRating = (id,index,chassis=0) => fittedRatings[id][chassis]?.[index] ?? basePoints(id,chassis)
 // The Goldback's pinch is part of its body and never occupies a shop slot.
 const twinClaws = { name:'Twin claws', gain:49, reach:1.56, delay:.87, drain:1.18 }
 export const attackFor = build => build.naturalAttack==='claws' ? twinClaws : partFor('weapon',build.weapon ?? 0)
 const fittedGain = (build,id) => build.naturalAttack==='claws' && id==='weapon' ? twinClaws.gain : partGain(id,build[id])
-export const ability = (build, id) => basePoints(id, build.chassis) + fittedGain(build,id)
+export const classicAbility = (build,id) => classicBase(id,build.chassis)+fittedGain(build,id)
+// The nine boss bodies have their own authored stat sheets and natural attacks.
+export const ability = (build,id) => Number.isInteger(build.scoutStage)
+  ? classicAbility(build,id) : fittedRating(id,build[id],build.chassis)
 export function comparePart(id, index, fitted, chassis = 0) {
-  const base = basePoints(id, chassis), gain = partGain(id, index)
-  const from = base + partGain(id, fitted), to = base + gain
+  const from = fittedRating(id,fitted,chassis), to = fittedRating(id,index,chassis)
+  const gain = to - basePoints(id,chassis)
   return { stat: statScales[id][0], gain, from, to, delta: to - from }
 }
 export function partReading(id, index, fitted = -1, chassis) {
   const item = partFor(id,index,chassis)
-  const { stat, gain, delta } = comparePart(id, index, fitted)
+  // The generic recording describes the neutral shelf. A fitted comparison
+  // always uses the selected body's effective ratings.
+  const { stat, gain, delta } = chassis === undefined
+    ? { stat: statScales[id][0], gain: partGain(id,index), delta: partGain(id,index)-partGain(id,fitted) }
+    : comparePart(id, index, fitted, chassis)
   let change = `${stat}. Plus ${gain} points.`
   if (index === fitted) change = 'Already equipped. No change.'
   else if (fitted >= 0) {
@@ -259,11 +291,14 @@ export const rounds = [
 // The first release promised 235 coins for its final. A tournament already
 // saved under that purse keeps it through the podium, including its replays.
 const originalFinal = { ...rounds.at(-1), budget: 235 }
-export function cupRound(cup, stage = cup?.round) {
+export function cupRound(cup, stage = cup?.round, rules = Infinity) {
   const round = stage === rounds.length - 1 && cup?.finalBudget === originalFinal.budget
     ? originalFinal : rounds[stage]
   if (!round || !Number.isInteger(cup?.draw) || cup.draw < 1 || cup.draw > 1296) return round
-  return { ...round, ...tournamentKits[stage][Math.floor((cup.draw - 1) / 6 ** stage) % 6] }
+  const variant = Math.floor((cup.draw - 1) / 6 ** stage) % 6
+  const kit = stage === 0 && variant === 1 && rules >= revisedOpening.build.kitRules
+    ? revisedOpening : tournamentKits[stage][variant]
+  return { ...round, ...kit }
 }
 export const cost = (build) => slots.reduce((sum, s) => sum + partFor(s.id, build[s.id]).price, 0)
 export function validBuild(build, budget) {
@@ -276,8 +311,8 @@ export function validBuild(build, budget) {
     cost(build) <= budget
   )
 }
-export function cornerStats(build, base = oldBasePoints) {
-  const points = (id) => base(id, build.chassis) - statScales[id][1] + fittedGain(build,id)
+export function cornerStats(build, base = oldBasePoints, gain = fittedGain) {
+  const points = (id) => base(id, build.chassis) - statScales[id][1] + gain(build,id)
   const shell = partFor('shell', build.shell)
   const tool = attackFor(build)
   return {
@@ -297,9 +332,9 @@ export function cornerStats(build, base = oldBasePoints) {
   }
 }
 
-export function enduranceStats(build, base = oldBasePoints) {
-  const s = cornerStats(build, base)
-  const points = id => base(id, build.chassis) - statScales[id][1] + fittedGain(build,id)
+export function enduranceStats(build, base = oldBasePoints, gain = fittedGain) {
+  const s = cornerStats(build, base, gain)
+  const points = id => base(id, build.chassis) - statScales[id][1] + gain(build,id)
   const cell = points('cell')
   return { ...s, hp: 118 + points('shell') * 1.15, capacity: 27 + cell * .84,
     draw: 1.14, swapSeconds: 1.32 - cell * .013 }
@@ -310,11 +345,14 @@ export function pitStats(build) {
   return { ...s, hp: s.hp * 1.25 }
 }
 
-export function stats(build) {
-  const s = enduranceStats(build, basePoints)
+export function stats(build, classic = false) {
+  const historic = classic || Number.isInteger(build.scoutStage)
+  const score = historic ? classicAbility : ability
+  const s = historic ? enduranceStats(build,classicBase) :
+    enduranceStats(build,basePoints,(b,id)=>score(b,id)-basePoints(id,b.chassis))
   // A stock cell must be able to pay for one swing of any weapon.
-  return { ...s, hp: s.hp * 1.25, capacity: 22 + (ability(build, 'cell') - 14) * .79,
-    tool: { ...s.tool, power: Math.max(.24 + (ability(build, 'weapon') - 19) * .012, s.tool.power) } }
+  return { ...s, hp: s.hp * 1.25, capacity: 22 + (score(build, 'cell') - 14) * .79,
+    tool: { ...s.tool, power: classic ? Math.max(.24 + (score(build, 'weapon') - 19) * .012, s.tool.power) : .72 + (score(build,'weapon')-25)*.017 } }
 }
 
 export function strikeForce(build, s = stats(build)) {
@@ -331,7 +369,7 @@ export function quoteSwap(build, id, index, budget) {
   return { next, delta, remaining, shortfall: Math.max(0, -remaining) }
 }
 
-const tournamentKits = rivalKits.map((heat, stage) => heat.map((kit, chassis) => {
+function scoutKit(kit, stage, chassis) {
   const [brain, motor, cell, shell, lens, weapon, mode] = kit
   const build = { chassis, brain, motor, cell, shell, lens, weapon, mode, scoutStage: stage }
   const style = rivalStyle(stage,chassis)
@@ -343,12 +381,20 @@ const tournamentKits = rivalKits.map((heat, stage) => heat.map((kit, chassis) =>
     habit: style.name + ' · ' + modes[mode].name + ' · ' + attackFor(build).name,
     hint: ['Beat one low stat.', 'This bot flies! Fit a rocket or laser. Beat two low stats.', 'This bot jumps! Swing when it lands, or shoot. Beat both low stats. Keep up in one strong stat.',
       style.ability==='tailflip' ? 'Watch its gold tail. It curls up and darts back! Move in as its tail opens. Beat the low stat and match two strong stats.' : 'Its shell locks shut for a moment. Beat the low stat. Keep up in two strong stats.'][stage] }
-}))
+}
+const tournamentKits = rivalKits.map((heat,stage) => heat.map((kit,chassis) => scoutKit(kit,stage,chassis)))
+const revisedOpening = scoutKit(copperRexOpening,0,1)
+revisedOpening.build.kitRules = 19
 
-export function scoutPlan(build, round, stage, specials = true) {
+export function scoutTarget(round, id, low, score = ability) {
+  const theirs = score(round.build, id)
+  return low ? Math.max(56, theirs + 12) : theirs - 10
+}
+
+export function scoutPlan(build, round, stage, specials = true, score = ability) {
   if (!round.weak) return null
-  const leads = round.weak.filter(id => ability(build,id) >= Math.max(56, ability(round.build,id) + 12))
-  const covered = round.strong.filter(id => ability(build,id) >= ability(round.build,id) - 10)
+  const leads = round.weak.filter(id => score(build,id) >= scoutTarget(round,id,true,score))
+  const covered = round.strong.filter(id => score(build,id) >= scoutTarget(round,id,false,score))
   const need = [1,2,2,1][stage], cover = [0,0,1,2][stage]
   const needsRange = specials && round.style?.ability === 'flight' && weaponRange(build.weapon) !== 'long'
   return { leads, covered, need, cover, needsRange, ready: !needsRange && leads.length >= need && covered.length >= cover }

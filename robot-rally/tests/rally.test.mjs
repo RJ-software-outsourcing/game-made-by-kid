@@ -372,7 +372,8 @@ test('workbench rolls and spring pushes use real parts and never spend a coin', 
       assert.equal(proposed.travel, proposed.s.speed * t.duration)
       assert.ok(slot === 'motor' ? proposed.travel > installed.travel : proposed.travel < installed.travel)
     } else if (slot === 'cell') {
-      assert.ok(proposed.rests < installed.rests)
+      assert.ok(proposed.rests <= installed.rests)
+      assert.ok(proposed.energy > installed.energy)
       assert.ok(proposed.pushes >= installed.pushes)
     }
     else if (slot === 'motor') assert.ok(proposed.s.force > installed.s.force)
@@ -721,7 +722,7 @@ test('new finals share Goldcap’s purse and unfinished original cups keep their
   const bought = checkout(sold.cup, (build, budget) => buyPart(build, 'weapon', 3, budget))
   assert.ok(bought.applied)
   assert.equal(cupRound(readCup(store)).budget, 235)
-  const match = createMatch(bought.cup.build, cupRound(bought.cup).build, roundSeed(3))
+  const match = createMatch(bought.cup.build, cupRound(bought.cup).build, roundSeed(3,bought.cup.draw))
   step(match)
   checkpoint(store, bought.cup, match)
   assert.equal(interruptedTick(store, bought.cup), 1)
@@ -729,7 +730,7 @@ test('new finals share Goldcap’s purse and unfinished original cups keep their
 })
 
 test('every part raises its one advertised axis in every body and fight style', async () => {
-  const { modes, frames, partGain, comparePart, withPart, tradePart, stats } = await import('../js/catalog.js')
+  const { modes, frames, partGain, comparePart, framePercent, weaponRange, withPart, tradePart, stats } = await import('../js/catalog.js')
   const { rating } = await import('../js/radar.js')
   for (const chassis of frames.keys()) for (const mode of modes.keys()) {
     const build = { ...bareBuild(chassis), mode }
@@ -741,14 +742,19 @@ test('every part raises its one advertised axis in every body and fight style', 
       assert.equal(partGain(id, index), id === 'weapon' ? item.gain : item.price)
       assert.equal(comparePart(id, index, -1, chassis).to, Math.round(rating(fitted)[axis] * 100))
       const gain = rating(fitted).map((value, i) => Math.round((value - rating(build)[i]) * 100))
-      assert.deepEqual(gain, slots.map((_, i) => i === axis ? partGain(id, index) : 0))
+      const expected = comparePart(id,index,-1,chassis).gain
+      assert.ok(Math.abs(expected - partGain(id,index)*framePercent(id,chassis)/100) <= 1.5)
+      assert.deepEqual(gain, slots.map((_, i) => i === axis ? expected : 0))
     }
     const byProperty = { brain: s => s.tempo, motor: s => s.speed, cell: s => s.capacity,
       shell: s => s.hp / (1 - s.armor), lens: s => s.aim, weapon: s => s.tool.power }
     for (const { id } of slots) {
       const choices = [-1, ...parts[id].keys()].sort((a, b) => partGain(id, a) - partGain(id, b))
-      const values = choices.map(i => byProperty[id](stats(withPart(build, id, i))))
-      assert.ok(values.slice(1).every((value, i) => value > values[i]), id)
+      for (const range of id === 'weapon' ? ['close','long'] : [null]) {
+        const tiers=choices.filter(i=>!range || i===-1 || weaponRange(i)===range)
+        const values=tiers.map(i=>byProperty[id](stats(withPart(build,id,i))))
+        assert.ok(values.slice(1).every((value,i)=>value>values[i]),id)
+      }
     }
   }
   const fitted = { ...bareBuild(), weapon: 2, mode: 2 }

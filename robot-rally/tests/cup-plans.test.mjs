@@ -14,6 +14,8 @@ test('all 24 opponent kits have the promised strengths, openings and affordable 
     assert.equal(ability(body,frame.strong), Math.max(...scores))
     assert.equal(ability(body,frame.weak), Math.min(...scores))
   }
+  const openingGoals = new Set(frames.flatMap((_,i)=>cupRound({draw:1+i},0).weak))
+  assert.deepEqual([...openingGoals].sort(),slots.map(s=>s.id).sort())
   for (let stage=0; stage<4; stage++) for (let variant=0; variant<6; variant++) {
     const r = cupRound({draw:1 + variant * 6 ** stage},stage)
     assert.ok(validBuild(r.build,r.budget))
@@ -55,8 +57,8 @@ test('reload preserves all four opponents and a fresh cup changes every encounte
 
 test('a named drawn rival replays its scored plan and debrief from the same hits', () => {
   const draw=4, stage=0, rival=cupRound({draw},stage)
-  const build={...bareBuild(0),mode:1,weapon:1,cell:1,motor:1,brain:0}
-  const m=createMatch(build,rival.build,roundSeed(stage))
+  const build={...bareBuild(0),mode:1,weapon:1,cell:1,motor:1,brain:2}
+  const m=createMatch(build,rival.build,roundSeed(stage,draw))
   assert.equal(m.plan.ready,true)
   while(m.winner === null) step(m)
   assert.ok(m.robots[0].planDamage>0)
@@ -74,10 +76,10 @@ test('a named drawn rival replays its scored plan and debrief from the same hits
 test('the result names a winning strength and the separate rating the child can improve', () => {
   const build = {chassis:3, brain:2, motor:1, cell:2, shell:2, lens:0, weapon:3, mode:2}
   const rival = cupRound({draw:25},1)
-  const match = createMatch(build,rival.build,roundSeed(1))
+  const match = createMatch(build,rival.build,roundSeed(1,25))
   while (match.winner === null) step(match)
   const report = roundDebrief(match,['Knuckle','Whirl'])
-  assert.match(report,/Knuckle had better Aim than Whirl \(45 to 29\)/)
+  assert.match(report,/Knuckle had better Aim than Whirl \(41 to 29\)/)
   assert.match(report,/Knuckle had lower Speed than Whirl \(39 to 68\)/)
   assert.match(report,/Try a faster drive to raise your Speed/)
 })

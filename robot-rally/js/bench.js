@@ -1,3 +1,4 @@
+import { tacticFit, tacticTempo } from './counterplay.js'
 import { stats } from './catalog.js'
 import { checkBattery, driveState, tickDrive } from './drive.js'
 import { STEP } from './match.js'
@@ -7,12 +8,11 @@ export const testLength = { roll: 5, push: 10 }
 export const defaultTest = (slot) => (slot === 'motor' || slot === 'shell' ? 'roll' : 'push')
 
 export function createTest(current, candidate, mode) {
-  const lanes = [current, candidate].map((build) => ({
-    ...driveState(build, stats(build)),
-    travel: 0,
-    pushes: 0,
-    compression: 0
-  }))
+  const lanes = [current, candidate].map(build => {
+    const s = stats(build)
+    s.tempo *= tacticTempo(tacticFit(build))
+    return { ...driveState(build,s), travel:0, pushes:0, compression:0 }
+  })
   return { mode, lanes, tick: 0, time: 0, duration: testLength[mode], done: false }
 }
 

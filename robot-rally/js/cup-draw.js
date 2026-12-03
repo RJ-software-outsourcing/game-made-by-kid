@@ -35,6 +35,10 @@ export const rivalKits = [
   ]
 ]
 
+// The lighter launcher and faster timer give this opening kit a low Hit
+// strength score. All six radar axes can now turn up as first-round goals.
+export const copperRexOpening = [0, 1, -1, -1, 1, 2, 3]
+
 export function newCupDraw(previous = 0) {
   const picks = new Uint8Array(4)
   globalThis.crypto.getRandomValues(picks)

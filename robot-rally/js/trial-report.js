@@ -2,8 +2,8 @@ import { fightPace, createMatch, roundSeed, step, STEP } from './match.js'
 import { rounds } from './catalog.js'
 import { drivingRadius } from './court-motion.js'
 export const trialTicks = Math.round(8 * fightPace() / STEP)
-export function openingScore(build, stage, rival = rounds[stage].build) {
-  const match = createMatch(build, rival, roundSeed(stage))
+export function openingScore(build, stage, rival = rounds[stage].build, draw = 0) {
+  const match = createMatch(build, rival, roundSeed(stage,draw))
   const run = trialRun()
   sampleRoute(match, run)
   while (match.tick < trialTicks && match.winner === null) {

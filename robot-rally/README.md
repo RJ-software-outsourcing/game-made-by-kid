@@ -16,10 +16,10 @@ For an iPad on the same Wi-Fi, bind to the computer’s Wi-Fi address and open t
 
 ## In the garage
 
-- **Body** offers six free chassis. Every card shows one strength and one weakness. For example, Knuckle takes bigger hits but moves slowly. Rover moves quickly but hits lightly. These differences affect the simulation with any kit fitted.
-- **Tactics** offers four free fight styles. Rush in closes the gap for heavy hits. Circle moves around the rival to attack from the side. Guard saves charge to block and counter. Zigzag cuts across the ring, dodges and tries to hit twice. A style stays selected when buying or selling a timer.
-- **Parts** has six shelves. The timer improves **Quick hits**, wheels improve **Speed**, the battery improves **Battery** so a bot can fight longer between stops, plates improve **Armor**, the sight improves **Aim**, and the weapon improves **Hit strength**. Close and long range each have six weapons. Within either range a higher price buys more hit strength. The other five shelves give one ability point per coin. A weapon’s reach, a sight's field of view and a plate's weight also matter in a fight.
-- Tap a part to preview it. Buy it, or swap by paying the difference and receiving the full value of the old part. **My parts** at the top of the garage lists everything you own and the refund for selling one or all of your parts. The radar stays on the robot preview. Tap it to see all six abilities and their values, compare the rival or sell a part. **Hear it** on the body, style and parts screens uses recordings bundled with the game.
+- **Body** offers six free chassis. Every card shows one strength and one weakness. For example, Knuckle takes bigger hits but moves slowly. Rover moves quickly but hits lightly. A chassis scales the base score and each part you fit. Knuckle uses 120% of the armor rating and 72% of the speed rating. **My stats** shows every active multiplier.
+- **Tactics** offers four free fight styles. Rush in closes the gap for heavy hits. Circle moves around the rival to attack from the side. Guard saves charge to block and counter. Zigzag cuts across the ring, dodges and tries to hit twice. A fit label changes with the body and loadout. A well-matched style can deliver stronger hits and recover sooner. Between equally priced builds, power interrupts chasers, chasers work around shields and shields absorb power.
+- **Parts** has six shelves. The timer improves **Quick hits**, wheels improve **Speed**, the battery improves **Battery** so a bot can fight longer between stops, plates improve **Armor**, the sight improves **Aim**, and the weapon improves **Hit strength**. Close and long range each have six weapons. Within either range a higher price buys more hit strength. The other five shelves give one point per coin before the body scales the gain. The preview shows exactly how many points your own robot gains. A weapon’s reach, a sight's field of view and a plate's weight also matter in a fight.
+- Tap a part to preview it. Buy it, or swap by paying the difference and receiving the full value of the old part. **My parts** at the top of the garage lists everything you own and the refund for selling one or all of your parts. The radar stays on the robot preview. Tap it to see all six abilities and their values, compare the rival or sell a part. **Hear it** on the body, style and parts screens uses bundled recordings or the device voice for fitted part values and style advice.
 - **Test drive** compares builds in the same eight seconds of a real match. After a loss, the coach tests affordable changes against the same rival before offering a refit. The result names what helped the rival win and opens the matching parts shelf.
 - **Paint** changes your fighter's finish. Tap its name to rename it. **Fight** shows the next rival. You can scout its equipment, see the bracket or enter the ring.
 
@@ -32,7 +32,7 @@ Across the four rounds, nine enemy body designs carry 24 stat profiles. Flying, 
 | Semifinal | 3 / 2 | Beat both lows and keep up with one strength |
 | Final | 3 / 1 | Beat the last low stat and keep up with two strengths |
 
-A low-stat goal requires at least 56 points and a 12-point lead. Keeping up means coming within 10 points of the rival. Completing the plan gives the player 55% more damage on unblocked hits. The result compares both robots’ ratings and names the part to try next.
+A low-stat goal requires at least 56 points and a 12-point lead. Keeping up means coming within 10 points of the rival. In the first round the strongest opening scales gradually, starting eight points below the target and reaching full strength seven points above it. Later rounds reward a completed plan. In the last two rounds a rival also gains striking power when you fall behind its strong-stat targets. Getting closer reduces its advantage. Shields can still absorb part of an opening. The result compares both robots’ ratings and names the part to try next.
 
 ## In the ring
 
@@ -51,6 +51,7 @@ Matches use fixed 1/30-second simulation steps and play at three-quarter speed. 
 ```sh
 node --test robot-rally/tests/*.mjs
 node robot-rally/tools/check-balance.mjs
+node robot-rally/tools/check-counterplay.mjs --samples=96 --seed=70191 --verify
 node robot-rally/tools/check-cup-draws.mjs --all
 node robot-rally/tools/update-offline.mjs
 node robot-rally/tools/update-offline.mjs --check

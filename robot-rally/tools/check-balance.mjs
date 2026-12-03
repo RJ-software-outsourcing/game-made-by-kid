@@ -29,8 +29,8 @@ function samples(chassis, mode, budget) {
   return builds.values()
 }
 const heats = rounds.map((_,stage) => frames.map((__,variant) => cupRound({ draw:1 + variant * 6 ** stage },stage)))
-function wins(build, stage, variant) {
-  const match = createMatch(build, heats[stage][variant].build, roundSeed(stage))
+function wins(build, stage, variant, draw = 0) {
+  const match = createMatch(build, heats[stage][variant].build, roundSeed(stage,draw))
   while (match.winner === null) step(match)
   return match.winner === 0
 }
@@ -55,9 +55,48 @@ for (const [stage, round] of rounds.entries()) {
   assert.ok(byBody.every(n => n > 0) && byStyle.every(n => n > 0), 'Each body and style needs a winning build in ' + round.stage)
 }
 console.table(reports)
-const sweeps = opening.filter(build => rounds.every((_,stage) =>
-  heats[stage].every((_,variant) => wins(build,stage,variant)))).length
+const sweepBuilds = opening.filter(build => rounds.every((_,stage) =>
+  heats[stage].every((_,variant) => wins(build,stage,variant))))
+const sweeps = sweepBuilds.length
 console.log(sweeps + ' of ' + opening.length + ' sampled opening-budget builds beat all 24 possible rivals without a refit.')
+
+// Challenge even the apparent all-round winners with sixteen other cups per
+// opponent. Preserve the digit that selects this rival and vary the other three.
+const unbeaten = sweepBuilds.filter(build => rounds.every((_,stage) => {
+  const place = 6 ** stage
+  return heats[stage].every((_,variant) => Array.from({length:16},(_,n) => {
+    const other = (n*13 + 7) % 216
+    return 1 + other%place + variant*place + Math.floor(other/place)*place*6
+  }).every(draw => wins(build,stage,variant,draw)))
+}))
+console.log(unbeaten.length + ' still sweep all opponents under sixteen additional cup draws per opponent.')
+
+// Exhaust every reachable draw for any survivor. Count its worst matchup
+// separately so one rare loss is not mistaken for a difficult counter.
+for (const build of unbeaten) {
+  let minimum = { wins:217 }
+  for (let stage=0;stage<4;stage++) for (let variant=0;variant<6;variant++) {
+    const place=6**stage
+    let won=0
+    for (let other=0;other<216;other++) {
+      const draw=1+other%place+variant*place+Math.floor(other/place)*place*6
+      won+=Number(wins(build,stage,variant,draw))
+    }
+    if (won<minimum.wins) minimum={stage:stage+1,variant,wins:won}
+  }
+  console.log('Survivor on all 1296 draws:', JSON.stringify({build,weakest:minimum,boutsPerRival:216}))
+}
+
+// This inexpensive laser build used to sweep all six boss profiles in every
+// round. Test its counter and a cheaper refit on every Boiler Kraken draw.
+const rotor = { ...bareBuild(2), mode:1, weapon:7, cell:1, shell:3, lens:0 }
+const refit = { ...rotor, motor:2, shell:-1, lens:1 }
+const krakenWins = [rotor,refit].map(build =>
+  Array.from({length:216},(_,i) => wins(build,3,2,433+i)).filter(Boolean).length)
+console.log('Player wins against Boiler Kraken in 216 draws:', JSON.stringify([
+  { purse:cost(rotor), wins:krakenWins[0] }, { purse:cost(refit), wins:krakenWins[1] }]))
+assert.ok(cost(refit)<cost(rotor) && krakenWins[1]-krakenWins[0]>108,
+  'Scouting should offer a real counter to the expensive laser build')
 
 // Group by the six ratings a child sees on the radar. A specialist has
 // one clear peak; a balanced build keeps its six spokes within 24 points.

@@ -89,7 +89,7 @@ export function findMatchMoment(match) {
 export function recordedHighlight(record, stage) {
   const rules = record.rules ?? ORIGINAL_REFILL_RULES
   if (!partsForRules(record.build, rules)) return null
-  const final = createMatch(record.build, rivalBuild(stage, rules, record.draw), roundSeed(stage), rules)
+  const final = createMatch(record.build, rivalBuild(stage, rules, record.draw), roundSeed(stage,record.draw,rules), rules)
   const contacts = []
   while (final.winner === null) {
     step(final)
