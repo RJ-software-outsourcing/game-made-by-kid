@@ -80,11 +80,15 @@ const byProfile = Object.fromEntries(profiles.map(name => [name, {}]))
 const seenWins = new Map(profiles.map(name => [name, []]))
 seed = 812
 for (const [stage, round] of rounds.entries()) {
+  const flyingHeat = heats[stage].every(rival => rival.style.ability === 'flight')
   const buckets = new Map(profiles.map(name => [name, new Map()]))
   while ([...buckets.values()].some(group => group.size < 48)) {
     const b = { ...bareBuild(pick(6)), mode: pick(4) }
     for (const { id } of slots) b[id] = pick(parts[id].length + 1) - 1
     if (cost(b) > round.budget || cost(b) < round.budget - 12) continue
+    // The unfiltered sample above includes close weapons against flyers. Here
+    // we measure each radar specialty with a weapon that can reach the target.
+    if (flyingHeat && weaponRange(b.weapon) !== 'long') continue
     const bucket = buckets.get(profile(b))
     if (bucket && bucket.size < 48) bucket.set(JSON.stringify(b), b)
   }
@@ -97,11 +101,11 @@ for (const [stage, round] of rounds.entries()) {
       won += count
       if (count === 3) seenWins.get(name).push([stage, build])
     }
-    byProfile[name][round.rival] = won
-    assert.ok(won > 0, name + ' should have a winning matchup against ' + round.rival)
+    byProfile[name][round.stage] = won
+    assert.ok(won > 0, name + ' should have a winning matchup in ' + round.stage)
   }
 }
-console.log('Wins in 144 bouts per cell (48 distinct builds, three seeds, within 12 coins of the round cap)')
+console.log('Wins in 144 bouts per cell (48 distinct builds, three seeds, within 12 coins of the cap, ranged weapon against flyers)')
 console.table(byProfile)
 assert.ok(sweeps < opening.length * .05, 'Too many first-round builds sweep the cup without a refit')
 for (const [profileName, examples] of seenWins) {

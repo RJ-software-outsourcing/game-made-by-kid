@@ -32,7 +32,7 @@ Across the four rounds, nine enemy body designs carry 24 stat profiles. Flying, 
 | Semifinal | 3 / 2 | Beat both lows and keep up with one strength |
 | Final | 3 / 1 | Beat the last low stat and keep up with two strengths |
 
-A low-stat goal requires at least 56 points and a 12-point lead. Keeping up means coming within 10 points of the rival. Completing the plan gives the player 55% more damage on unblocked hits. The result reports how much damage came from the plan.
+A low-stat goal requires at least 56 points and a 12-point lead. Keeping up means coming within 10 points of the rival. Completing the plan gives the player 55% more damage on unblocked hits. The result compares both robots’ ratings and names the part to try next.
 
 ## In the ring
 
