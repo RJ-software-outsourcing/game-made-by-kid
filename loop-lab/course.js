@@ -203,7 +203,7 @@ function buildStation(fixed, moving, kit, stop, level) {
     anim = kit.frame(moving, center)
   const fans = [],
     tiles = []
-  let door, beacon, socket, dockedCell, water, fire, bed, display, pennants
+  let door, beacon, socket, dockedCell, water, fire, bed, firelight, display, pennants
   for (const side of [-1, 1]) hazardStripe(f, side * (h + 0.075))
   if (kind === 'rope') {
     box(f, 0, -0.13, 0, 2.02, 0.25, 2 * h, surface)
@@ -284,6 +284,9 @@ function buildStation(fixed, moving, kit, stop, level) {
     })
     fire = flameBank(anim, burners)
     bed = burnerBed(anim, h)
+    firelight = new T.PointLight(0xff8c42, 0, 4.2, 2)
+    firelight.name = 'Grate firelight'
+    anim.add(firelight)
   }
   if (kind === 'cell') {
     plate(f, 0, -0.15, 0, 2.1, 0.3, 2 * h, 0.08, base)
@@ -404,6 +407,20 @@ function buildStation(fixed, moving, kit, stop, level) {
     if (fire) {
       fire(t, p < quenchTime(8) + 0.065 ? 1 : 0, p)
       bed(t, p)
+      // The reflected light recedes toward the ports that are still burning.
+      let heat = 0,
+        x = 0,
+        z = 0
+      for (const [index, port] of burnerPorts.entries()) {
+        const quench = quenchTime(index)
+        const intensity = 1 - T.MathUtils.smoothstep(p, quench - 0.018, quench + 0.062)
+        heat += intensity
+        x += port.x * intensity
+        z += port.z * intensity
+      }
+      const flicker = 1 + 0.067 * Math.sin(t * 12.4) + 0.032 * Math.sin(t * 26.1 + 2.5)
+      if (heat > 0.001) firelight.position.set(x / heat, 0.46, z / heat)
+      firelight.intensity = (heat / burnerPorts.length) * 7.2 * flicker
     }
     if (water) water(t, wake?.z ?? -20, wake?.strength ?? 0, wake?.hit, p)
   }

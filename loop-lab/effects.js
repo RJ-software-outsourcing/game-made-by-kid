@@ -30,9 +30,9 @@ export function effects(scene, robot) {
     forwardAxis = V(0, 0, 1)
   const palm = robot.arms[0].elbow
   for (const kind of ['jet', 'rope', 'board', 'foam', 'cell', 'boots', 'striker']) {
+    if (kind === 'boots') continue
     const model = buildGear(kind)
     models[kind] = model
-    if (kind === 'boots') continue
     const obj = kind === 'foam' ? buildGear('foam', true) : model.clone()
     obj.name = 'Equipped ' + kind
     held[kind] = obj
@@ -60,7 +60,15 @@ export function effects(scene, robot) {
     packRotation = new T.Quaternion(),
     parentRotation = new T.Quaternion(),
     carryGrip = V()
-  const gripHeight = { rope: 0.28, board: 0.16, foam: 0.735, cell: 0.36, striker: 0.135 }
+  const gripHeight = {
+    rope: 0.28,
+    board: 0.16,
+    foam: 0.735,
+    cell: 0.36,
+    striker: 0.135,
+    jet: 0.84,
+    boots: 0,
+  }
   function drawFromPack(kind, t, mount, bag) {
     const o = held[kind],
       carry = robot.arms[bag === 1 ? 1 : 0].elbow
@@ -85,6 +93,9 @@ export function effects(scene, robot) {
     o.scale.setScalar(size * visible)
   }
   const nozzles = [-0.25, 0.25].map((x) => group(held.jet, x, 0.114, 0.019))
+  const jetlight = new T.PointLight(0xffa765, 0, 3.5, 2)
+  jetlight.name = 'Jet exhaust light'
+  scene.add(jetlight)
   const exhaustTips = nozzles.map(() => ({ last: V(), now: V(), axis: V() }))
   let venting = false
   const thrust = flameBank(
@@ -180,16 +191,38 @@ export function effects(scene, robot) {
     }
   }
   function beginDiscard(kind) {
-    const copy = models[kind].clone(),
-      source = held[kind] ?? shoes[0]
+    const isPair = kind === 'boots'
+    const copy = isPair ? group() : models[kind].clone()
     copy.name = 'Spent ' + kind
-    source.updateWorldMatrix(true, false)
-    source.getWorldPosition(copy.position)
-    source.getWorldQuaternion(copy.quaternion)
-    copy.scale.setScalar(held[kind]?.userData.restScale ?? 0.72)
     spent.add(copy)
+    const clips = []
+    if (isPair) {
+      shoes[0].getWorldPosition(copy.position).lerp(shoes[1].getWorldPosition(end), 0.5)
+      robot.root.getWorldQuaternion(copy.quaternion)
+      // Release the two fitted soles in place before they clasp together in the glove.
+      for (const [index, shoe] of shoes.entries()) {
+        const clip = shoe.clone()
+        shoe.getWorldPosition(clip.position)
+        copy.worldToLocal(clip.position)
+        shoe.getWorldQuaternion(clip.quaternion).premultiply(rot.copy(copy.quaternion).invert())
+        clip.visible = true
+        copy.add(clip)
+        clips.push({
+          clip,
+          from: clip.position.clone(),
+          rotation: clip.quaternion.clone(),
+          to: V(0, 0.035 + index * 0.132, -0.045),
+        })
+      }
+    } else {
+      const source = held[kind]
+      source.getWorldPosition(copy.position)
+      source.getWorldQuaternion(copy.quaternion)
+      source.getWorldScale(copy.scale)
+    }
     toss = {
       copy,
+      clips,
       start: copy.position.clone(),
       rot: copy.quaternion.clone(),
       release: null,
@@ -206,9 +239,18 @@ export function effects(scene, robot) {
       palm.localToWorld(hand.set(0, -0.49, 0.09))
       palm.getWorldQuaternion(rot)
       const reach = smooth(kind === 'board' ? 0.09 : 0, 0.31, t)
+      copy.quaternion.slerpQuaternions(fromRot, rot, reach * 0.82)
+      hand.addScaledVector(
+        end.set(0, gripHeight[kind], 0).applyQuaternion(copy.quaternion),
+        -copy.scale.y,
+      )
       copy.position.lerpVectors(start, hand, reach)
       if (kind === 'board') copy.position.y += 0.59 * pulse(0, 0.12, 0.16, 0.31, t)
-      copy.quaternion.slerpQuaternions(fromRot, rot, reach * 0.82)
+      for (const { clip, from, rotation, to } of toss.clips) {
+        const join = smooth(0.03, 0.26, t)
+        clip.position.lerpVectors(from, to, join)
+        clip.quaternion.slerpQuaternions(rotation, basis.identity(), join)
+      }
       if (t < throwTiming.release) return
       toss.release = copy.position.clone()
       toss.releaseRot = copy.quaternion.clone()
@@ -247,6 +289,7 @@ export function effects(scene, robot) {
   function reset() {
     toss = null
     venting = false
+    jetlight.intensity = 0
     spent.clear()
     emitters.reset()
     previous = ''
@@ -297,6 +340,8 @@ export function effects(scene, robot) {
     }
     const fire = id === 'jet' ? pulse(0.09, 0.22, 0.73, 0.86, p) : 0
     thrust(time, fire)
+    jetlight.intensity = 5.4 * fire * (1 + 0.055 * Math.sin(36.7 * time))
+    if (fire > 0) held.jet.localToWorld(jetlight.position.set(0, -0.23, 0.015))
     if (fire > 0.02) {
       nozzles.forEach((n, i) => {
         const tip = exhaustTips[i]
