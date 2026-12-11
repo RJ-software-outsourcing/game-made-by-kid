@@ -16,11 +16,11 @@
     <button id="choose" aria-label="Choose course" aria-haspopup="dialog"><span id="number">01 / 05</span><strong id="title">First Flight</strong><span data-icon="chevron"></span></button>
     <div class="controls"><button id="sound" title="Enable sound" aria-label="Enable sound"></button><button id="help" title="Field guide" aria-label="Field guide"></button></div>
   </header>
-  <aside id="packs" aria-label="Backpack stacks"></aside>
+  <aside id="packs" aria-label="Backpack"><div class="carry-loop" aria-hidden="true"></div><div class="bag-mouth" aria-hidden="true"></div><div id="compartments"></div><div class="bag-seam" aria-hidden="true"></div></aside>
+  <div id="loose-tools" aria-label="Tools on the field"></div>
   <section id="stage" aria-label="Course"><div id="world" aria-label="Interactive 3D field"></div>
     <svg id="leaders" aria-hidden="true"></svg><div id="pins"></div>
     <button id="fit" class="minor" hidden>Fit course</button>
-    <div id="fork-choice" hidden><strong>Choose a route</strong><div id="routes"></div></div>
     <div id="readout" role="status"><span class="lamp"></span><span><strong id="headline">Load KIP</strong><span id="hint">Pack the first tool last.</span></span></div>
     <div id="loading" role="status">Building the field…</div>
   </section>

@@ -3,7 +3,7 @@
     {
       "id": "loop-lab",
       "title": "Loop Lab",
-      "description": "Pack KIP for five mechanical obstacle courses. Pack either stack, choose a path at the junction and bring the little robot home.",
+      "description": "Pack KIP for five mechanical obstacle courses. Load both packs for a surprise turn at the switch and bring the little robot home.",
       "path": "loop-lab/",
       "iconImage": "loop-lab/art/mark.svg",
       "colors": ["#5c665e", "#8e4a32"],

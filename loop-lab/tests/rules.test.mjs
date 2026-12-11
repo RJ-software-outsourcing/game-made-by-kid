@@ -10,7 +10,7 @@ import {
   spaceUsed,
   launch,
   awaitJunction,
-  chooseRoute,
+  drawRoute,
   encounter,
   startDiscard,
   releaseTool,
@@ -34,7 +34,7 @@ import {
   toolContact,
 } from '../motion.mjs'
 
-// Both routes in a trial use exactly the same pre-run packing, including the two distinct gate cells.
+// Both routes in a trial use exactly the same pre-run packing, even when the stations change order.
 const packs = [
   [[1, 0]],
   [[0, 2, 3]],
@@ -42,13 +42,10 @@ const packs = [
     [3, 2],
     [1, 0],
   ],
-  [
-    [2, 3, 1],
-    [4, 0],
-  ],
+  [[2, 1], [0]],
   [
     [0, 5, 3],
-    [2, 1, 4],
+    [4, 2, 1],
   ],
 ]
 function loaded(i) {
@@ -79,8 +76,8 @@ for (const [i, l] of levels.entries())
         for (let j = 0; j < s.stops.length; j++) {
           if (awaitJunction(s)) {
             assert.equal(s.choice, null)
-            assert.ok(chooseRoute(s, choice))
-            assert.ok(s.routeReady)
+            assert.ok(drawRoute(s, () => (choice + 0.5) / l.branches.length))
+            assert.equal(s.choice, choice)
           }
           pass(s)
         }
@@ -143,19 +140,45 @@ test('matching tool can be drawn from either side and takes two visible slots un
   assert.equal(spaceUsed(s, 1), 0)
   assert.deepEqual(prepare(2, s.loadout).stacks, [[], [2]])
 })
-test('the junction opens only after the common prefix and evaluates the selected continuation', () => {
+test('moving a top card between stacks is atomic when a compartment is full', () => {
   const s = prepare(3)
-  for (const id of [2, 3, 1]) pack(s, id, 0)
-  assert.equal(chooseRoute(s, 1), false)
+  pack(s, 2, 0)
+  pack(s, 1, 0)
+  pack(s, 0, 1)
+  assert.equal(pack(s, 2, 1, 0), 'unavailable')
+  assert.equal(pack(s, 1, 1, 0), 'full')
+  assert.deepEqual(s.stacks, [[2, 1], [0]])
+  unpack(s, 1)
+  assert.equal(pack(s, 1, 1, 0), 'packed')
+  assert.deepEqual(s.stacks, [[2], [1]])
+  assert.equal(pack(s, 1, 0, 0), 'unavailable')
+  launch(s)
+  assert.equal(pack(s, 1, 0, 1), 'unavailable')
+})
+test('the switch draws once on arrival, even if the chosen path strands KIP', () => {
+  const s = prepare(3)
+  pack(s, 2, 0)
+  pack(s, 1, 0)
+  let draws = 0
+  const canal = () => {
+    draws++
+    return 0.75
+  }
+  assert.equal(drawRoute(s, canal), false)
   launch(s)
   assert.equal(awaitJunction(s), false)
+  assert.equal(drawRoute(s, canal), false)
+  assert.equal(draws, 0)
   pass(s)
   assert.ok(awaitJunction(s))
-  assert.equal(chooseRoute(s, 8), false)
-  assert.ok(chooseRoute(s, 1))
-  assert.equal(s.routeReady, false)
+  assert.equal(s.choice, null)
+  assert.ok(drawRoute(s, canal))
+  assert.equal(s.choice, 1)
+  assert.equal(drawRoute(s, canal), false)
+  assert.equal(draws, 1)
   assert.equal(encounter(s), undefined)
   assert.equal(s.phase, 'failed')
+  assert.equal(prepare(3, s.loadout).choice, null)
 })
 test('only the top item can be returned and partial runs can be retried', () => {
   const s = prepare()

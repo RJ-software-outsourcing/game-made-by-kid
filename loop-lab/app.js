@@ -13,7 +13,7 @@ import {
   spaceUsed,
   clues,
   awaitJunction,
-  chooseRoute,
+  drawRoute,
   startDiscard,
   releaseTool,
 } from './rules.mjs'
@@ -68,6 +68,10 @@ let state = prepare(),
   elapsed = 0,
   velocity = 0,
   departure = 0,
+  switchTime = 0,
+  phaseTime = 0,
+  lastPhase,
+  nextFrameAt = 0,
   pickup = 1,
   last = 0,
   discardTime = 0,
@@ -125,7 +129,7 @@ function note(title, text) {
   $('headline').textContent = title
   $('hint').textContent = text
 }
-const bags = inventory($('packs'), $('inventory'), {
+const bags = inventory($('compartments'), $('inventory'), $('loose-tools'), {
   drop,
   remove(b) {
     if (unpack(state, b) !== undefined) {
@@ -135,7 +139,7 @@ const bags = inventory($('packs'), $('inventory'), {
   },
   select(id) {
     const g = gear[state.level.stock[id]]
-    note(g.name, g.size + ' slot' + (g.size === 1 ? '' : 's') + ' · Choose a pack.')
+    note(g.name, g.size + ' slot' + (g.size === 1 ? '' : 's') + ' · Choose a stack.')
   },
 })
 function sync() {
@@ -161,35 +165,36 @@ function sync() {
   )
   $('next').hidden = phase !== 'won'
   $('next').textContent = state.index === levels.length - 1 ? 'Courses' : 'Next course'
-  $('fork-choice').hidden = phase !== 'junction'
-  if (phase === 'junction') {
-    $('routes').replaceChildren(
-      ...level.branches.map((route, i) => {
-        const b = document.createElement('button')
-        b.textContent = String.fromCharCode(65 + i) + ' · ' + route.name
-        b.onclick = () => turn(i)
-        return b
-      }),
-    )
-    note('At the junction', 'Choose a path. The packs stay as you loaded them.')
-  }
+  if (phase === 'junction') note('Track switch', 'Watch for the green exit.')
   if (planning)
     note(
       'Load KIP',
-      state.index === 0 ? 'Drag tools into the pack. The top tool comes out first.' : level.lesson,
+      state.index === 0
+        ? 'Drop tools into the open bag. The last one in comes out first.'
+        : level.lesson,
     )
   if (phase === 'run')
     note(
       stop ? 'Station ' + (station + 1) + ' of ' + state.stops.length : 'Heading home',
       stop ? gear[stop.kind].obstacle : 'All stations clear.',
     )
+  if (
+    phase === 'run' &&
+    level.branches &&
+    state.choice === null &&
+    station === level.stops.indexOf(null)
+  )
+    note('Approaching the switch', 'Either track can open.')
   if (phase === 'cross')
     note(
       pickup < 1 ? 'Taking ' + gear[stop.kind].name.toLowerCase() : gear[stop.kind].action,
-      'From pack ' + bagName(state.active.bag),
+      'From stack ' + bagName(state.active.bag),
     )
   if (phase === 'discard')
-    note('Discarding ' + gear[state.active.kind].name.toLowerCase(), 'Pack ' + bagName(state.active.bag))
+    note(
+      'Discarding ' + gear[state.active.kind].name.toLowerCase(),
+      'Stack ' + bagName(state.active.bag),
+    )
   if (phase === 'failed') note('KIP offline', 'No matching tool on top. Tap the station for a clue.')
   if (phase === 'won')
     note(
@@ -212,15 +217,16 @@ function restart(index, packs) {
   track = makeTrack(state.level)
   distance = elapsed = p = velocity = discardTime = departure = 0
   pickup = 1
+  switchTime = 0
   view.newCourse(state)
   sync()
 }
-function drop(id, i) {
-  const result = pack(state, id, i),
+function drop(id, i, from) {
+  const result = pack(state, id, i, from),
     g = gear[state.level.stock[id]]
   if (result === 'full') {
     note(
-      'Pack ' + bagName(i) + ' is too full',
+      'Stack ' + bagName(i) + ' is too full',
       g.name +
         ' needs ' +
         g.size +
@@ -229,22 +235,22 @@ function drop(id, i) {
         ' free.',
     )
     tone(210)
-    return
+    return result
   }
   if (result === 'packed') {
     sync()
     tone(500 + spaceUsed(state, i) * 55)
-    note('Packed ' + g.name.toLowerCase(), 'Tap the top tool to take it out.')
+    note('Packed ' + g.name.toLowerCase(), 'Drag the top tool out to rearrange it.')
   }
+  return result
 }
-function turn(choice) {
-  if (!chooseRoute(state, choice)) return
-  track = view.setRoute(choice)
+function switchTrack() {
+  if (!drawRoute(state)) return
+  track = view.setRoute(state.choice)
   distance = track.atNode.fork
-  velocity = 0
   sync()
-  note(state.level.branches[choice].name, state.routeReady ? 'Route ready.' : 'Tools unconfirmed.')
-  tone(state.routeReady ? 730 : 300)
+  note(state.level.branches[state.choice].name, 'Green exit open.')
+  tone(730)
 }
 function stationHint(kind) {
   $('sheet-kicker').textContent = 'STATION CLUE'
@@ -275,7 +281,7 @@ function openSheet(type) {
           ? routeCount(i) + ' / ' + l.branches.length + ' routes ✓'
           : complete.has(i)
             ? 'Cleared ✓'
-            : l.capacities.length + ' pack' + (l.capacities.length > 1 ? 's' : '')) +
+            : l.capacities.length + ' stack' + (l.capacities.length > 1 ? 's' : '')) +
         '</small>'
       b.onclick = () => {
         $('sheet').close()
@@ -285,7 +291,7 @@ function openSheet(type) {
     }
   else {
     body.innerHTML =
-      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Drag a tool from the tray into a pack, or tap the tool and then the pack. Each tool fills one or two slots.</li><li>Only the top tool of each pack is within reach. KIP checks both packs automatically. Tap a top tool while packing to remove it.</li><li>At a junction, choose a route when KIP is standing on the ring. Try packing for both routes.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
+      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Drop a tool through the open bag, or tap a tool and then a stack. Each tool fills one or two slots.</li><li>Each compartment is a stack. Drag its top card onto the field or into another stack. Tap the top card to return it to the tray. KIP can use either top tool.</li><li>Pack for both exits. When KIP reaches the amber switch, it randomly opens one track. Follow the green light.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
   }
   $('sheet').showModal()
 }
@@ -310,7 +316,7 @@ $('run').onclick = () => {
     note(
       'Ready for another run',
       state.level.branches
-        ? 'Keep these packs to try the other route, or change the tools.'
+        ? 'The switch draws again on arrival. Keep this loadout or change the tools.'
         : 'Your last loadout is ready. Change it or run again.',
     )
     return
@@ -341,6 +347,7 @@ function tick(dt) {
     distance = Math.min(end, distance + velocity * dt)
     if (distance < end) return
     if (atFork) {
+      switchTime = 0
       awaitJunction(state)
       velocity = 0
       sync()
@@ -367,6 +374,9 @@ function tick(dt) {
       tone(960, 0.23, 0.27)
     }
     sync()
+  } else if (state.phase === 'junction') {
+    switchTime += dt
+    if (switchTime >= 1.05) switchTrack()
   } else if (state.phase === 'cross') {
     const prev = p
     elapsed += dt
@@ -406,21 +416,33 @@ function tick(dt) {
 function animate(now) {
   requestAnimationFrame(animate)
   if (graphicsPaused || document.hidden || $('sheet').open) {
-    last = 0
+    last = nextFrameAt = 0
     return
   }
-  const raw = last ? (now - last) / 1000 : 1 / 60
+  if (state.phase !== lastPhase) {
+    lastPhase = state.phase
+    phaseTime = 0
+    nextFrameAt = now
+  }
+  const resting = (state.phase === 'won' || state.phase === 'failed') && phaseTime > 4.5
+  const fps = view.inspecting() ? 30 : resting ? 10 : state.phase === 'pack' ? 15 : 30
+  const interval = 1000 / fps
+  if (now + 0.5 < nextFrameAt) return
+  // Keep a cadence on both 60 Hz and ProMotion displays, even between refresh boundaries.
+  nextFrameAt += Math.max(1, Math.floor((now + 0.5 - nextFrameAt) / interval) + 1) * interval
+  const raw = last ? (now - last) / 1000 : 1 / fps
   last = now
-  const dt = Math.min(0.1, raw)
+  const dt = Math.min(0.12, raw)
+  phaseTime += dt
   tick(dt)
   view.draw({ distance, p, time, dt, discardTime, departure, pickup })
-  if (raw < 0.15) {
+  if (fps === 30 && raw < 0.15) {
     frameTotal += raw
     frameCount++
-  }
-  if (frameCount >= 100) {
-    view.adapt((frameTotal * 1000) / frameCount)
-    frameTotal = frameCount = 0
+    if (frameCount >= 90) {
+      view.adapt((frameTotal * 1000) / frameCount)
+      frameTotal = frameCount = 0
+    }
   }
 }
 try {

@@ -8,6 +8,7 @@ import {
   box,
   plate,
   cyl,
+  tube,
   print,
   bake,
   studioEnvironment,
@@ -31,7 +32,6 @@ import {
 } from './motion.mjs'
 
 const ease = (dt, k) => 1 - Math.exp(-dt * k)
-const frameOffset = 16
 const angleDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 function contactTexture() {
   const c = document.createElement('canvas')
@@ -188,7 +188,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   const renderer = new T.WebGLRenderer({
     antialias: true,
     alpha: true,
-    powerPreference: 'high-performance',
+    powerPreference: 'low-power',
   })
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
@@ -196,8 +196,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   renderer.setClearColor(0xffffff, 0)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  const maxRatio = Math.min(devicePixelRatio || 1, 1.65)
-  renderer.setPixelRatio(maxRatio)
+  renderer.shadowMap.autoUpdate = false
+  let maxRatio = Math.min(devicePixelRatio || 1, 1.4)
   const canvas = renderer.domElement
   canvas.setAttribute('aria-label', 'KIP and the obstacle course')
   wrap.append(canvas)
@@ -207,7 +207,23 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   lights(scene, true)
   const robot = buildRobot(scene),
     packs = [packShell(robot.body, 0), packShell(robot.body, 1)],
+    divider = group(robot.body, 0, 0.47, -0.368),
     fx = effects(scene, robot)
+  plate(divider, 0, -0.22, 0.004, 0.89, 0.13, 0.38, 0.05, M.gun)
+  plate(divider, 0, 0.03, -0.08, 0.23, 0.49, 0.23, 0.052, M.gun)
+  tube(
+    divider,
+    [
+      [-0.14, 0.26, 0.08],
+      [-0.12, 0.38, 0.08],
+      [0, 0.4, 0.08],
+      [0.12, 0.38, 0.08],
+      [0.14, 0.26, 0.08],
+    ],
+    0.025,
+    M.rubber,
+  )
+  bake(divider)
   const floor = mesh(
     scene,
     new T.PlaneGeometry(190, 190),
@@ -257,7 +273,18 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     fault = 0,
     celebration = 0,
     ratio = maxRatio,
-    keepouts = []
+    keepouts = [],
+    headerHeight = 0,
+    packEdge = 0,
+    packTop = 0,
+    shiftX = 0,
+    frameOffset = 0,
+    nextShadow = 0,
+    interactionUntil = 0,
+    framedAngle,
+    framedElevation,
+    worldX = 0,
+    worldY = 0
   function measure() {
     const nextWidth = wrap.clientWidth,
       nextHeight = wrap.clientHeight
@@ -265,11 +292,21 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     if (nextWidth !== width || nextHeight !== height) {
       width = nextWidth
       height = nextHeight
+      maxRatio = Math.min(devicePixelRatio || 1, 1.4, Math.sqrt(1450000 / (width * height)))
+      ratio = maxRatio
+      renderer.setPixelRatio(ratio)
       renderer.setSize(width, height, false)
     }
     const w = wrap.getBoundingClientRect()
-    keepouts = ['readout', 'fork-choice']
-      .map((k) => document.getElementById(k))
+    const header = document.querySelector('header'),
+      pack = document.getElementById('packs')
+    headerHeight = Math.max(0, header.getBoundingClientRect().bottom - w.top)
+    const bagRect = pack.getBoundingClientRect()
+    packEdge = Math.max(0, bagRect.right - w.left + 10)
+    packTop = bagRect.top - w.top - 8
+    shiftX = Math.min(width * 0.045, packEdge * 0.25)
+    frameOffset = Math.min(12, height * 0.016)
+    keepouts = [header, pack, document.getElementById('fit'), document.getElementById('readout')]
       .filter((el) => !el.hidden)
       .map((el) => {
         const b = el.getBoundingClientRect()
@@ -280,11 +317,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
           b: b.bottom - w.top + 3,
         }
       })
+    framedAngle = undefined
     stationPins.forEach((p) => (p.width = 0))
   }
   const observer = new ResizeObserver(measure)
   observer.observe(wrap)
-  observer.observe(document.getElementById('readout'))
+  for (const el of document.querySelectorAll('header, #packs, #readout')) observer.observe(el)
   measure()
   function setState(next) {
     state = next
@@ -395,6 +433,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       box.userData.kind = stop.kind
       hitMeshes.push(box)
     }
+    divider.visible = state.stacks.length > 1
     packs.forEach((mount, i) => {
       mount.visible = i < state.stacks.length
       mount.position.set(state.stacks.length === 1 ? -0.095 : i === 0 ? -0.256 : 0.256, 0.47, -0.368)
@@ -403,9 +442,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   }
   function resetRun(next) {
     track = course.tracks[0]
-    angle = width < height * 0.76 ? -0.68 : -0.38
-    elevation = width < height * 0.76 ? 0.84 : 0.65
     fitCourse()
+    nextShadow = 0
     first = true
     lastD = walk = fault = celebration = 0
     restYaw = yaw = angle + 0.43
@@ -423,23 +461,32 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   }
   const fit = document.getElementById('fit')
   function fitCourse() {
+    angle = width < height * 0.83 ? -0.64 : -0.53
+    elevation = width < height * 0.83 ? 0.67 : 0.55
     zoom = 1
     offsetX = offsetY = 0
     fit.hidden = true
   }
-  fit.onclick = fitCourse
+  fit.onclick = () => {
+    fitCourse()
+    interactionUntil = performance.now() + 600
+    measure()
+  }
   const input = fieldInput(canvas, {
     orbit(dx, dy) {
+      interactionUntil = performance.now() + 450
+      fit.hidden = false
       angle -= dx * 0.006
       elevation = clamp(elevation + dy * 0.005, 0.27, 1.19)
     },
     inspect(factor, from, to) {
+      interactionUntil = performance.now() + 450
       if (!height) return
       const b = wrap.getBoundingClientRect(),
         old = zoom
       zoom = clamp(old * factor, 0.33, 1.45)
       // Preserve the projected point beneath the cursor or the midpoint between the two fingers.
-      const midX = b.left + width / 2,
+      const midX = b.left + width / 2 + shiftX,
         midY = b.top + height / 2 - frameOffset
       const room = Math.max(0, 1 - zoom) * span * 0.64
       offsetX = clamp(
@@ -613,8 +660,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       pixels: (ratio * height) / frustum,
       dropSite: course.dropSite,
     })
-    course.update(time, state, p, wake, distance)
-    if (!input.active() && distance > lastD) angle += (distance - lastD) * 0.022
+    course.update(time, state, p, wake)
+    if (!input.active() && distance > lastD) angle += (distance - lastD) * 0.009
     lastD = distance
     eye.set(
       Math.sin(angle) * Math.cos(elevation),
@@ -623,31 +670,52 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     )
     right.set(Math.cos(angle), 0, -Math.sin(angle))
     up.crossVectors(eye, right)
-    let minX = Infinity,
-      maxX = -Infinity,
-      minY = Infinity,
-      maxY = -Infinity
-    for (const v of bounds) {
-      const a = v.dot(right),
-        b = v.dot(up)
-      minX = Math.min(a, minX)
-      maxX = Math.max(a, maxX)
-      minY = Math.min(b, minY)
-      maxY = Math.max(b, maxY)
+    const aspect = width / height
+    if (first || framedAngle !== angle || framedElevation !== elevation) {
+      framedAngle = angle
+      framedElevation = elevation
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity
+      for (const v of bounds) {
+        const a = v.dot(right),
+          b = v.dot(up)
+        minX = Math.min(a, minX)
+        maxX = Math.max(a, maxX)
+        minY = Math.min(b, minY)
+        maxY = Math.max(b, maxY)
+      }
+      worldX = (minX + maxX) / 2
+      worldY = (minY + maxY) / 2
+      const centerX = width / 2 + shiftX,
+        centerY = height / 2 - frameOffset,
+        sideRoom = Math.max(width * 0.3, width - centerX - 14),
+        topRoom = Math.max(height * 0.24, centerY - headerHeight - 9),
+        bottomRoom = Math.max(height * 0.24, height - centerY - 24)
+      span = Math.max(
+        ((maxX - minX + 0.95) * height) / (2 * sideRoom),
+        ((maxY - minY + 1.6) * height) / (2 * Math.min(topRoom, bottomRoom)),
+      )
+      // Only the near-left corner loses space to the bag. Let the rest of the track use the full field.
+      if (packEdge > 10 && centerX > packEdge) {
+        for (const v of bounds) {
+          const left = worldX - v.dot(right) + 0.45,
+            down = worldY - v.dot(up) + 0.45
+          if (left <= 0 || (down <= 0 && packTop >= centerY)) continue
+          const across = left / (centerX - packEdge)
+          const above = packTop > centerY ? down / (packTop - centerY) : Infinity
+          span = Math.max(span, height * Math.min(across, above))
+        }
+      }
     }
-    const aspect = width / height,
-      margin = height < 360 ? 1.2 : 1.85
-    span = Math.max(
-      (maxX - minX + margin) / aspect,
-      ((maxY - minY + 1.8) * height) / Math.max(height * 0.66, height - 56),
-    )
     const desired = span * zoom,
       k = first ? 1 : ease(dt, 8)
     frustum += (desired - frustum) * k
     look
       .copy(right)
-      .multiplyScalar((minX + maxX) / 2 + offsetX)
-      .addScaledVector(up, (minY + maxY) / 2 + offsetY - (frustum * frameOffset) / height)
+      .multiplyScalar(worldX + offsetX - (frustum * shiftX) / height)
+      .addScaledVector(up, worldY + offsetY - (frustum * frameOffset) / height)
     target.lerp(look, k)
     camera.position.copy(target).addScaledVector(eye, 45)
     camera.lookAt(target)
@@ -676,6 +744,10 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       b: sy + 0.13 * unit,
     })
     layer.arrange(camera, width, height, occupied, dt)
+    if (first || time >= nextShadow) {
+      renderer.shadowMap.needsUpdate = true
+      nextShadow = time + (planning || celebration > 4.5 || fault > 4.5 ? 0.4 : 1 / 15)
+    }
     renderer.render(scene, camera)
     first = false
   }
@@ -695,9 +767,9 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   })
   function adapt(frameMs) {
     const next =
-      frameMs > 30
-        ? Math.max(0.85, ratio - 0.13)
-        : frameMs < 17
+      frameMs > 41
+        ? Math.max(Math.min(maxRatio, 0.8), ratio - 0.11)
+        : frameMs < 34.4
           ? Math.min(maxRatio, ratio + 0.06)
           : ratio
     if (Math.abs(ratio - next) > 0.02) {
@@ -705,5 +777,13 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       renderer.setPixelRatio(ratio)
     }
   }
-  return { newCourse, setState, setRoute, draw, beginDiscard: fx.beginDiscard, adapt }
+  return {
+    newCourse,
+    setState,
+    setRoute,
+    draw,
+    beginDiscard: fx.beginDiscard,
+    adapt,
+    inspecting: () => input.active() || performance.now() < interactionUntil,
+  }
 }

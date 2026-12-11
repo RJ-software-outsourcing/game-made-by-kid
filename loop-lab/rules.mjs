@@ -64,7 +64,7 @@ export const levels = [
   },
   {
     name: 'Magnet Works',
-    lesson: 'KIP can take the top tool from either pack.',
+    lesson: 'KIP can take the top tool from either stack.',
     capacities: [3, 2],
     stock: ['cell', 'foam', 'boots', 'rope'],
     nodes: {
@@ -84,9 +84,9 @@ export const levels = [
   },
   {
     name: 'Switchyard',
-    lesson: 'Prepare for both paths. Choose when KIP reaches the junction.',
-    capacities: [4, 3],
-    stock: ['board', 'rope', 'cell', 'jet', 'cell'],
+    lesson: 'The switch picks a track. Keep both exits within reach.',
+    capacities: [3, 2],
+    stock: ['board', 'cell', 'jet', 'rope'],
     nodes: {
       home: [-4.8, 5.1],
       east: [5.8, 5.1],
@@ -99,7 +99,7 @@ export const levels = [
       bend: [-8.5, 5.1],
     },
     path: ['home', 'east', 'fork', '$', 'merge', 'bend'],
-    stops: [S('home', 'rope'), null, S('merge', 'cell')],
+    stops: [S('home', 'cell'), null],
     branches: [
       { name: 'High ridge', via: ['ridge', 'endR'], stops: [S('ridge', 'jet')] },
       { name: 'Low canal', via: ['canal', 'endC'], stops: [S('canal', 'board')] },
@@ -108,7 +108,7 @@ export const levels = [
   },
   {
     name: 'Domino Relay',
-    lesson: 'The same two machines appear in opposite orders. Pack for either route.',
+    lesson: 'Two machines trade places at the switch. Save room for the way home.',
     capacities: [4, 4],
     stock: ['striker', 'foam', 'boots', 'jet', 'cell', 'rope', 'board'],
     nodes: {
@@ -127,7 +127,7 @@ export const levels = [
       bend: [-9.5, 6],
     },
     path: ['home', 'east', 'down', 'mid', 'fork', '$', 'merge', 'far', 'west', 'bend'],
-    stops: [S('home', 'jet'), S('east', 'cell'), S('down', 'foam'), null, S('west', 'striker', 0.68)],
+    stops: [S('home', 'jet'), S('down', 'foam'), null, S('far', 'cell'), S('west', 'striker', 0.68)],
     branches: [
       { name: 'Cliff line', via: ['ridge', 'spur'], stops: [S('ridge', 'rope'), S('spur', 'boots')] },
       { name: 'Gale line', via: ['belt', 'fan'], stops: [S('belt', 'boots'), S('fan', 'rope')] },
@@ -159,7 +159,6 @@ export function prepare(index = 0, packs) {
     index,
     level,
     choice: null,
-    routeReady: null,
     stops: routeFor(level).stops,
     stacks,
     loadout: stacks.map((s) => s.slice()),
@@ -173,11 +172,14 @@ export function prepare(index = 0, packs) {
 export function spaceUsed(state, bag) {
   return state.stacks[bag].reduce((n, id) => n + gear[state.level.stock[id]].size, 0)
 }
-export function pack(state, id, bag) {
+export function pack(state, id, bag, from = null) {
   const tool = gear[state.level.stock[id]]
-  if (state.phase !== 'pack' || !tool || !state.stacks[bag] || state.stacks.some((s) => s.includes(id)))
-    return 'unavailable'
+  if (state.phase !== 'pack' || !tool || !state.stacks[bag]) return 'unavailable'
+  if (from === null) {
+    if (state.stacks.some((s) => s.includes(id))) return 'unavailable'
+  } else if (from === bag || state.stacks[from]?.at(-1) !== id) return 'unavailable'
   if (spaceUsed(state, bag) + tool.size > state.level.capacities[bag]) return 'full'
+  if (from !== null) state.stacks[from].pop()
   state.stacks[bag].push(id)
   return 'packed'
 }
@@ -214,11 +216,11 @@ export function awaitJunction(state) {
   state.phase = 'junction'
   return true
 }
-export function chooseRoute(state, choice) {
-  if (state.phase !== 'junction' || !state.level.branches[choice]) return false
+export function drawRoute(state, random = Math.random) {
+  if (state.phase !== 'junction') return false
+  const choice = Math.floor(random() * state.level.branches.length)
   state.choice = choice
   state.stops = routeFor(state.level, choice).stops
-  state.routeReady = canFinish(state.stacks, state.level.stock, state.stops.slice(state.station))
   state.phase = 'run'
   return true
 }

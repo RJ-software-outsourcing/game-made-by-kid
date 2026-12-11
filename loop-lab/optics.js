@@ -174,8 +174,7 @@ export function waterBath(parent, half) {
 export function junctionHalo(parent) {
   const uniforms = {
     clock: { value: 0 },
-    strength: { value: 1 },
-    tone: { value: new T.Color(0x25afa9) },
+    tone: { value: new T.Color(0xff951d) },
   }
   const material = new T.ShaderMaterial({
     transparent: true,
@@ -183,7 +182,7 @@ export function junctionHalo(parent) {
     uniforms,
     vertexShader: `varying vec2 disc;
       void main(){disc=(uv-.5)*4.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 disc; uniform float clock,strength;uniform vec3 tone;
+    fragmentShader: `varying vec2 disc; uniform float clock;uniform vec3 tone;
       void main(){
         float radius=length(disc);
         float angle=atan(disc.y,disc.x);
@@ -193,9 +192,9 @@ export function junctionHalo(parent) {
         float d=abs(radius-1.62);
         float tight=1.-smoothstep(.025,.048,d);
         float soft=exp(-d*d*88.);
-        float a=strength*(.16*soft+tail*(.75*tight+.48*soft));
+        float a=(.16*soft+tail*(.75*tight+.48*soft));
         if(a<.012) discard;
-        vec3 c=mix(tone,vec3(.87,1.,.96),head*.85*tight);
+        vec3 c=mix(tone,vec3(1.,.85,.47),head*.85*tight);
         gl_FragColor=vec4(c,clamp(a,0.,.97));
         #include <colorspace_fragment>
       }`,
@@ -205,11 +204,9 @@ export function junctionHalo(parent) {
   surface.castShadow = surface.receiveShadow = false
   surface.renderOrder = 2
   surface.userData.ownFx = true
-  return (t, occupied, color) => {
+  return (t, waiting) => {
     uniforms.clock.value = t
-    uniforms.tone.value.copy(color)
-    uniforms.strength.value = occupied ? 0 : 1
-    surface.visible = !occupied
+    surface.visible = waiting
   }
 }
 

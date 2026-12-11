@@ -127,7 +127,7 @@ function buildRoadKit(track, passive = false) {
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     g.setIndex(idx)
     g.computeVertexNormals()
-    mesh(p, g, passive ? M.teal : arrowPaint).castShadow = false
+    mesh(p, g, arrowPaint).castShadow = false
   }
   function foot(p, d) {
     const o = frame(p, d),
@@ -432,10 +432,11 @@ export function buildCourse(scene, level) {
     moving = group(root)
   const tracks = level.branches ? [makeTrack(level, 0), makeTrack(level, 1)] : [makeTrack(level)],
     track = tracks[0],
-    kit = buildRoadKit(track),
+    roadKits = tracks.map((route, i) => buildRoadKit(route, i > 0)),
+    kit = roadKits[0],
     updates = [],
-    sockets = new Map(),
-    junctions = []
+    sockets = new Map()
+  let halo, exits
   function lay(roadKit, from, to, stops) {
     let last = from
     for (const stop of stops) {
@@ -449,7 +450,7 @@ export function buildCourse(scene, level) {
   }
   if (level.branches) {
     const alt = tracks[1],
-      altKit = buildRoadKit(alt, true)
+      altKit = roadKits[1]
     const branchStops = alt.stations.filter((s) => level.branches[1].via.includes(s.edge))
     lay(altKit, alt.atNode.fork + 0.2, alt.atNode.merge - 0.2, branchStops)
   }
@@ -466,20 +467,41 @@ export function buildCourse(scene, level) {
         const a = (k * PI) / 6
         cyl(j, Math.cos(a) * 1.37, 0.614, Math.sin(a) * 1.37, 0.042, 0.042, 0.011, M.gun, 8)
       }
+      if (key === 'merge') continue
       const dial = group(moving, x, 0.646, z)
-      const leds = new T.MeshBasicMaterial({ color: 0x46b6ae })
-      const ring = mesh(dial, new T.TorusGeometry(1.4, 0.035, 8, 80), leds)
-      ring.rotation.x = -PI / 2
-      ring.castShadow = false
-      ring.userData.ownFx = true
-      const halo = junctionHalo(dial)
-      const pointer = group(dial, 0, 0.006, 0)
-      for (const side of [-1, 1]) {
-        const bar = box(pointer, side * 0.126, 0, 0.85, 0.096, 0.012, 0.39, leds)
-        bar.rotation.y = -side * 0.78
-        bar.castShadow = false
-      }
-      junctions.push({ key, halo, leds, pointer })
+      halo = junctionHalo(dial)
+      exits = tracks.map((route, i) => {
+        const [tx, tz] = route.point(route.atNode.fork + 2)
+        const sector = new T.Shape()
+        const a = -PI / 2 - 0.3,
+          b = -PI / 2 + 0.3
+        sector.absarc(0, 0, 1.47, a, b, false)
+        sector.absarc(0, 0, 1.34, b, a, true)
+        sector.closePath()
+        const arrow = new T.Shape()
+        arrow.moveTo(-0.3, -0.91)
+        arrow.lineTo(0, -1.23)
+        arrow.lineTo(0.3, -0.91)
+        arrow.lineTo(0.2, -0.83)
+        arrow.lineTo(0, -1.02)
+        arrow.lineTo(-0.2, -0.83)
+        arrow.closePath()
+        const exit = group(dial)
+        exit.rotation.y = Math.atan2(tx - x, tz - z)
+        const lamp = new T.MeshBasicMaterial({ color: 0x454c49, toneMapped: false })
+        const lens = mesh(exit, new T.ShapeGeometry([sector, arrow]), lamp)
+        lens.rotation.x = -PI / 2
+        lens.castShadow = lens.receiveShadow = false
+        lens.userData.ownFx = true
+        // The fork disc can sit behind KIP. Repeat the signal in both kerbs of this exit.
+        const signal = roadKits[i].frame(moving, route.atNode.fork + 2.12, true)
+        const curb = roadKits[i].frame(fixed, route.atNode.fork + 2.12, true)
+        for (const side of [-1, 1]) {
+          plate(curb, side * 0.98, 0.056, 0, 0.205, 0.05, 1.1, 0.078, M.gun)
+          plate(signal, side * 0.98, 0.088, 0, 0.141, 0.026, 0.96, 0.06, lamp).castShadow = false
+        }
+        return lamp
+      })
     }
   }
   for (const u of [0.24, 0.51, 0.77])
@@ -545,7 +567,7 @@ export function buildCourse(scene, level) {
     signs,
     sockets,
     dropSite,
-    update(t, state, p, wake, distance) {
+    update(t, state, p, wake) {
       const active = tracks[state.choice ?? 0],
         stops = active.stations
       for (const { animate, edge } of updates) {
@@ -564,17 +586,9 @@ export function buildCourse(scene, level) {
                 : 0
         animate(t, progress, i === state.station ? wake : null)
       }
-      for (const { key, halo, leds, pointer } of junctions) {
-        const at = active.atNode[key],
-          on = Math.abs(distance - at) < 1.25
-        const confirmed = state.choice !== null && (key === 'fork' || distance >= at - 1.25)
-        leds.color.setHex(
-          confirmed ? (state.routeReady ? 0x30ce75 : 0xe4954b) : on ? 0xf5c766 : 0x40b8b0,
-        )
-        halo(t, on, leds.color)
-        pointer.visible = confirmed || (key === 'merge' && on)
-        const [, , dx, dz] = active.point(at + 1.1)
-        pointer.rotation.y = Math.atan2(dx, dz)
+      if (halo) {
+        halo(t, state.choice === null)
+        exits.forEach((lamp, i) => lamp.color.setHex(i === state.choice ? 0x13de73 : 0x454c49))
       }
     },
     dispose() {
