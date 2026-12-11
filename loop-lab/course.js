@@ -16,11 +16,11 @@ import {
   bake,
   mat,
 } from './model-kit.js'
-import { breakawayWall, liveField, serviceRover } from './workshop.js'
+import { breakawayWall, liveField, serviceRovers } from './workshop.js'
 import { buildGear } from './gear.js'
 import { makeTrack, deckY } from './track.mjs'
 import { waterBath, flameBank, junctionHalo, burnerBed, chargeDisplay, windPennants } from './optics.js'
-import { smooth, burnerPorts, quenchTime } from './motion.mjs'
+import { cellCycle, gateEnergy, smooth, burnerPorts, quenchTime } from './motion.mjs'
 const edge = mat(0xe2dfd3, 0.45, 0.4),
   base = mat(0xd1cdbf, 0.43, 0.42)
 const graphite = mat(0x383c3a, 0.58, 0.41)
@@ -245,8 +245,8 @@ function buildStation(fixed, moving, kit, stop, level) {
         x,
         y: 0.047,
         z,
-        width: 0.27,
-        height: 1.05 + 0.19 * Math.cos(x * 9 + z * 4),
+        width: 0.235,
+        height: 0.32 + 0.044 * Math.cos(x * 9 + z * 4),
         quench: quenchTime(i),
       }
     })
@@ -260,12 +260,13 @@ function buildStation(fixed, moving, kit, stop, level) {
     plate(f, 0, -0.15, 0, 2.1, 0.3, 2 * h, 0.08, base)
     for (const side of [-1, 1]) {
       plate(f, side * 1.0, 1.42, 0, 0.2, 2.84, 0.39, 0.05, M.gun)
-      box(f, side * 1.0, 1.62, 0.206, 0.075, 1.03, 0.024, M.teal)
+      for (const face of [-1, 1]) box(f, side * 1.0, 1.4, face * 0.206, 0.12, 2.35, 0.024, M.rubber)
       plate(f, side * 1.0, 0.22, 0, 0.35, 0.43, 0.53, 0.065, M.white)
     }
-    plate(f, 0, 2.81, 0, 2.22, 0.24, 0.46, 0.06, M.white)
+    plate(f, 0, 2.81, 0, 2.22, 0.37, 0.46, 0.06, M.white)
     box(f, 0, 2.78, -0.242, 1.79, 0.065, 0.022, M.gun)
     door = group(anim)
+    door.name = 'Power shutter'
     plate(door, 0, 1.35, 0, 1.82, 2.56, 0.165, 0.065, M.pearl)
     for (const face of [-1, 1]) {
       for (let i = 0; i < 11; i++) box(door, 0, 0.24 + i * 0.22, face * 0.09, 1.68, 0.024, 0.021, M.gun)
@@ -278,7 +279,7 @@ function buildStation(fixed, moving, kit, stop, level) {
     torus(f, -0.66, 1.023, -0.61, 0.126, 0.017, M.brass, 'y')
     socket = group(anim, -0.66, 0.988, -0.61)
     socket.name = 'Cell socket'
-    display = chargeDisplay(anim)
+    display = chargeDisplay(anim, door)
     dockedCell = buildGear('cell')
     socket.add(dockedCell)
     dockedCell.scale.setScalar(0.54)
@@ -353,23 +354,16 @@ function buildStation(fixed, moving, kit, stop, level) {
   function animate(t, p, wake) {
     if (wall) wall.update(p)
     if (field) field(t)
-    const active = p > 0
-    const open = T.MathUtils.smoothstep(
-      p,
-      kind === 'striker' ? 0.535 : 0.39,
-      kind === 'striker' ? 0.7 : 0.55,
-    )
     if (kind === 'cell') {
-      display(p)
-      dockedCell.visible = p >= 0.4 && p < 0.5
+      const energy = gateEnergy(p),
+        open = smooth(cellCycle.open, cellCycle.clear, p)
+      display(energy, t)
+      dockedCell.visible = p >= cellCycle.seat && p < cellCycle.remove
       door.position.y = 2.67 * open
       door.scale.y = 1 - 0.965 * open
+      beacon.material = energy === 1 ? M.cyan : energy > 0 ? M.gold : M.red
     }
-    if (kind === 'striker') door.rotation.z = -open * 1.54
-    if (beacon) {
-      beacon.scale.setScalar(0.067 + (active ? 0.013 * Math.sin(t * 7) : 0.004 * Math.sin(t * 2)))
-      beacon.material = p >= 0.385 ? M.cyan : M.gold
-    }
+    if (kind === 'striker') door.rotation.z = -smooth(0.535, 0.7, p) * 1.54
     if (pennants) pennants(t)
     for (const fan of fans) fan.rotation.x = t * 12.4 + 0.45 * Math.sin(t * 2.2)
     for (const [i, tile] of tiles.entries())
@@ -389,14 +383,14 @@ function buildStation(fixed, moving, kit, stop, level) {
         z += port.z * intensity
       }
       const flicker = 1 + 0.067 * Math.sin(t * 12.4) + 0.032 * Math.sin(t * 26.1 + 2.5)
-      if (heat > 0.001) firelight.position.set(x / heat, 0.46, z / heat)
-      firelight.intensity = (heat / burnerPorts.length) * 7.2 * flicker
+      if (heat > 0.001) firelight.position.set(x / heat, 0.2, z / heat)
+      firelight.intensity = (heat / burnerPorts.length) * 3.5 * flicker
     }
     if (water) water(t, wake, p)
   }
   return { animate, socket }
 }
-export function buildCourse(scene, level) {
+export function buildCourse(scene, level, patrolAlert) {
   const root = group(scene),
     fixed = group(root),
     moving = group(root)
@@ -406,7 +400,7 @@ export function buildCourse(scene, level) {
     kit = roadKits[0],
     updates = [],
     sockets = new Map()
-  const updateRover = serviceRover(moving, level)
+  const updateRover = serviceRovers(moving, level, patrolAlert)
   let halo, exits
   function lay(roadKit, from, to, stops) {
     let last = from
@@ -513,11 +507,11 @@ export function buildCourse(scene, level) {
   const occupied = []
   for (const route of tracks)
     for (let d = 0; d < route.length; d += 0.4) occupied.push(route.point(d).slice(0, 2))
-  function dropSite(d, route, radius) {
+  function dropSite(d, route, radius, throwSide = null) {
     const [x, z, dx, dz] = route.point(d)
     let best,
       clearance = -1
-    for (const side of [-1, 1])
+    for (const side of throwSide ? [throwSide] : [-1, 1])
       for (const offset of [2.14, 2.62, 3.12, 3.6])
         for (const ahead of [0.3, -0.45, 0.85]) {
           const px = x + side * dz * offset + dx * ahead,

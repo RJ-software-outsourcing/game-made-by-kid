@@ -25,6 +25,7 @@ import {
   smooth,
   throwTiming,
   pickupSeconds,
+  cellCycle,
   hammerHits,
 } from './motion.mjs'
 import { createView } from './view.js'
@@ -407,6 +408,10 @@ function tick(dt) {
           tone(990, 0.045, 0.012, 295)
         }
       }
+    if (stop.kind === 'cell' && prev < cellCycle.full && p >= cellCycle.full) {
+      tone(540, 0.13, 0, 710)
+      tone(810, 0.19, 0.12, 840)
+    }
     if (stop.kind === 'striker')
       for (let j = 0; j < 8; j++) {
         const at = 0.16 + j * 0.045
@@ -471,6 +476,10 @@ try {
     leaders: $('leaders'),
     callbacks: {
       hint: stationHint,
+      patrolAlert() {
+        tone(440, 0.16, 0, 690, 'sine')
+        tone(650, 0.18, 0.16, 410, 'sine')
+      },
       graphics(restored) {
         graphicsPaused = !restored
         last = frameCount = frameTotal = 0

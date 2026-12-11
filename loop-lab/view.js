@@ -19,6 +19,7 @@ import { fieldInput } from './field-input.js'
 import { buildRobot } from './robot.js'
 import { buildCourse } from './course.js'
 import { gear, spaceUsed } from './rules.mjs'
+import { hammerRig } from './hammer.js'
 import { effects } from './effects.js'
 import {
   clamp,
@@ -28,6 +29,7 @@ import {
   flightBypass,
   approach,
   toolContact,
+  shutdownFall,
   foamAim,
   pulse,
   pickupSeconds,
@@ -247,6 +249,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     right = V(),
     up = V(),
     gripTarget = V()
+  const hammerHand = hammerRig(robot)
   const layer = pinLayer(pins, leaders),
     stationPins = [],
     bounds = [],
@@ -325,6 +328,68 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   observer.observe(wrap)
   for (const el of document.querySelectorAll('header, #packs, #readout')) observer.observe(el)
   measure()
+  // Sample the deck once per fall, including the raised lip near a fork. Only meshes
+  // close enough to touch need vertex tests. The resting pose reuses its settled height.
+  const bedHeights = new Float32Array(193)
+  let restHeight = null,
+    bedTop = null,
+    bedBottom = 0
+  function seatOnDeck(distance, base, x, z, dx, dz) {
+    const root = robot.root
+    if (restHeight !== null) {
+      root.position.y = base + restHeight
+      return
+    }
+    if (bedTop === null) {
+      for (let i = 0; i < bedHeights.length; i++)
+        bedHeights[i] = track.walkHeight(distance + (i - 96) / 32) - base
+      bedTop = Math.max(...bedHeights)
+      bedBottom = Math.min(...bedHeights)
+    }
+    root.updateWorldMatrix(true, true)
+    let lowest = Infinity
+    root.traverseVisible((part) => {
+      if (!part.isMesh) return
+      const g = part.geometry,
+        e = part.matrixWorld.elements
+      if (!g.boundingBox) g.computeBoundingBox()
+      const a = e[1],
+        b = e[5],
+        c = e[9],
+        h = e[13] - base
+      const { min, max } = g.boundingBox
+      if (
+        h +
+          a * (a < 0 ? max.x : min.x) +
+          b * (b < 0 ? max.y : min.y) +
+          c * (c < 0 ? max.z : min.z) -
+          bedTop >=
+        lowest
+      )
+        return
+      const rx = dx * e[0] + dz * e[2],
+        ry = dx * e[4] + dz * e[6],
+        rz = dx * e[8] + dz * e[10],
+        origin = dx * (e[12] - x) + dz * (e[14] - z)
+      const pos = g.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i),
+          py = pos.getY(i),
+          pz = pos.getZ(i),
+          y = h + a * px + b * py + c * pz
+        if (y - bedTop >= lowest) continue
+        let floor = bedTop
+        if (bedTop - bedBottom > 0.0001) {
+          const u = clamp(96 + 32 * (origin + rx * px + ry * py + rz * pz), 0, 191.999)
+          const j = Math.floor(u)
+          floor = bedHeights[j] + (bedHeights[j + 1] - bedHeights[j]) * (u - j)
+        }
+        lowest = Math.min(lowest, y - floor)
+      }
+    })
+    root.position.y += 0.002 - lowest
+    if (fault >= 2.15) restHeight = root.position.y - base
+  }
   function setState(next) {
     state = next
     if (!course) return
@@ -357,7 +422,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       shadowPlane.material.dispose()
     }
     state = next
-    course = buildCourse(scene, state.level)
+    course = buildCourse(scene, state.level, callbacks.patrolAlert)
     track = course.tracks[0]
     layer.clear()
     stationPins.length = hitMeshes.length = bounds.length = 0
@@ -405,10 +470,10 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         hammer: 1.65,
         cell: 2.9,
         boots: 1.68,
-        foam: 1.23,
+        foam: 0.39,
         striker: 0.7,
         board: 0.15,
-        jet: 1.96,
+        jet: -0.3,
       }[stop.kind]
       const pin = layer.add(
         'station' + (branch && route ? ' alternate' : ''),
@@ -455,6 +520,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     }
     track = course.tracks[0]
     fitCourse()
+    restHeight = bedTop = null
+    robot.root.rotation.x = 0
     nextShadow = 0
     first = true
     lastD = walk = fault = celebration = 0
@@ -555,14 +622,19 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     const side = flight?.side ?? (carved?.wet ?? 0) * 0.07 * Math.sin(p * 6.28)
     fault = phase === 'failed' ? fault + dt : 0
     celebration = phase === 'won' ? celebration + dt : 0
-    robot.root.position.set(x - dz * side, base + motion.lift + (carved?.heave ?? 0), z + dx * side)
+    const fall = phase === 'failed' ? shutdownFall(fault) : null
+    const skid = fall?.skid ?? 0
+    robot.root.position.set(
+      x - dz * side + dx * skid,
+      base + motion.lift + (carved?.heave ?? 0),
+      z + dx * side + dz * skid,
+    )
     robot.root.rotation.order = 'YXZ'
     robot.root.rotation.y = yaw
-    robot.root.rotation.z = flight?.bank ?? carved?.roll ?? 0
-    robot.root.rotation.x +=
-      (-Math.atan((track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12) -
-        robot.root.rotation.x) *
-      ease(dt, 10)
+    robot.root.rotation.z = fall?.roll ?? flight?.bank ?? carved?.roll ?? 0
+    const slope = (track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12
+    if (fall) robot.root.rotation.x = fall.angle - Math.atan(slope)
+    else robot.root.rotation.x += (-Math.atan(slope) - robot.root.rotation.x) * ease(dt, 10)
     const onRamp = phase === 'run' && distance > track.rise[0] - 0.7 && distance < track.rise[1] + 0.7
     robot.pose(time, {
       mode: getting ? 'draw' : (id ?? (planning ? 'idle' : phase)),
@@ -575,7 +647,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       turn,
       departure: pivot ? departure : 1,
       glance: junctionGaze,
-      crouch: motion.crouch + (phase === 'failed' ? 0.6 * smooth(0.1, 0.85, fault) : 0),
+      crouch: motion.crouch + (fall ? 0.8 * fall.buckle - 0.36 * fall.settled : 0),
+      fall,
       w: motion.w,
       discardTime,
       faultTime: fault,
@@ -591,7 +664,9 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         : null,
       celebration: smooth(0, 0.46, celebration),
     })
-    if (getting) {
+    if (fall) seatOnDeck(distance, base, x, z, dx, dz)
+    const usingHammer = state.active?.kind === 'hammer'
+    if (getting && !usingHammer) {
       const bag = state.active.bag,
         s = bag === 1 ? 1 : -1
       const rise = smooth(0.17, 0.4, pickup),
@@ -608,9 +683,13 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       if (bag === 1) robot.reachArm(0, gripTarget, pulse(0.5, 0.73, 0.8, 1, pickup))
       robot.head.rotation.y += s * 0.38 * pulse(0.02, 0.26, 0.49, 0.78, pickup)
     }
-    const socket = stop ? course.sockets.get(stop.edge) : null
+    const fixture = stop ? course.sockets.get(stop.edge) : null
+    const socket = usingHammer && state.active.bag === 1 ? fixture?.userData.otherHand : fixture
     const contact = toolContact(id, p)
-    if (socket && contact?.weight) {
+    if (usingHammer) {
+      const bag = state.active.bag
+      hammerHand.pose(bag, Math.abs(packs[bag].position.x), phase, pickup, discardTime, socket, contact)
+    } else if (socket && contact?.weight) {
       socket.localToWorld(gripTarget.set(0, contact.y, contact.z))
       robot.reachArm(0, gripTarget, contact.weight)
       robot.head.rotation.x += contact.weight * (id === 'cell' ? 0.14 : 0.22)
@@ -626,6 +705,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     }
     footprint.visible = !['board', 'foam', 'jet'].includes(id)
     footprint.position.set(x, base + 0.012, z)
+    if (fall) {
+      const back = 0.58 * Math.sin(-fall.angle)
+      footprint.position.x -= dx * back
+      footprint.position.z -= dz * back
+    }
+    footprint.scale.z = fall ? 1 + 0.85 * Math.abs(Math.sin(fall.angle)) : 1
     footprint.rotation.y = forward
     footprint.material.opacity = 0.37 / (1 + 1.9 * motion.lift)
     if (footprint.visible && (footprint.userData.track !== track || footprint.userData.d !== distance)) {
@@ -660,6 +745,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       discardTime,
       socket,
       contact,
+      hammerHand: usingHammer ? hammerHand : null,
       pickup,
       bagMount: state.active ? packs[state.active.bag] : null,
       pixels: (ratio * height) / frustum,

@@ -17,6 +17,7 @@ import {
   clearStation,
   arrive,
 } from '../rules.mjs'
+import { patrolTraffic, seesDevil } from '../patrol.mjs'
 import { makeTrack } from '../track.mjs'
 import {
   actionAt,
@@ -33,6 +34,9 @@ import {
   durations,
   toolContact,
   hammerGrip,
+  cellCycle,
+  gateEnergy,
+  shutdownFall,
   hammerHits,
   flightBypass,
 } from '../motion.mjs'
@@ -285,7 +289,7 @@ test('the drawing hand passes the grip to the working hand and opens when the to
   assert.ok(discard(throwTiming.release - 0.04) > 0.9)
   assert.ok(discard(throwTiming.release + 0.04) < 0.05)
   assert.ok(gripPressure('cell', 'cell', 0, 1, 1, 0.45, 0) < 0.25)
-  assert.ok(gripPressure('cell', 'cell', 0, 1, 1, 0.54, 0) > 0.9)
+  assert.ok(gripPressure('cell', 'cell', 0, 1, 1, 0.79, 0) > 0.9)
 })
 
 test('KIP plants both blows on the wall before stepping through the opening', () => {
@@ -337,4 +341,70 @@ test('the jet route steers around the conductors and rejoins both banks smoothly
       }
     }
   }
+})
+
+test('charging fills the gauge before the shutter lifts and KIP clears it', () => {
+  assert.equal(gateEnergy(0), 0)
+  assert.equal(gateEnergy(cellCycle.seat), 0)
+  assert.equal(gateEnergy(cellCycle.open), 1)
+  assert.ok(cellCycle.open > cellCycle.full && cellCycle.clear > cellCycle.open)
+  assert.ok((cellCycle.full - cellCycle.seat) * durations.cell > 1.5)
+  const stance = actionAt('cell', cellCycle.seat).travel
+  for (let i = 0; i <= 100; i++) {
+    const p = cellCycle.seat + ((cellCycle.full - cellCycle.seat) * i) / 100
+    assert.ok(Math.abs(gateEnergy(p) - i / 100) < 1e-6)
+    assert.equal(Math.abs(actionAt('cell', p).travel - stance) < 0.00001, true)
+  }
+  assert.ok(actionAt('cell', cellCycle.clear).travel < 0.3)
+})
+test('shutdown buckles the knees before impact and settles after a small rebound', () => {
+  assert.ok(shutdownFall(0.56).buckle > 0.8)
+  assert.ok(shutdownFall(0.56).angle > -0.4)
+  assert.ok(shutdownFall(1.15).angle < -1.45)
+  assert.ok(shutdownFall(1.25).angle > shutdownFall(1.15).angle)
+  assert.deepEqual(shutdownFall(2.1), shutdownFall(8))
+})
+test('patrols approach on all four sides and pursuit only starts with a visible target ahead', () => {
+  const car = { visible: true, x: 0, z: 0, dx: 1, dz: 0 }
+  assert.ok(seesDevil(car, { visible: true, x: 5, z: 1 }))
+  for (const [x, z, visible] of [
+    [-2, 0, true],
+    [0, 2, true],
+    [8, 0, true],
+    [2, 0, false],
+  ])
+    assert.equal(seesDevil(car, { x, z, visible }), false)
+  let seed = 51
+  const random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+  const nodes = { a: [-7, -5], b: [7, 5] },
+    motion = patrolTraffic(nodes, random),
+    sides = new Set()
+  let chasing = false,
+    starts = 0,
+    stops = 0,
+    best = Infinity
+  for (let i = 0; i < 12000; i++) {
+    const s = motion(i / 30),
+      p = s.patrol,
+      d = s.devil
+    if (s.chasing && !chasing) {
+      assert.ok(seesDevil(p, d))
+      starts++
+    }
+    if (!s.chasing && chasing) stops++
+    if (s.chasing) best = Math.min(best, Math.hypot(p.x - d.x, p.z - d.z))
+    chasing = s.chasing
+    for (const vehicle of [p, d])
+      if (vehicle.visible) {
+        assert.ok(Math.abs(vehicle.x) > 8.8 || Math.abs(vehicle.z) > 6.8)
+        assert.ok(Math.abs(Math.hypot(vehicle.dx, vehicle.dz) - 1) < 1e-6)
+      }
+    if (p.visible && Math.abs(p.x) < 7) sides.add(p.z > 0 ? 'front' : 'rear')
+    if (p.visible && Math.abs(p.z) < 5) sides.add(p.x > 0 ? 'right' : 'left')
+  }
+  assert.equal(sides.size, 4)
+  assert.ok(starts >= 3 && stops >= 3 && best < 3.2)
 })

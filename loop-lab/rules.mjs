@@ -148,7 +148,7 @@ export const levels = [
   },
 ]
 export const clues = {
-  jet: 'The blue current crosses the middle of the gap. Lift off, swing around the outside of the conductors and land on the far bank.',
+  jet: 'Blue current crackles across the bottom of the trench. Keep clear of the live rails and reach the far bank.',
   hammer:
     'The ceramic panels meet at a weak seam. Strike the marked face until the panels break and the lane opens.',
   board: 'The water is too deep to wade. Spread KIP’s weight over the surface and ride the current.',

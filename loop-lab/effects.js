@@ -12,6 +12,7 @@ import {
   actionAt,
   approach,
   flightBypass,
+  cellCycle,
   hammerHits,
   hammerGrip,
 } from './motion.mjs'
@@ -41,7 +42,7 @@ export function effects(scene, robot) {
     const obj = kind === 'foam' ? buildGear('foam', true) : model.clone()
     obj.name = 'Equipped ' + kind
     held[kind] = obj
-    const holder = kind === 'board' ? scene : kind === 'jet' ? robot.body : palm
+    const holder = kind === 'board' || kind === 'hammer' ? scene : kind === 'jet' ? robot.body : palm
     holder.add(obj)
     obj.visible = false
     if (kind === 'jet') {
@@ -223,20 +224,23 @@ export function effects(scene, robot) {
       impact: false,
     }
   }
-  function throwTool(t, track, d, dropSite) {
+  function throwTool(t, track, d, dropSite, hold) {
     if (!toss) return
     const { copy, start, rot: fromRot, kind } = toss
     if (!toss.release) {
-      palm.localToWorld(hand.set(0, -0.49, 0.09))
-      palm.getWorldQuaternion(rot)
-      const reach = smooth(kind === 'board' ? 0.09 : 0, 0.31, t)
-      copy.quaternion.slerpQuaternions(fromRot, rot, reach * 0.82)
-      hand.addScaledVector(
-        end.set(0, gripHeight[kind], 0).applyQuaternion(copy.quaternion),
-        -copy.scale.y,
-      )
-      copy.position.lerpVectors(start, hand, reach)
-      if (kind === 'board') copy.position.y += 0.59 * pulse(0, 0.12, 0.16, 0.31, t)
+      if (kind === 'hammer') hold.align(copy)
+      else {
+        palm.localToWorld(hand.set(0, -0.49, 0.09))
+        palm.getWorldQuaternion(rot)
+        const reach = smooth(kind === 'board' ? 0.09 : 0, 0.31, t)
+        copy.quaternion.slerpQuaternions(fromRot, rot, reach * 0.82)
+        hand.addScaledVector(
+          end.set(0, gripHeight[kind], 0).applyQuaternion(copy.quaternion),
+          -copy.scale.y,
+        )
+        copy.position.lerpVectors(start, hand, reach)
+        if (kind === 'board') copy.position.y += 0.59 * pulse(0, 0.12, 0.16, 0.31, t)
+      }
       for (const { clip, from, rotation, to } of toss.clips) {
         const join = smooth(0.03, 0.26, t)
         clip.position.lerpVectors(from, to, join)
@@ -246,7 +250,12 @@ export function effects(scene, robot) {
       toss.release = copy.position.clone()
       toss.releaseRot = copy.quaternion.clone()
       const [, , dx, dz] = track.point(d)
-      toss.land = dropSite(d, track, kind === 'hammer' ? 0.9 : kind === 'board' ? 0.7 : 0.48)
+      toss.land = dropSite(
+        d,
+        track,
+        kind === 'hammer' ? 0.9 : kind === 'board' ? 0.7 : 0.48,
+        kind === 'hammer' ? hold.side : null,
+      )
       toss.targetRot = new T.Quaternion().setFromEuler(
         new T.Euler(
           kind === 'board' ? 0.04 : 1.25,
@@ -304,6 +313,7 @@ export function effects(scene, robot) {
     discardTime,
     socket,
     contact,
+    hammerHand,
     pickup = 1,
     bagMount,
     pixels,
@@ -413,7 +423,9 @@ export function effects(scene, robot) {
           )
         })
     }
-    if (contact && socket) {
+    if (id === 'hammer') {
+      hammerHand.align(held.hammer)
+    } else if (contact && socket) {
       const tool = held[id],
         palmRotation = palm.getWorldQuaternion(basis)
       socket.getWorldQuaternion(rot)
@@ -426,9 +438,9 @@ export function effects(scene, robot) {
         .set(0, -0.49, 0.09)
         .addScaledVector(end.set(0, contact.gripY, 0).applyQuaternion(tool.quaternion), -tool.scale.y)
       if (id === 'cell') {
-        tool.visible = p < 0.4 || p >= 0.5
-        if (p > 0.385 && p < 0.5)
-          emitters.stream('charge', 36, dt, () => {
+        tool.visible = p < cellCycle.seat || p >= cellCycle.remove
+        if (p >= cellCycle.seat && p < cellCycle.full)
+          emitters.stream('charge', 12, dt, () => {
             socket.getWorldPosition(end)
             burst('arc', end, 1, 0.9)
           })
@@ -581,7 +593,7 @@ export function effects(scene, robot) {
         beat++
       }
     }
-    if (phase === 'discard') throwTool(discardTime, track, distance, dropSite)
+    if (phase === 'discard') throwTool(discardTime, track, distance, dropSite, hammerHand)
     else if (toss?.land) {
       // A simulation tick can cross the end of the bounce between two rendered frames.
       throwTool(throwTiming.settled, track, distance, dropSite)
@@ -630,7 +642,7 @@ export function effects(scene, robot) {
           )
       beat++
     }
-    if (id && pickup < 1) drawFromPack(id, pickup, bagMount, state.active.bag)
+    if (id && id !== 'hammer' && pickup < 1) drawFromPack(id, pickup, bagMount, state.active.bag)
     emitters.draw(dt, pixels)
     return { wake, age }
   }

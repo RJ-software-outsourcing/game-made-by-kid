@@ -412,32 +412,74 @@ export function foamStream(scene) {
   }
 }
 
-export function chargeDisplay(parent) {
-  const uniforms = { progress: { value: 0 } }
-  const material = new T.ShaderMaterial({
+export function chargeDisplay(parent, door) {
+  const uniforms = { energy: { value: 0 }, clock: { value: 0 } }
+  const common = {
     uniforms,
-    side: T.DoubleSide,
-    vertexShader: `varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform float progress;varying vec2 st;
-      void main(){float slot=floor(st.x*5.);
-        vec2 q=abs(vec2(fract(st.x*5.)-.5,st.y-.5));float inset=1.-smoothstep(.35,.45,max(q.x,q.y));
-        float level=smoothstep(.384+slot*.024,.401+slot*.024,progress);
-        float pulse=1.-smoothstep(0.,.12,abs(progress-(.405+slot*.024)));
-        vec3 off=vec3(.08,.135,.125);
-        vec3 on=mix(vec3(.055,.64,.39),vec3(.65,1.,.84),pulse*.75);
-        gl_FragColor=vec4(mix(vec3(.035,.053,.05),mix(off,on,level),inset),1.);
-        #include <colorspace_fragment>
-      }`,
-  })
-  for (const sign of [-1, 1]) {
-    const panel = mesh(parent, new T.PlaneGeometry(1.32, 0.096), material, 0, 2.8, sign * 0.25)
-    panel.rotation.y = sign < 0 ? PI : 0
-    panel.castShadow = false
-    panel.userData.ownGeometry = true
-    if (sign === 1) panel.userData.ownFx = true
+    toneMapped: false,
+    vertexShader:
+      'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   }
-  return (p) => {
-    uniforms.progress.value = p
+  const gauge = new T.ShaderMaterial({
+    ...common,
+    fragmentShader: `
+    uniform float energy,clock; varying vec2 st;
+    float rect(vec2 p,vec2 h){vec2 d=abs(p)-h;return 1.-smoothstep(-.013,.013,max(d.x,d.y));}
+    void main(){
+      vec2 p=st-.5;
+      vec3 off=vec3(.013,.024,.027), red=vec3(.98,.038,.012);
+      vec3 litColor=mix(vec3(.025,.85,.88),vec3(.13,.98,.26),smoothstep(.85,1.,energy));
+      vec3 tint=energy<=0.?red:litColor;
+      float frame=rect(p+vec2(.02,0.),vec2(.43,.42))-rect(p+vec2(.02,0.),vec2(.412,.345));
+      float cap=rect(p-vec2(.44,0.),vec2(.027,.16));
+      float sx=(st.x-.086)*6.36;
+      float slot=clamp(floor(sx),0.,4.);
+      float bar=rect(vec2(fract(sx)-.5,p.y),vec2(.40,.26))*step(.085,st.x)*step(st.x,.87);
+      float fill=clamp(energy*5.-slot,0.,1.);
+      float scan=.75+.25*cos(clock*8.-slot);
+      vec3 cell=mix(vec3(.05,.068,.069),litColor*(energy>=1.?1.:scan),fill);
+      float warn=energy<=0.?.82+.16*sin(clock*3.):1.;
+      float slash=energy<=0.?(1.-smoothstep(.016,.033,abs(p.x+p.y*.72)))*rect(p,vec2(.21,.32)):0.;
+      frame=max(frame,slash);
+      gl_FragColor=vec4(mix(mix(off,cell,bar),tint*warn,max(frame,cap)),1.);
+      #include <colorspace_fragment>
+    }`,
+  })
+  const conduit = new T.ShaderMaterial({
+    ...common,
+    fragmentShader: `
+    uniform float energy,clock; varying vec2 st;
+    void main(){
+      float reached=smoothstep(st.y-.10,st.y+.01,energy*1.12);
+      float flow=.5+.5*cos((st.y*2.5-clock*1.45)*6.28318);
+      vec3 c=energy<=0.?vec3(.07,.022,.014):mix(vec3(.02,.04,.045),mix(vec3(.015,.55,.78),vec3(.15,1.,.29),smoothstep(.90,1.,energy))*(energy>=1.?1.:.55+.75*flow),reached);
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`,
+  })
+  for (const face of [-1, 1]) {
+    const badge = mesh(door, new T.PlaneGeometry(1.15, 0.47), gauge, 0, 1.6, face * 0.123)
+    badge.rotation.y = face < 0 ? PI : 0
+    badge.castShadow = badge.receiveShadow = false
+    badge.userData.ownGeometry = true
+    for (const x of [-1, 0, 1]) {
+      const panel = mesh(
+        parent,
+        new T.PlaneGeometry(x ? 0.096 : 1.65, x ? 2.33 : 0.29),
+        x ? conduit : gauge,
+        x,
+        x ? 1.4 : 2.81,
+        face * (x ? 0.225 : 0.252),
+      )
+      panel.rotation.y = face < 0 ? PI : 0
+      panel.castShadow = panel.receiveShadow = false
+      panel.userData.ownGeometry = true
+      if (face === 1 && x >= 0) panel.userData.ownFx = true
+    }
+  }
+  return (energy, t) => {
+    uniforms.energy.value = energy
+    uniforms.clock.value = t
   }
 }
 

@@ -10,7 +10,7 @@ export function pulse(a, b, c, d, p) {
 function curve(keys, p) {
   if (p <= 0) return keys[0][1]
   const last = keys.length - 1
-  if (p >= 1) return keys[last][1]
+  if (p >= keys[last][0]) return keys[last][1]
   const slope = (i) => (keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0])
   function tangent(i) {
     if (i === 0) return slope(0)
@@ -32,12 +32,35 @@ function curve(keys, p) {
     t * t * (t - 1) * h * tangent(i + 1)
   )
 }
+const fallAngle = [
+  [0, 0],
+  [0.17, 0.023],
+  [0.36, -0.09],
+  [0.55, -0.275],
+  [0.8, -0.69],
+  [1.03, -1.18],
+  [1.15, -1.49],
+  [1.25, -1.41],
+  [1.43, -1.515],
+  [1.64, -1.493],
+  [1.86, -1.5],
+]
+export function shutdownFall(seconds) {
+  return {
+    angle: curve(fallAngle, seconds),
+    buckle: smooth(0.17, 0.69, seconds),
+    brace: pulse(0.32, 0.78, 0.99, 1.39, seconds),
+    settled: smooth(1.05, 1.72, seconds),
+    roll: 0.115 * smooth(0.24, 1.08, seconds) - 0.031 * smooth(1.12, 1.52, seconds),
+    skid: -0.066 * smooth(0.54, 1.12, seconds) - 0.048 * smooth(1.13, 1.41, seconds),
+  }
+}
 export const durations = {
   jet: 2.95,
-  hammer: 3.6,
+  hammer: 3.95,
   board: 2.95,
   foam: 2.75,
-  cell: 2.68,
+  cell: 4.45,
   boots: 2.85,
   striker: 3.14,
 }
@@ -77,10 +100,11 @@ const travelKeys = {
   ],
   cell: [
     [0, 0],
-    [0.2, 0.13],
-    [0.37, 0.14],
-    [0.5, 0.21],
-    [0.85, 0.78],
+    [0.18, 0.14],
+    [0.265, 0.154],
+    [0.737, 0.154],
+    [0.81, 0.26],
+    [0.92, 0.72],
     [1, 1],
   ],
   boots: [
@@ -100,6 +124,10 @@ const travelKeys = {
     [1, 1],
   ],
 }
+export const cellCycle = { seat: 0.27, full: 0.65, open: 0.685, clear: 0.81, remove: 0.735 }
+export function gateEnergy(p) {
+  return clamp((p - cellCycle.seat) / (cellCycle.full - cellCycle.seat))
+}
 export const hammerHits = [0.33, 0.56]
 export const hammerGrip = { y: 0.18, scale: 0.87, headY: 0.88, faceZ: 0.267 }
 
@@ -118,41 +146,107 @@ export function flightBypass(travel, half) {
 }
 const firstBlow = hammerHits[0],
   lastBlow = hammerHits[1]
+// The two windups rise outside the shoulder. The head falls through a steeper arc on the second blow.
 const hammerPitch = [
-  [0, 0.42],
-  [0.17, -0.14],
-  [0.245, -0.85],
-  [firstBlow, 0.47],
-  [0.37, 0.25],
-  [0.475, -1.03],
-  [lastBlow, 0.52],
-  [0.6, 0.63],
-  [0.7, 0.13],
-  [1, 0.42],
+  [0, 1.05],
+  [0.173, 0.78],
+  [0.249, -0.85],
+  [0.29, -0.52],
+  [firstBlow, 1.29],
+  [0.356, 1.36],
+  [0.42, 0.23],
+  [0.477, -1.04],
+  [0.505, -1.08],
+  [0.533, -0.49],
+  [lastBlow, 1.38],
+  [0.59, 1.52],
+  [0.69, 1.06],
+  [1, 1.05],
 ]
 const headHeight = [
-  [0, -0.12],
-  [0.24, 0.24],
+  [0, -0.02],
+  [0.17, 0.19],
+  [0.25, 0.81],
+  [0.286, 0.85],
+  [0.309, 0.62],
   [firstBlow, 0],
-  [0.46, 0.33],
+  [0.357, 0.023],
+  [0.41, 0.49],
+  [0.476, 1.13],
+  [0.505, 1.2],
+  [0.533, 0.87],
   [lastBlow, 0],
-  [0.6, -0.07],
-  [0.72, -0.16],
-  [1, -0.16],
+  [0.595, -0.13],
+  [0.7, -0.03],
+  [1, -0.03],
 ]
 const headDepth = [
-  [0, -0.86],
-  [0.235, -0.94],
+  [0, -0.6],
+  [0.17, -0.65],
+  [0.25, -1.23],
+  [0.284, -1.1],
+  [0.31, -0.53],
   [firstBlow, 0],
-  [0.37, -0.18],
-  [0.475, -1.09],
+  [0.355, -0.06],
+  [0.425, -1.0],
+  [0.486, -1.53],
+  [0.516, -1.35],
+  [0.541, -0.56],
   [lastBlow, 0],
-  [0.6, 0.1],
-  [0.72, -0.52],
-  [1, -0.52],
+  [0.596, 0.15],
+  [0.71, -0.33],
+  [1, -0.33],
 ]
+const headOut = [
+  [0, 0.09],
+  [0.19, 0.18],
+  [0.258, 0.3],
+  [0.3, 0.23],
+  [firstBlow, 0],
+  [0.38, 0.12],
+  [0.48, 0.34],
+  [0.52, 0.3],
+  [lastBlow, 0],
+  [0.621, 0.24],
+  [0.68, 0.24],
+  [0.73, 0.1],
+  [1, 0.1],
+]
+
+export function hammerEffort(p) {
+  const load = 0.66 * pulse(0.1, 0.248, 0.265, firstBlow, p) + pulse(0.352, 0.473, 0.504, lastBlow, p)
+  const drive = 0.68 * pulse(0.281, firstBlow, 0.346, 0.414, p) + pulse(0.507, lastBlow, 0.581, 0.705, p)
+  return { load, drive }
+}
+
+// Grip coordinates in KIP's unscaled root frame. Both compartments have an outside-hand draw.
+export function hammerCarry(mode, t, mouthX = 0) {
+  const ready = { x: 0.72, y: 1.02, z: 0.25, pitch: 1.05 }
+  if (mode === 'draw') {
+    const out = smooth(0.1, 0.44, t),
+      round = smooth(0.42, 0.78, t),
+      settle = smooth(0.78, 1, t)
+    return {
+      x: mouthX + 0.1 + (0.94 - mouthX - 0.1) * out - 0.22 * settle,
+      y: 1.64 + 0.12 * pulse(0.08, 0.24, 0.29, 0.45, t) - 0.41 * out - 0.21 * round,
+      z: -0.55 - 0.12 * pulse(0, 0.23, 0.33, 0.51, t) + 0.8 * round,
+      pitch: -1.46 + 2.51 * smooth(0.45, 0.83, t),
+    }
+  }
+  if (mode === 'discard') {
+    const wind = pulse(0, 0.15, 0.17, 0.36, t),
+      flick = smooth(0.16, 0.36, t)
+    return {
+      x: ready.x + 0.08 * wind + 0.32 * flick,
+      y: ready.y - 0.14 * wind + 0.25 * flick,
+      z: ready.z - 0.17 * wind + 0.17 * flick,
+      pitch: ready.pitch + 0.34 * wind - 0.48 * flick,
+    }
+  }
+  return ready
+}
 export function actionAt(kind, p) {
-  const release = { hammer: [0.6, 0.75], foam: [0.45, 0.64], cell: [0.4, 0.6], striker: [0.49, 0.67] }[
+  const release = { hammer: [0.6, 0.75], foam: [0.45, 0.64], cell: [0.74, 0.85], striker: [0.49, 0.67] }[
     kind
   ]
   const w = pulse(0, 0.17, release?.[0] ?? 0.85, release?.[1] ?? 1, p)
@@ -162,7 +256,8 @@ export function actionAt(kind, p) {
     lift = 0.98 * pulse(0.075, 0.32, 0.66, 0.94, p)
     crouch = 0.72 * pulse(0, 0.08, 0.09, 0.21, p) + 0.78 * pulse(0.84, 0.94, 0.95, 1, p)
   } else if (kind === 'hammer') {
-    crouch = 0.37 * w + 0.49 * pulse(0.46, lastBlow, 0.58, 0.7, p)
+    const { load, drive } = hammerEffort(p)
+    crouch = 0.25 * w - 0.16 * load + 0.63 * drive
   } else if (kind === 'board') {
     lift =
       0.055 * pulse(0.19, 0.34, 0.73, 0.9, p) +
@@ -174,10 +269,17 @@ export function actionAt(kind, p) {
   return { travel: curve(travelKeys[kind], p), lift, crouch, w }
 }
 export const approach = 0.64
-export const pickupSeconds = { hammer: 0.61, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
+export const pickupSeconds = { hammer: 1.08, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
 export const throwTiming = { release: 0.36, landing: 0.9, settled: 1.04 }
 export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime) {
   const rest = 0.2
+  if (kind === 'hammer' && ['draw', 'hammer', 'discard'].includes(mode)) {
+    if (hand !== sourceBag) return rest
+    if (mode === 'draw') return rest + 0.78 * smooth(0.09, 0.21, pickup)
+    if (mode === 'discard')
+      return 0.98 - 0.96 * smooth(throwTiming.release - 0.035, throwTiming.release + 0.038, discardTime)
+    return 0.98
+  }
   if (mode === 'draw') {
     const grasp = hand === sourceBag ? smooth(0.16, 0.32, pickup) : 0
     const handoff = smooth(0.61, 0.79, pickup)
@@ -195,7 +297,18 @@ export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime
     return mode === 'won' ? 0.01 : rest
   }
   if (mode === 'board') return rest + 0.78 * (1 - smooth(0.053, 0.17, p))
-  if (mode === 'cell') return 0.98 - 0.8 * pulse(0.38, 0.413, 0.477, 0.511, p)
+  if (mode === 'cell')
+    return (
+      0.98 -
+      0.8 *
+        pulse(
+          cellCycle.seat - 0.014,
+          cellCycle.seat + 0.025,
+          cellCycle.remove - 0.021,
+          cellCycle.remove + 0.018,
+          p,
+        )
+    )
   return ['hammer', 'foam', 'striker'].includes(mode) ? 0.98 : rest
 }
 // Place the rubber outsole on the ramp in world space, then solve back into the tilted hip frame.
@@ -249,7 +362,8 @@ export function toolContact(kind, p) {
     const up = (hammerGrip.headY - hammerGrip.y) * hammerGrip.scale
     const tip = hammerGrip.faceZ * hammerGrip.scale
     return {
-      weight: pulse(0.06, 0.2, 0.64, 0.75, p),
+      weight: pulse(0.082, 0.193, 0.61, 0.716, p),
+      out: curve(headOut, p),
       pitch,
       gripY: hammerGrip.y,
       y: curve(headHeight, p) - up * Math.cos(pitch) + tip * Math.sin(pitch),
@@ -257,8 +371,8 @@ export function toolContact(kind, p) {
     }
   }
   if (kind === 'cell') {
-    const weight = pulse(0.09, 0.32, 0.59, 0.72, p)
-    const lift = 0.22 * (1 - smooth(0.25, 0.385, p)) + 0.19 * smooth(0.5, 0.6, p)
+    const weight = pulse(0.045, 0.22, 0.77, 0.84, p)
+    const lift = 0.22 * (1 - smooth(0.16, cellCycle.seat, p)) + 0.19 * smooth(cellCycle.remove, 0.81, p)
     return { weight, pitch: 0, gripY: 0.36, y: 0.36 * 0.54 + lift, z: 0 }
   }
   if (kind === 'striker') {
