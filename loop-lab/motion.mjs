@@ -136,6 +136,7 @@ export function actionAt(kind, p) {
   return { travel: curve(travelKeys[kind], p), lift, crouch, w }
 }
 export const approach = 0.64
+export const pickupSeconds = { rope: 0.61, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
 export const throwTiming = { release: 0.36, landing: 0.9, settled: 1.04 }
 export function legAngles(z, ankleY, hipY) {
   const a = 0.438 * 0.88,

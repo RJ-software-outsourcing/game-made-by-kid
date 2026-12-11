@@ -19,7 +19,16 @@ import { buildRobot } from './robot.js'
 import { buildCourse } from './course.js'
 import { gear, spaceUsed } from './rules.mjs'
 import { effects } from './effects.js'
-import { clamp, smooth, actionAt, boardRide, toolContact, foamAim, pulse } from './motion.mjs'
+import {
+  clamp,
+  smooth,
+  actionAt,
+  boardRide,
+  toolContact,
+  foamAim,
+  pulse,
+  pickupSeconds,
+} from './motion.mjs'
 
 const ease = (dt, k) => 1 - Math.exp(-dt * k)
 const frameOffset = 16
@@ -451,12 +460,13 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       if (hit) callbacks.hint(hit.object.userData.kind)
     },
   })
-  function draw({ distance, p, time, dt, discardTime, departure = 1 }) {
+  function draw({ distance, p, time, dt, discardTime, departure = 1, pickup = 1 }) {
     if (!course || !width || !height) return
     const { phase, station } = state,
       stop = track.stations[station],
       planning = phase === 'pack',
-      id = phase === 'cross' ? stop.kind : null
+      id = phase === 'cross' ? stop.kind : null,
+      getting = id && pickup < 1
     const motion = id ? actionAt(id, p) : { lift: 0, w: 0, crouch: 0 },
       [x, z, dx, dz] = track.point(distance),
       base = track.walkHeight(distance)
@@ -477,7 +487,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       glance = a + (b - a) * smooth(-0.72, 0.72, Math.sin(time * 1.48))
     }
     junctionGaze += (glance - junctionGaze) * ease(dt, 5)
-    walk += ((phase === 'run' ? smooth(0.66, 1, departure) : id ? 1 : 0) - walk) * ease(dt, 10)
+    walk +=
+      ((phase === 'run' ? smooth(0.66, 1, departure) : id && !getting ? 1 : 0) - walk) * ease(dt, 10)
     const carved = id === 'board' ? boardRide(distance, stop.center, stop.half, p) : null
     const side = carved?.wet * 0.07 * Math.sin(p * 6.28) || 0
     fault = phase === 'failed' ? fault + dt : 0
@@ -491,7 +502,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         robot.root.rotation.x) *
       ease(dt, 10)
     robot.pose(time, {
-      mode: id ?? (planning ? 'idle' : phase),
+      mode: getting ? 'draw' : (id ?? (planning ? 'idle' : phase)),
       p,
       distance,
       walk,
@@ -506,6 +517,23 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       faultTime: fault,
       celebration: smooth(0, 0.46, celebration),
     })
+    if (getting) {
+      const bag = state.active.bag,
+        s = bag === 1 ? 1 : -1
+      const rise = smooth(0.17, 0.4, pickup),
+        around = smooth(0.38, 0.66, pickup),
+        handoff = smooth(0.63, 0.82, pickup)
+      const x = packs[bag].position.x + (s * 0.62 - packs[bag].position.x) * rise
+      const y = 0.8 + 0.16 * rise - 0.4 * around
+      const z = -0.37 + 0.66 * around
+      const weight = pulse(0, 0.18, 0.79, 1, pickup)
+      robot.body.localToWorld(
+        gripTarget.set(x * (1 - handoff) - 0.16 * handoff, y - 0.12 * handoff, z + 0.07 * handoff),
+      )
+      robot.reachArm(bag === 1 ? 1 : 0, gripTarget, weight)
+      if (bag === 1) robot.reachArm(0, gripTarget, pulse(0.5, 0.73, 0.8, 1, pickup))
+      robot.head.rotation.y += s * 0.38 * pulse(0.02, 0.26, 0.49, 0.78, pickup)
+    }
     const socket = stop ? course.sockets.get(stop.edge) : null
     const contact = toolContact(id, p)
     if (socket && contact?.weight) {
@@ -532,7 +560,14 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     footprint.position.set(x, base + 0.012, z)
     packs.forEach((bag, i) => {
       bag.userData.lid.rotation.x +=
-        ((state.active?.bag === i && id && p < 0.18 ? 0.85 : 0) - bag.userData.lid.rotation.x) *
+        ((state.active?.bag === i && id
+          ? getting
+            ? 1.05 * pulse(0, 0.15, 0.51, 0.79, pickup)
+            : !pickupSeconds[id] && p < 0.18
+              ? 0.85
+              : 0
+          : 0) -
+          bag.userData.lid.rotation.x) *
         ease(dt, 12)
     })
     const { wake } = fx.update({
@@ -545,6 +580,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       discardTime,
       socket,
       contact,
+      pickup,
+      bagMount: state.active ? packs[state.active.bag] : null,
       pixels: (ratio * height) / frustum,
       dropSite: course.dropSite,
     })

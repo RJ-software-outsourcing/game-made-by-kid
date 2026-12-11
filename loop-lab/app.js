@@ -18,7 +18,7 @@ import {
   releaseTool,
 } from './rules.mjs'
 import { makeTrack } from './track.mjs'
-import { actionAt, approach, durations, smooth, throwTiming } from './motion.mjs'
+import { actionAt, approach, durations, smooth, throwTiming, pickupSeconds } from './motion.mjs'
 import { createView } from './view.js'
 
 const $ = (id) => document.getElementById(id)
@@ -68,6 +68,7 @@ let state = prepare(),
   elapsed = 0,
   velocity = 0,
   departure = 0,
+  pickup = 1,
   last = 0,
   discardTime = 0,
   mute = true,
@@ -182,7 +183,11 @@ function sync() {
       stop ? 'Station ' + (station + 1) + ' of ' + state.stops.length : 'Heading home',
       stop ? gear[stop.kind].obstacle : 'All stations clear.',
     )
-  if (phase === 'cross') note(gear[stop.kind].action, 'Drawing from pack ' + bagName(state.active.bag))
+  if (phase === 'cross')
+    note(
+      pickup < 1 ? 'Taking ' + gear[stop.kind].name.toLowerCase() : gear[stop.kind].action,
+      'From pack ' + bagName(state.active.bag),
+    )
   if (phase === 'discard')
     note('Discarding ' + gear[state.active.kind].name.toLowerCase(), 'Pack ' + bagName(state.active.bag))
   if (phase === 'failed') note('KIP offline', 'No matching tool on top. Tap the station for a clue.')
@@ -206,6 +211,7 @@ function restart(index, packs) {
   state = prepare(index, packs)
   track = makeTrack(state.level)
   distance = elapsed = p = velocity = discardTime = departure = 0
+  pickup = 1
   view.newCourse(state)
   sync()
 }
@@ -342,7 +348,9 @@ function tick(dt) {
     }
     if (stop) {
       const id = encounter(state)
-      p = elapsed = 0
+      p = 0
+      elapsed = -(pickupSeconds[id] ?? 0)
+      pickup = elapsed < 0 ? 0 : 1
       if (!id) tone(185, 0.27)
       else if (id === 'jet') {
         tone(160, 0.34, 0.12, 650, 'triangle')
@@ -362,6 +370,11 @@ function tick(dt) {
   } else if (state.phase === 'cross') {
     const prev = p
     elapsed += dt
+    if (pickup < 1) {
+      pickup = Math.min(1, 1 + elapsed / pickupSeconds[stop.kind])
+      if (pickup < 1) return
+      sync()
+    }
     p = Math.min(1, elapsed / durations[stop.kind])
     const half = stop.half + approach
     distance = stop.center - half + 2 * half * actionAt(stop.kind, p).travel
@@ -400,7 +413,7 @@ function animate(now) {
   last = now
   const dt = Math.min(0.1, raw)
   tick(dt)
-  view.draw({ distance, p, time, dt, discardTime, departure })
+  view.draw({ distance, p, time, dt, discardTime, departure, pickup })
   if (raw < 0.15) {
     frameTotal += raw
     frameCount++

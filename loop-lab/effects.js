@@ -8,6 +8,7 @@ import {
   foamFlight,
   durations,
   throwTiming,
+  pickupSeconds,
 } from './motion.mjs'
 import { waterLine, flameBank, flexibleLine, foamStream, magneticPrint } from './optics.js'
 import { particlePool, finishRibbons } from './particles.js'
@@ -51,6 +52,37 @@ export function effects(scene, robot) {
       obj.rotation.x = kind === 'foam' ? PI / 2 : 0.58
     }
     obj.userData.restScale = obj.scale.x
+    obj.userData.stowedPosition = obj.position.clone()
+    obj.userData.stowedRotation = obj.quaternion.clone()
+  }
+  const afterPosition = V(),
+    afterRotation = new T.Quaternion(),
+    packRotation = new T.Quaternion(),
+    parentRotation = new T.Quaternion(),
+    carryGrip = V()
+  const gripHeight = { rope: 0.28, board: 0.16, foam: 0.735, cell: 0.36, striker: 0.135 }
+  function drawFromPack(kind, t, mount, bag) {
+    const o = held[kind],
+      carry = robot.arms[bag === 1 ? 1 : 0].elbow
+    const visible = smooth(0.13, 0.3, t),
+      size = o.userData.restScale * (0.22 + 0.78 * smooth(0.18, 0.74, t))
+    o.visible = visible > 0.005
+    if (!o.visible) return
+    o.getWorldPosition(afterPosition)
+    o.getWorldQuaternion(afterRotation)
+    robot.root.getWorldQuaternion(packRotation)
+    if (kind === 'board') packRotation.multiply(pitchRotation.setFromAxisAngle(pitchAxis, 1.16))
+    const transfer = smooth(0.66, 0.99, t)
+    packRotation.slerp(afterRotation, transfer)
+    mount.localToWorld(anchor.set(0, 0.302, 0.01))
+    carry.localToWorld(hand.set(0, -0.49, 0.09))
+    end.lerpVectors(anchor, hand, smooth(0.17, 0.32, t))
+    end.addScaledVector(carryGrip.set(0, gripHeight[kind], 0).applyQuaternion(packRotation), -size)
+    end.lerp(afterPosition, transfer)
+    o.position.copy(o.parent.worldToLocal(end))
+    o.parent.getWorldQuaternion(parentRotation)
+    o.quaternion.copy(parentRotation.invert().multiply(packRotation))
+    o.scale.setScalar(size * visible)
   }
   const nozzles = [-0.25, 0.25].map((x) => group(held.jet, x, 0.114, 0.019))
   const exhaustTips = nozzles.map(() => ({ last: V(), now: V(), axis: V() }))
@@ -237,6 +269,8 @@ export function effects(scene, robot) {
     discardTime,
     socket,
     contact,
+    pickup = 1,
+    bagMount,
     pixels,
     dropSite,
   }) {
@@ -255,7 +289,11 @@ export function effects(scene, robot) {
     const reveal = smooth(0, 0.1, p)
     for (const [key, o] of Object.entries(held)) {
       o.visible = id === key
-      if (o.visible) o.scale.setScalar(o.userData.restScale * reveal)
+      if (o.visible) {
+        o.position.copy(o.userData.stowedPosition)
+        o.quaternion.copy(o.userData.stowedRotation)
+        o.scale.setScalar(o.userData.restScale * (pickupSeconds[id] ? 1 : reveal))
+      }
     }
     const fire = id === 'jet' ? pulse(0.09, 0.22, 0.73, 0.86, p) : 0
     thrust(time, fire)
@@ -430,17 +468,19 @@ export function effects(scene, robot) {
         beat++
       }
     }
-    nozzle.visible = id === 'foam' && reveal > 0.015
-    if (nozzle.visible) {
-      const can = held.foam,
-        deploy = pulse(0.015, 0.105, 0.55, 0.71, p)
-      // One hand carries the can upright. The other pulls the hose free and aims its nozzle.
+    if (id === 'foam') {
+      const can = held.foam
       robot.root.getWorldQuaternion(rot)
       palm.getWorldQuaternion(basis)
       can.quaternion.copy(basis.invert().multiply(rot))
       can.position
         .set(0, -0.49, 0.09)
         .addScaledVector(end.set(0.045, 0.735, 0).applyQuaternion(can.quaternion), -can.scale.y)
+    }
+    nozzle.visible = id === 'foam' && pickup >= 1
+    if (nozzle.visible) {
+      const can = held.foam,
+        deploy = pulse(0.015, 0.105, 0.55, 0.71, p)
       can.localToWorld(hoseStart.set(-0.036, 0.7, -0.071))
       can.localToWorld(end.set(-0.21, 0.27, 0.105))
       robot.arms[1].elbow.localToWorld(gloved.set(0, -0.49, 0.09))
@@ -564,6 +604,7 @@ export function effects(scene, robot) {
           )
       beat++
     }
+    if (id && pickup < 1) drawFromPack(id, pickup, bagMount, state.active.bag)
     emitters.draw(dt, pixels)
     return { wake, age }
   }
