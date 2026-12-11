@@ -11,13 +11,14 @@ import {
   plate,
   rod,
   torus,
+  tube,
   print,
   bake,
   mat,
 } from './model-kit.js'
 import { buildGear } from './gear.js'
 import { makeTrack, deckY } from './track.mjs'
-import { waterBath, flameBank, junctionHalo, burnerBed, chargeDisplay } from './optics.js'
+import { waterBath, flameBank, junctionHalo, burnerBed, chargeDisplay, windPennants } from './optics.js'
 import { smooth, burnerPorts, quenchTime } from './motion.mjs'
 const edge = mat(0xe2dfd3, 0.45, 0.4),
   base = mat(0xd1cdbf, 0.43, 0.42)
@@ -202,7 +203,7 @@ function buildStation(fixed, moving, kit, stop, level) {
     anim = kit.frame(moving, center)
   const fans = [],
     tiles = []
-  let door, beacon, socket, dockedCell, water, fire, bed, display
+  let door, beacon, socket, dockedCell, water, fire, bed, display, pennants
   for (const side of [-1, 1]) hazardStripe(f, side * (h + 0.075))
   if (kind === 'rope') {
     box(f, 0, -0.13, 0, 2.02, 0.25, 2 * h, surface)
@@ -222,6 +223,24 @@ function buildStation(fixed, moving, kit, stop, level) {
       box(f, (j % 2 ? 1 : -1) * 0.31, 0.27 + j * 0.31, -0.214, 0.29, 0.072, 0.13, M.orange).rotation.z =
         j % 2 ? 0.14 : -0.14
     box(f, 0, 1.58, 0, 2.05, 0.08, 0.32, M.steel)
+    socket = group(anim, 0, 1.627, -0.075)
+    socket.name = 'Wall cap'
+    for (const x of [-0.46, -0.28]) {
+      plate(f, x, 1.632, -0.075, 0.118, 0.028, 0.14, 0.019, M.gun)
+    }
+    tube(
+      f,
+      [
+        [-0.46, 1.64, -0.075],
+        [-0.46, 1.755, -0.075],
+        [-0.425, 1.783, -0.075],
+        [-0.317, 1.783, -0.075],
+        [-0.28, 1.755, -0.075],
+        [-0.28, 1.64, -0.075],
+      ],
+      0.02,
+      M.steel,
+    )
   }
   if (kind === 'jet') {
     // Open air underneath the launch. A narrow outboard cable tray joins the two ends.
@@ -295,6 +314,12 @@ function buildStation(fixed, moving, kit, stop, level) {
     beacon = oval(anim, -0.66, 0.85, -0.81, 0.044, 0.044, 0.044, M.gold)
   }
   if (kind === 'boots') {
+    for (const z of [-0.7, 0.7]) {
+      plate(f, 1.07, 0.065, z, 0.22, 0.13, 0.19, 0.032, M.gun)
+      cyl(f, 1.105, 0.58, z, 0.025, 0.032, 1.09, M.steel, 12)
+      oval(f, 1.105, 1.125, z, 0.041, 0.041, 0.041, M.brass)
+    }
+    pennants = windPennants(anim)
     plate(f, 0, -0.13, 0, 2.12, 0.25, 2 * h, 0.07, M.gun)
     for (let i = 0; i < 12; i++)
       box(f, 0, 0.009, -h + 0.15 + (i * (2 * h - 0.3)) / 11, 1.91, 0.024, 0.072, M.steel)
@@ -372,7 +397,8 @@ function buildStation(fixed, moving, kit, stop, level) {
       beacon.scale.setScalar(0.067 + (active ? 0.013 * Math.sin(t * 7) : 0.004 * Math.sin(t * 2)))
       beacon.material = p >= 0.385 ? M.cyan : M.gold
     }
-    for (const fan of fans) fan.rotation.x = t * 9.2
+    if (pennants) pennants(t)
+    for (const fan of fans) fan.rotation.x = t * 12.4 + 0.45 * Math.sin(t * 2.2)
     for (const [i, tile] of tiles.entries())
       tile.rotation.x = 1.17 * T.MathUtils.smoothstep(p, 0.16 + i * 0.045, 0.27 + i * 0.045)
     if (fire) {

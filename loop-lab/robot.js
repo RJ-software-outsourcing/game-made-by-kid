@@ -342,7 +342,7 @@ export function buildRobot(parent) {
       step = Math.sin(cycle)
     const idle = Math.sin(t * 2.3),
       gait = walk * (1 - w),
-      sway = step * 0.034 * gait
+      sway = step * 0.034 * gait - (mode === 'boots' ? 0.064 * w : 0)
     const hipY = 0.91 - 0.077 * walk + 0.031 * Math.cos(2 * cycle) * gait - 0.207 * crouch
     waist.position.set(sway, hipY + 0.024, 0)
     body.position.set(sway, hipY - 0.026 + 0.013 * idle * (1 - gait), 0)
@@ -353,7 +353,12 @@ export function buildRobot(parent) {
         0.21 * crouch +
         (mode === 'rope' ? 0.29 * w : mode === 'jet' ? 0.31 * Math.sin(PI * p) * w : 0),
       -0.12 * step * gait + (mode === 'striker' ? 0.43 * Math.sin(PI * 2 * p) * w : 0),
-      -turn * 0.12 + (mode === 'boots' ? -0.25 * w : mode === 'board' ? 0.085 * Math.sin(9 * p) * w : 0),
+      -turn * 0.12 +
+        (mode === 'boots'
+          ? (0.22 + 0.065 * Math.sin(12 * p)) * w
+          : mode === 'board'
+            ? 0.085 * Math.sin(9 * p) * w
+            : 0),
     )
     head.rotation.set(
       -body.rotation.x * 0.48 + 0.03 * idle + (mode === 'failed' ? 0.21 : 0),
@@ -394,7 +399,7 @@ export function buildRobot(parent) {
         actionElbow = -0.7 + 0.46 * pull
         actionZ = s * 0.2
         // The hand changes from pulling the line to pressing on the ledge as the body rises.
-        const brace = pulse(0.17, 0.32, 0.55, 0.7, p)
+        const brace = pulse(0.17, 0.28, 0.44, 0.58, p)
         const down = lift + hipY + 0.62 - 1.64,
           forward = wallAhead - 0.09
         const d = clamp(Math.hypot(down, forward), 0.16, 0.828),
@@ -429,9 +434,9 @@ export function buildRobot(parent) {
         actionZ = -0.18
       }
       if (mode === 'boots') {
-        actionX = -0.65 + s * 0.38 * step
-        actionZ = s * 0.51
-        actionElbow = -0.67
+        actionX = s < 0 ? -1.1 - 0.09 * Math.sin(14 * p) : -0.44 + 0.34 * step
+        actionZ = s * (s < 0 ? 0.24 : 0.64)
+        actionElbow = s < 0 ? -1.07 : -0.57
       }
       if (mode === 'striker') {
         actionX = s < 0 ? -1.92 + 1.83 * smooth(0.13, 0.23, p) : -0.68
@@ -457,6 +462,7 @@ export function buildRobot(parent) {
       const u = (phase + (s < 0 ? 0.5 : 0)) % 1,
         stance = u < 0.53,
         flight = clamp((u - 0.53) / 0.47)
+      foot.userData.stance = stance
       let z = stance ? 0.39 - (0.78 * u) / 0.53 : -0.39 + 0.78 * smooth(0, 1, flight)
       let lift = stance ? 0 : 0.23 * Math.sin(PI * flight) ** 1.35
       z = z * walk + s * 0.047 * (1 - walk)
@@ -482,8 +488,8 @@ export function buildRobot(parent) {
         al = 0
       }
       if (mode === 'boots') {
-        az = z * 0.8
-        al = lift * 0.7
+        az = z
+        al = lift * 0.73 + 0.06
       }
       if (mode === 'cell' || mode === 'foam' || mode === 'striker') {
         az = s * 0.16 + 0.075 * reach

@@ -1,4 +1,19 @@
-import { T, PI, V, M, group, mesh, box, plate, cyl, print, bake, studio, lights } from './model-kit.js'
+import {
+  T,
+  PI,
+  V,
+  M,
+  group,
+  mesh,
+  box,
+  plate,
+  cyl,
+  print,
+  bake,
+  studioEnvironment,
+  studioFloorY,
+  lights,
+} from './model-kit.js'
 import { fieldInput } from './field-input.js'
 import { buildRobot } from './robot.js'
 import { buildCourse } from './course.js'
@@ -175,7 +190,9 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   const canvas = renderer.domElement
   canvas.setAttribute('aria-label', 'KIP and the obstacle course')
   wrap.append(canvas)
-  const scene = studio(renderer)
+  const scene = new T.Scene()
+  let environment = studioEnvironment(renderer)
+  scene.environment = environment.texture
   lights(scene, true)
   const robot = buildRobot(scene),
     packs = [packShell(robot.body, 0), packShell(robot.body, 1)],
@@ -185,7 +202,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     new T.PlaneGeometry(190, 190),
     new T.ShadowMaterial({ color: 0x5a6154, opacity: 0.24 }),
     0,
-    -0.077,
+    studioFloorY,
     0,
   )
   floor.rotation.x = -PI / 2
@@ -231,10 +248,14 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     ratio = maxRatio,
     keepouts = []
   function measure() {
-    width = wrap.clientWidth
-    height = wrap.clientHeight
-    if (!width || !height) return
-    renderer.setSize(width, height, false)
+    const nextWidth = wrap.clientWidth,
+      nextHeight = wrap.clientHeight
+    if (!nextWidth || !nextHeight) return
+    if (nextWidth !== width || nextHeight !== height) {
+      width = nextWidth
+      height = nextHeight
+      renderer.setSize(width, height, false)
+    }
     const w = wrap.getBoundingClientRect()
     keepouts = ['readout', 'fork-choice']
       .map((k) => document.getElementById(k))
@@ -321,7 +342,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         depthWrite: false,
       }),
       0,
-      -0.068,
+      studioFloorY + 0.009,
       0,
     )
     shadowPlane.rotation.x = -PI / 2
@@ -493,6 +514,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       robot.head.rotation.x += contact.weight * (id === 'cell' ? 0.14 : 0.22)
       robot.head.rotation.y -= contact.weight * 0.23
     }
+    if (id === 'rope' && socket) {
+      const brace = pulse(0.18, 0.285, 0.4, 0.49, p)
+      socket.localToWorld(gripTarget.set(0.39, 0, -0.01))
+      robot.reachArm(1, gripTarget, brace)
+      robot.head.rotation.x -= 0.18 * pulse(0.015, 0.17, 0.27, 0.45, p)
+    }
     if (id === 'foam') {
       const aim = foamAim(p),
         weight = pulse(0.025, 0.11, 0.5, 0.64, p)
@@ -587,6 +614,20 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     renderer.render(scene, camera)
     first = false
   }
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    input.reset()
+    callbacks.graphics(false)
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    // The light probe is a render target. Its contents must be rendered again after GPU loss.
+    environment.dispose()
+    environment = studioEnvironment(renderer)
+    scene.environment = environment.texture
+    renderer.shadowMap.needsUpdate = true
+    measure()
+    callbacks.graphics(true)
+  })
   function adapt(frameMs) {
     const next =
       frameMs > 30

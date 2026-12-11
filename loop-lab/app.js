@@ -18,7 +18,7 @@ import {
   releaseTool,
 } from './rules.mjs'
 import { makeTrack } from './track.mjs'
-import { actionAt, approach, durations, smooth } from './motion.mjs'
+import { actionAt, approach, durations, smooth, throwTiming } from './motion.mjs'
 import { createView } from './view.js'
 
 const $ = (id) => document.getElementById(id)
@@ -50,6 +50,15 @@ try {
 const complete = new Set(
   (Array.isArray(saved.completed) ? saved.completed : []).filter((i) => levels[i]),
 )
+const clearedRoutes = new Set()
+for (const [i, l] of levels.entries())
+  for (const [j] of (l.branches ?? []).entries()) {
+    const key = i + '/' + j
+    if (Array.isArray(saved.routes) && saved.routes.includes(key)) clearedRoutes.add(key)
+  }
+function routeCount(i) {
+  return levels[i].branches?.filter((_, j) => clearedRoutes.has(i + '/' + j)).length ?? 0
+}
 let state = prepare(),
   track = makeTrack(state.level),
   view,
@@ -63,12 +72,16 @@ let state = prepare(),
   discardTime = 0,
   mute = true,
   context,
+  graphicsPaused = false,
   ready = false
 let frameTotal = 0,
   frameCount = 0
 function persist() {
   try {
-    localStorage.setItem('loop-lab-trials-v2', JSON.stringify({ completed: [...complete] }))
+    localStorage.setItem(
+      'loop-lab-trials-v2',
+      JSON.stringify({ completed: [...complete], routes: [...clearedRoutes] }),
+    )
   } catch {}
 }
 function soundButton() {
@@ -132,8 +145,8 @@ function sync() {
   $('game').className = active ? 'running ' + phase : phase
   $('number').textContent = String(state.index + 1).padStart(2, '0') + ' / 05'
   $('title').textContent = level.name
-  $('choose').disabled = active
-  $('run').disabled = !ready || (planning && !state.stacks.some((s) => s.length))
+  $('choose').disabled = active || graphicsPaused
+  $('run').disabled = !ready || graphicsPaused || (planning && !state.stacks.some((s) => s.length))
   $('run-label').textContent =
     phase === 'won'
       ? 'Replay course'
@@ -174,7 +187,17 @@ function sync() {
     note('Discarding ' + gear[state.active.kind].name.toLowerCase(), 'Pack ' + bagName(state.active.bag))
   if (phase === 'failed') note('KIP offline', 'No matching tool on top. Tap the station for a clue.')
   if (phase === 'won')
-    note('Home safe!', level.name + ' complete · ' + state.stops.length + ' stations cleared.')
+    note(
+      'Home safe!',
+      level.branches
+        ? level.branches[state.choice].name +
+            ' · ' +
+            routeCount(state.index) +
+            ' of ' +
+            level.branches.length +
+            ' routes cleared.'
+        : level.name + ' complete · ' + state.stops.length + ' stations cleared.',
+    )
   bags.render(state)
   view?.setState(state)
 }
@@ -242,9 +265,11 @@ function openSheet(type) {
         '</b><strong>' +
         l.name +
         '</strong><small>' +
-        (complete.has(i)
-          ? 'Cleared ✓'
-          : l.capacities.length + ' pack' + (l.capacities.length > 1 ? 's' : '')) +
+        (routeCount(i)
+          ? routeCount(i) + ' / ' + l.branches.length + ' routes ✓'
+          : complete.has(i)
+            ? 'Cleared ✓'
+            : l.capacities.length + ' pack' + (l.capacities.length > 1 ? 's' : '')) +
         '</small>'
       b.onclick = () => {
         $('sheet').close()
@@ -275,7 +300,13 @@ $('next').onclick = () => {
 $('run').onclick = () => {
   bags.cancel()
   if (state.phase === 'won') {
-    restart(state.index)
+    restart(state.index, state.loadout)
+    note(
+      'Ready for another run',
+      state.level.branches
+        ? 'Keep these packs to try the other route, or change the tools.'
+        : 'Your last loadout is ready. Change it or run again.',
+    )
     return
   }
   if (state.phase !== 'pack') {
@@ -321,6 +352,7 @@ function tick(dt) {
     } else {
       arrive(state)
       complete.add(state.index)
+      if (state.choice !== null) clearedRoutes.add(state.index + '/' + state.choice)
       persist()
       tone(570)
       tone(760, 0.14, 0.12)
@@ -346,11 +378,11 @@ function tick(dt) {
     }
   } else if (state.phase === 'discard') {
     discardTime += dt
-    if (discardTime >= 0.36 && releaseTool(state)) {
+    if (discardTime >= throwTiming.release && releaseTool(state)) {
       tone(340, 0.08)
       sync()
     }
-    if (discardTime >= 1.04) {
+    if (discardTime >= throwTiming.settled) {
       clearStation(state)
       velocity = 1.18
       tone(790, 0.07)
@@ -360,7 +392,7 @@ function tick(dt) {
 }
 function animate(now) {
   requestAnimationFrame(animate)
-  if (document.hidden || $('sheet').open) {
+  if (graphicsPaused || document.hidden || $('sheet').open) {
     last = 0
     return
   }
@@ -383,7 +415,16 @@ try {
     wrap: $('world'),
     pins: $('pins'),
     leaders: $('leaders'),
-    callbacks: { hint: stationHint },
+    callbacks: {
+      hint: stationHint,
+      graphics(restored) {
+        graphicsPaused = !restored
+        last = frameCount = frameTotal = 0
+        $('loading').textContent = 'Restoring the 3D field…'
+        $('loading').hidden = restored
+        sync()
+      },
+    },
   })
   view.newCourse(state)
   ready = true

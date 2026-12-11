@@ -2,6 +2,7 @@ import * as T from '../robot-rally/vendor/three.module.js'
 
 export { T }
 export const PI = Math.PI
+export const studioFloorY = -0.077
 export const V = (x, y, z) => new T.Vector3(x, y, z)
 export function mat(color, metalness = 0, roughness = 0.55, extra = {}) {
   return new T.MeshStandardMaterial({ color, metalness, roughness, ...extra })
@@ -244,9 +245,8 @@ export function bake(root) {
   }
   return root
 }
-export function studio(renderer) {
-  const scene = new T.Scene(),
-    w = 256,
+export function studioEnvironment(renderer) {
+  const w = 256,
     h = 128,
     data = new Float32Array(w * h * 4)
   for (let j = 0; j < h; j++)
@@ -264,10 +264,9 @@ export function studio(renderer) {
   env.needsUpdate = true
   const pmrem = new T.PMREMGenerator(renderer)
   const target = pmrem.fromEquirectangular(env)
-  scene.environment = target.texture
   env.dispose()
   pmrem.dispose()
-  return scene
+  return target
 }
 export function lights(scene, shadow = false) {
   scene.add(new T.HemisphereLight(0xe9f2ff, 0xa6947a, 1.12))

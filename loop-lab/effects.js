@@ -1,6 +1,15 @@
-import { T, PI, V, M, group, box, plate, bake, torus, tube, axle } from './model-kit.js'
-import { smooth, pulse, clamp, boardRide, foamAim, foamFlight, durations } from './motion.mjs'
-import { waterLine, flameBank, flexibleLine, foamStream } from './optics.js'
+import { T, PI, V, M, group, box, plate, bake, torus, tube, axle, studioFloorY } from './model-kit.js'
+import {
+  smooth,
+  pulse,
+  clamp,
+  boardRide,
+  foamAim,
+  foamFlight,
+  durations,
+  throwTiming,
+} from './motion.mjs'
+import { waterLine, flameBank, flexibleLine, foamStream, magneticPrint } from './optics.js'
 import { particlePool, finishRibbons } from './particles.js'
 import { buildGear } from './gear.js'
 
@@ -57,10 +66,22 @@ export function effects(scene, robot) {
     })),
     true,
   )
-  const shoes = robot.legs.map(({ foot }) => {
+  const shoeMarks = robot.legs.map(({ s }) => ({
+    draw: magneticPrint(scene, s),
+    planted: false,
+    mark: V(),
+    power: 0,
+  }))
+  const shoes = robot.legs.map(({ foot, s }) => {
     const g = group(foot)
+    g.name = s < 0 ? 'Left magnetic boot' : 'Right magnetic boot'
     plate(g, 0, -0.123, 0.059, 0.247, 0.09, 0.408, 0.045, M.gun)
-    for (const x of [-0.119, 0.119]) box(g, x, -0.114, 0.063, 0.014, 0.025, 0.235, M.cyan)
+    for (const x of [-0.119, 0.119]) {
+      box(g, x, -0.114, 0.063, 0.014, 0.025, 0.235, M.cyan)
+      plate(g, x, -0.063, 0.06, 0.036, 0.11, 0.29, 0.011, M.orange)
+    }
+    plate(g, 0, -0.055, 0.139, 0.246, 0.039, 0.089, 0.015, M.gun)
+    for (const z of [-0.055, 0.167]) axle(g, 0, -0.148, z, 0.046, 0.205, M.steel, 'x', 16)
     return bake(g)
   })
   const line = flexibleLine(scene),
@@ -156,7 +177,7 @@ export function effects(scene, robot) {
       copy.position.lerpVectors(start, hand, reach)
       if (kind === 'board') copy.position.y += 0.59 * pulse(0, 0.12, 0.16, 0.31, t)
       copy.quaternion.slerpQuaternions(fromRot, rot, reach * 0.82)
-      if (t < 0.36) return
+      if (t < throwTiming.release) return
       toss.release = copy.position.clone()
       toss.releaseRot = copy.quaternion.clone()
       const [, , dx, dz] = track.point(d)
@@ -172,15 +193,15 @@ export function effects(scene, robot) {
       copy.quaternion.copy(toss.targetRot)
       copy.position.set(0, 0, 0)
       copy.updateWorldMatrix(true, true)
-      toss.land.y = -0.072 - new T.Box3().setFromObject(copy, true).min.y
+      toss.land.y = studioFloorY - new T.Box3().setFromObject(copy, true).min.y
     }
-    const u = clamp((t - 0.36) / 0.54)
+    const u = clamp((t - throwTiming.release) / (throwTiming.landing - throwTiming.release))
     copy.position.lerpVectors(toss.release, toss.land, u)
     copy.position.y += 0.83 * 4 * u * (1 - u)
     copy.quaternion.slerpQuaternions(toss.releaseRot, toss.targetRot, smooth(0, 1, u))
     copy.rotateZ(0.65 * Math.sin(PI * u))
-    if (t >= 0.9) {
-      const k = clamp((t - 0.9) / 0.14)
+    if (t >= throwTiming.landing) {
+      const k = clamp((t - throwTiming.landing) / (throwTiming.settled - throwTiming.landing))
       copy.position.y += 0.063 * Math.sin(PI * k)
       if (!toss.impact) {
         toss.impact = true
@@ -199,6 +220,11 @@ export function effects(scene, robot) {
     previous = ''
     age = beat = 0
     warning.visible = false
+    shoeMarks.forEach((m) => {
+      m.planted = false
+      m.power = 0
+      m.draw(0)
+    })
     for (const o of Object.values(held)) o.visible = false
   }
   function update({
@@ -332,9 +358,26 @@ export function effects(scene, robot) {
           })
       }
     }
-    for (const shoe of shoes) {
-      shoe.visible = id === 'boots'
-      shoe.scale.setScalar(0.85 + 0.15 * reveal)
+    for (const [i, shoe] of shoes.entries()) {
+      const sole = shoeMarks[i],
+        equipped = id === 'boots'
+      const cover = equipped ? smooth(i * 0.029, 0.145 + i * 0.029, p) : 0
+      shoe.visible = cover > 0.015
+      shoe.scale.setScalar(0.74 + 0.26 * cover)
+      let planted = false
+      if (equipped && cover > 0.87) {
+        shoe.localToWorld(end.set(0, -0.194, 0.048))
+        const onGrate = Math.abs(distance - center) < stop.half - 0.14
+        const gap = end.y - (base + 0.024)
+        planted = onGrate && robot.legs[i].foot.userData.stance && gap < (sole.planted ? 0.043 : 0.03)
+        if (planted && !sole.planted) {
+          sole.mark.set(end.x, base + 0.026, end.z)
+          burst('arc', sole.mark, 5, 0.63)
+        }
+      }
+      sole.power += ((planted ? 1 : 0) - sole.power) * (1 - Math.exp(-dt * (planted ? 22 : 14)))
+      sole.draw(sole.power, time, sole.mark, -Math.atan2(dx, dz))
+      sole.planted = planted
     }
     if (id === 'boots')
       emitters.stream('wind', 27, dt, () => {
@@ -351,27 +394,28 @@ export function effects(scene, robot) {
           0.23,
           0.57,
         )
-        if (Math.random() < 0.2) {
-          shoes[Math.random() < 0.5 ? 0 : 1].getWorldPosition(end)
-          burst('arc', end, 1, 0.48)
-        }
       })
     claw.visible = id === 'rope' && p > 0.04 && p < 0.7
     if (claw.visible) {
-      const [ax, az] = track.point(center)
-      anchor.set(ax, track.heightAt(center) + 1.68, az)
+      socket.localToWorld(anchor.set(-0.37, 0.155, 0))
+      socket.getWorldQuaternion(claw.quaternion)
       palm.localToWorld(hand.set(0, -0.46, 0.05))
       const cast = smooth(0.04, 0.18, p) * (1 - smooth(0.56, 0.7, p))
       anchor.lerpVectors(hand, anchor, cast)
       anchor.y += 0.33 * Math.sin(PI * cast)
       claw.position.copy(anchor)
       end.copy(anchor).sub(hand)
-      claw.rotation.z = 0.38 * (1 - cast) * Math.sin(PI * cast * 2)
+      claw.rotateZ(0.38 * (1 - cast) * Math.sin(PI * cast * 2))
       line(true, hand, anchor, smooth(0.7, 1, cast), time)
       if (p > 0.155 && p < 0.21 && !beat) {
         burst('spark', anchor, 8, 1.2)
         beat++
       }
+    }
+    if (id === 'rope' && beat === 1 && p > 0.892) {
+      end.set(x, base + 0.013, z)
+      burst('steam', end, 5, 0.29, 0xd0c8ac)
+      beat++
     }
     if (!claw.visible) line(false)
     landing.visible = id === 'jet' && p > 0.81 && p < 0.99
@@ -472,6 +516,11 @@ export function effects(scene, robot) {
       }
     }
     if (phase === 'discard') throwTool(discardTime, track, distance, dropSite)
+    else if (toss?.land) {
+      // A simulation tick can cross the end of the bounce between two rendered frames.
+      throwTool(throwTiming.settled, track, distance, dropSite)
+      toss = null
+    }
     warning.visible = phase === 'failed'
     if (warning.visible) {
       warning.position.set(x, base + 0.023, z)

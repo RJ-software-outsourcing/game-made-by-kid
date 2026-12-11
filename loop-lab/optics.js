@@ -195,6 +195,86 @@ export function flameBank(parent, emitters, exhaust = false) {
   }
 }
 
+export function windPennants(parent) {
+  const meshCount = 2,
+    segments = 15,
+    positions = new Float32Array(meshCount * (segments + 1) * 6),
+    indices = [],
+    colors = []
+  for (let n = 0; n < meshCount; n++)
+    for (let i = 0; i <= segments; i++) {
+      const light = i < 3 || (i >= 9 && i <= 12)
+      for (const shade of [0.86, 1])
+        colors.push(
+          (light ? 0.94 : 0.81) * shade,
+          (light ? 0.79 : 0.26) * shade,
+          (light ? 0.47 : 0.085) * shade,
+        )
+      if (i === segments) continue
+      const j = (n * (segments + 1) + i) * 2
+      indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
+    }
+  const g = new T.BufferGeometry()
+  g.setIndex(indices)
+  g.setAttribute('position', new T.BufferAttribute(positions, 3).setUsage(T.DynamicDrawUsage))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const pennants = mesh(parent, g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
+  pennants.castShadow = false
+  pennants.frustumCulled = false
+  pennants.userData.ownFx = true
+  return (t) => {
+    for (let n = 0; n < meshCount; n++)
+      for (let i = 0; i <= segments; i++) {
+        const u = i / segments,
+          crest = 1.7 * n + u * 8.5 - t * 12.3
+        const x = 1.105 + 0.67 * u,
+          y = 1.12 - 0.108 * u + 0.11 * u * Math.sin(crest)
+        const z = (n ? 0.7 : -0.7) + 0.092 * u * Math.sin(crest * 0.8 + u)
+        for (let edge = 0; edge < 2; edge++) {
+          const k = ((n * (segments + 1) + i) * 2 + edge) * 3,
+            s = edge * 2 - 1
+          positions[k] = x
+          positions[k + 1] = y + s * (0.043 - 0.025 * u) * Math.cos(0.55 * Math.sin(crest))
+          positions[k + 2] = z + s * 0.028 * Math.sin(crest)
+        }
+      }
+    g.attributes.position.needsUpdate = true
+  }
+}
+
+export function magneticPrint(scene, side) {
+  const uniforms = { power: { value: 0 }, clock: { value: 0 } }
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms,
+    vertexShader: `varying vec2 st;void main(){st=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `uniform float power,clock;varying vec2 st;
+      void main(){
+        float r=length(st*vec2(1.16,.94)),az=atan(st.y,st.x);
+        float hoop=exp(-1050.*(r-.72)*(r-.72));
+        float tracks=smoothstep(.25,.62,abs(cos(3.*az+.34*sin(clock*8.))));
+        float a=power*(hoop*tracks*.9+.24*exp(-7.*r*r));
+        if(a<.015)discard;gl_FragColor=vec4(mix(vec3(.075,.55,.59),vec3(.73,1.,.93),hoop*.78),a);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const ring = mesh(scene, new T.PlaneGeometry(0.64, 0.67), material)
+  ring.name = side < 0 ? 'Left magnetic contact' : 'Right magnetic contact'
+  ring.rotation.x = -PI / 2
+  ring.castShadow = false
+  ring.renderOrder = 2
+  ring.visible = false
+  return (power, t, point, heading) => {
+    ring.visible = power > 0.015
+    if (!ring.visible) return
+    ring.rotation.set(-PI / 2, 0, heading, 'YXZ')
+    ring.position.copy(point)
+    uniforms.power.value = power
+    uniforms.clock.value = t
+  }
+}
+
 // The liquid column connects the hose to its moving impact point even between individual droplets.
 export function foamStream(scene) {
   const g = new T.CylinderGeometry(1, 1, 1, 12, 12, true),
