@@ -52,8 +52,10 @@ function shadow(parent, texture, w, h, opacity) {
     opacity,
     depthWrite: false,
   })
-  const o = mesh(parent, new T.PlaneGeometry(w, h), material)
-  o.rotation.x = -PI / 2
+  const geometry = new T.PlaneGeometry(w, h, 2, 12)
+  geometry.rotateX(-PI / 2)
+  geometry.attributes.position.setUsage(T.DynamicDrawUsage)
+  const o = mesh(parent, geometry, material)
   o.castShadow = o.receiveShadow = false
   return o
 }
@@ -501,6 +503,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       (-Math.atan((track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12) -
         robot.root.rotation.x) *
       ease(dt, 10)
+    const onRamp = phase === 'run' && distance > track.rise[0] - 0.7 && distance < track.rise[1] + 0.7
     robot.pose(time, {
       mode: getting ? 'draw' : (id ?? (planning ? 'idle' : phase)),
       p,
@@ -515,6 +518,16 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       lift: motion.lift,
       discardTime,
       faultTime: fault,
+      ground: onRamp
+        ? {
+            heightAt: track.heightAt,
+            distance,
+            base,
+            tilt: robot.root.rotation.x,
+            forward: dx * Math.sin(yaw) + dz * Math.cos(yaw),
+            sideways: dx * Math.cos(yaw) - dz * Math.sin(yaw),
+          }
+        : null,
       celebration: smooth(0, 0.46, celebration),
     })
     if (getting) {
@@ -558,6 +571,18 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     }
     footprint.visible = !['board', 'foam', 'jet'].includes(id)
     footprint.position.set(x, base + 0.012, z)
+    footprint.rotation.y = forward
+    footprint.material.opacity = 0.37 / (1 + 1.9 * motion.lift)
+    if (footprint.visible && (footprint.userData.track !== track || footprint.userData.d !== distance)) {
+      const vertices = footprint.geometry.attributes.position
+      for (let i = 0; i < vertices.count; i += 3) {
+        const y = track.walkHeight(distance + vertices.getZ(i)) - base
+        for (let j = i; j < i + 3; j++) vertices.setY(j, y)
+      }
+      vertices.needsUpdate = true
+      footprint.userData.d = distance
+      footprint.userData.track = track
+    }
     packs.forEach((bag, i) => {
       bag.userData.lid.rotation.x +=
         ((state.active?.bag === i && id

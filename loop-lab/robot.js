@@ -1,4 +1,4 @@
-import { clamp, smooth, pulse, legAngles } from './motion.mjs'
+import { clamp, smooth, pulse, legAngles, rampAnkle } from './motion.mjs'
 import {
   T,
   PI,
@@ -330,6 +330,7 @@ export function buildRobot(parent) {
       celebration = 0,
       discardTime = 0,
       faultTime = 0,
+      ground,
     } = {},
   ) {
     const shorted = mode === 'failed',
@@ -343,7 +344,26 @@ export function buildRobot(parent) {
     const idle = Math.sin(t * 2.3),
       gait = walk * (1 - w),
       sway = step * 0.034 * gait - (mode === 'boots' ? 0.064 * w : 0)
-    const hipY = 0.91 - 0.077 * walk + 0.031 * Math.cos(2 * cycle) * gait - 0.207 * crouch
+    let hipY = 0.91 - 0.077 * walk + 0.031 * Math.cos(2 * cycle) * gait - 0.207 * crouch
+    for (const leg of legs) {
+      const { s, foot } = leg
+      const u = (phase + (s < 0 ? 0.5 : 0)) % 1
+      const stance = u < 0.53
+      const flight = clamp((u - 0.53) / 0.47)
+      const stepZ = stance ? 0.39 - (0.78 * u) / 0.53 : -0.39 + 0.78 * smooth(0, 1, flight)
+      const pivotStep =
+        s > 0 ? pulse(0.05, 0.24, 0.27, 0.53, departure) : pulse(0.47, 0.69, 0.72, 0.95, departure)
+      leg.z = stepZ * walk + s * (0.047 * (1 - walk) + 0.075 * pivotStep)
+      leg.lift = (stance ? 0 : 0.23 * Math.sin(PI * flight) ** 1.35) * walk + 0.135 * pivotStep
+      leg.toe = (stance ? 0.19 * smooth(0.36, 0.53, u) : -0.19 * Math.sin(PI * flight)) * gait
+      foot.userData.stance = stance
+      leg.ground = ground && rampAnkle(ground, s * 0.159, leg.z, leg.toe, leg.lift)
+      if (leg.ground) {
+        // Flex at a crest so the downhill foot can reach the deck within the actual leg span.
+        const reach = (0.438 + 0.432) * 0.88 - 0.001
+        hipY = Math.min(hipY, leg.ground.y + Math.sqrt(reach * reach - leg.z * leg.z))
+      }
+    }
     waist.position.set(sway, hipY + 0.024, 0)
     body.position.set(sway, hipY - 0.026 + 0.013 * idle * (1 - gait), 0)
     const reach = pulse(0.04, 0.22, 0.43, 0.66, p),
@@ -458,19 +478,7 @@ export function buildRobot(parent) {
         elbow.rotation.x = mix(elbow.rotation.x, -0.67, celebration)
       }
     }
-    for (const { s, hip, knee, foot } of legs) {
-      const u = (phase + (s < 0 ? 0.5 : 0)) % 1,
-        stance = u < 0.53,
-        flight = clamp((u - 0.53) / 0.47)
-      foot.userData.stance = stance
-      let z = stance ? 0.39 - (0.78 * u) / 0.53 : -0.39 + 0.78 * smooth(0, 1, flight)
-      let lift = stance ? 0 : 0.23 * Math.sin(PI * flight) ** 1.35
-      z = z * walk + s * 0.047 * (1 - walk)
-      lift *= walk
-      const pivotStep =
-        s > 0 ? pulse(0.05, 0.24, 0.27, 0.53, departure) : pulse(0.47, 0.69, 0.72, 0.95, departure)
-      lift += 0.135 * pivotStep
-      z += s * 0.075 * pivotStep
+    for (const { s, hip, knee, foot, z, lift, toe, ground: placement } of legs) {
       let az = s * 0.11,
         al = 0
       if (mode === 'jet') {
@@ -494,15 +502,15 @@ export function buildRobot(parent) {
       if (mode === 'cell' || mode === 'foam' || mode === 'striker') {
         az = s * 0.16 + 0.075 * reach
       }
-      const toe = stance ? 0.19 * smooth(0.36, 0.53, u) : -0.19 * Math.sin(PI * flight)
       const pitch =
-        toe * gait + (mode === 'jet' ? pulse(0.18, 0.33, 0.69, 0.84, p) * (s === 1 ? -0.22 : 0.72) : 0)
+        toe + (mode === 'jet' ? pulse(0.18, 0.33, 0.69, 0.84, p) * (s === 1 ? -0.22 : 0.72) : 0)
       const sole = 0.1555 * Math.cos(pitch) + Math.max(0.25 * Math.sin(pitch), -0.13 * Math.sin(pitch))
-      const angles = legAngles(mix(z, az, w), sole + mix(lift, al, w), hipY)
+      const advance = mix(z, az, w)
+      const angles = legAngles(advance, placement?.y ?? sole + mix(lift, al, w), hipY)
       hip.position.set(s * 0.159 + s * 0.045 * w, hipY, 0)
       hip.rotation.x = angles.hip
       knee.rotation.x = angles.knee
-      foot.rotation.x = -angles.hip - angles.knee + pitch
+      foot.rotation.x = -angles.hip - angles.knee + (placement?.pitch ?? pitch)
     }
   }
   const palm = V(0, -0.49, 0.09),

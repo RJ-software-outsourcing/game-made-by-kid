@@ -138,6 +138,32 @@ export function actionAt(kind, p) {
 export const approach = 0.64
 export const pickupSeconds = { rope: 0.61, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
 export const throwTiming = { release: 0.36, landing: 0.9, settled: 1.04 }
+// Place the rubber outsole on the ramp in world space, then solve back into the tilted hip frame.
+export function rampAnkle(ground, lateral, stride, toe, lift) {
+  const { heightAt, distance, base, forward, sideways, tilt } = ground
+  const ct = Math.cos(tilt),
+    st = Math.sin(tilt)
+  const at = distance + lateral * sideways + stride * ct * forward
+  const grade = (heightAt(at + 0.12) - heightAt(at - 0.12)) / 0.24
+  const pitch = toe - Math.atan(grade * forward)
+  const cp = Math.cos(pitch),
+    sp = Math.sin(pitch)
+  let below = -0.63,
+    above = 1.02
+  for (let pass = 0; pass < 12; pass++) {
+    const y = (below + above) * 0.5
+    const center = at + y * st * forward
+    let support = -Infinity
+    for (const z of [-0.113, -0.025, 0.062, 0.148, 0.235]) {
+      const soleD = center + (z * cp - 0.1555 * sp) * forward
+      const floor = Math.max(heightAt(soleD + 0.065 * sideways), heightAt(soleD - 0.065 * sideways))
+      support = Math.max(support, floor + 0.1555 * cp + z * sp)
+    }
+    if (base + y * ct - stride * st < support + lift) below = y
+    else above = y
+  }
+  return { y: above, pitch: pitch - tilt }
+}
 export function legAngles(z, ankleY, hipY) {
   const a = 0.438 * 0.88,
     b = 0.432 * 0.88,

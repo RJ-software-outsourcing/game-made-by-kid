@@ -23,6 +23,7 @@ import {
   approach,
   boardRide,
   legAngles,
+  rampAnkle,
   burnerPorts,
   quenchTime,
   foamFlight,
@@ -218,4 +219,32 @@ test('the battery stays seated through the handoff and the striker reaches its c
       strike.z + up * Math.sin(strike.pitch) + forward * Math.cos(strike.pitch),
     ) < 0.004,
   )
+})
+
+test('ramp foot placement keeps contact through a steep approach and a rounded crest', () => {
+  const track = makeTrack(levels[1])
+  for (let d = track.rise[0]; d < track.rise[1]; d += 0.075) {
+    const tilt = -Math.atan((track.heightAt(d) - track.heightAt(d - 0.22)) / 0.22)
+    const ground = {
+      heightAt: track.heightAt,
+      distance: d,
+      base: track.heightAt(d),
+      forward: 1,
+      sideways: 0,
+      tilt,
+    }
+    for (const z of [-0.37, 0.04, 0.37]) {
+      const ankle = rampAnkle(ground, 0, z, 0.025, 0)
+      const pitch = tilt + ankle.pitch
+      const height = ground.base + ankle.y * Math.cos(tilt) - z * Math.sin(tilt)
+      const forward = d + ankle.y * Math.sin(tilt) + z * Math.cos(tilt)
+      let contact = Infinity
+      for (let sole = -0.113; sole < 0.236; sole += 0.012) {
+        const at = forward + sole * Math.cos(pitch) - 0.1555 * Math.sin(pitch)
+        const y = height - 0.1555 * Math.cos(pitch) - sole * Math.sin(pitch)
+        contact = Math.min(contact, y - track.heightAt(at))
+      }
+      assert.ok(contact > -0.006 && contact < 0.012, 'ground contact at ' + d + ' / ' + z)
+    }
+  }
 })
