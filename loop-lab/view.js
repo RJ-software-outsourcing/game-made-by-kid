@@ -197,7 +197,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
-  let maxRatio = Math.min(devicePixelRatio || 1, 1.4)
+  let maxRatio = 1
   const canvas = renderer.domElement
   canvas.setAttribute('aria-label', 'KIP and the obstacle course')
   wrap.append(canvas)
@@ -289,13 +289,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     const nextWidth = wrap.clientWidth,
       nextHeight = wrap.clientHeight
     if (!nextWidth || !nextHeight) return
-    if (nextWidth !== width || nextHeight !== height) {
+    const ceiling = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3_200_000 / (nextWidth * nextHeight)))
+    if (nextWidth !== width || nextHeight !== height || ceiling !== maxRatio) {
       width = nextWidth
       height = nextHeight
-      maxRatio = Math.min(devicePixelRatio || 1, 1.4, Math.sqrt(1450000 / (width * height)))
-      ratio = maxRatio
-      renderer.setPixelRatio(ratio)
-      renderer.setSize(width, height, false)
+      ratio = maxRatio = ceiling
+      renderer.setDrawingBufferSize(width, height, ratio)
     }
     const w = wrap.getBoundingClientRect()
     const header = document.querySelector('header'),
@@ -436,11 +435,15 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     divider.visible = state.stacks.length > 1
     packs.forEach((mount, i) => {
       mount.visible = i < state.stacks.length
-      mount.position.set(state.stacks.length === 1 ? -0.095 : i === 0 ? -0.256 : 0.256, 0.47, -0.368)
+      mount.position.set(state.stacks.length === 1 ? 0 : i === 0 ? -0.256 : 0.256, 0.47, -0.368)
     })
     resetRun(next)
   }
   function resetRun(next) {
+    if (ratio !== maxRatio) {
+      ratio = maxRatio
+      renderer.setPixelRatio(ratio)
+    }
     track = course.tracks[0]
     fitCourse()
     nextShadow = 0
@@ -768,7 +771,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   function adapt(frameMs) {
     const next =
       frameMs > 41
-        ? Math.max(Math.min(maxRatio, 0.8), ratio - 0.11)
+        ? Math.max(Math.min(maxRatio, 1), ratio - 0.11)
         : frameMs < 34.4
           ? Math.min(maxRatio, ratio + 0.06)
           : ratio

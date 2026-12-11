@@ -7,12 +7,24 @@ function art(kind) {
   el.style.setProperty('--art', (100 * kinds.indexOf(kind)) / (kinds.length - 1) + '%')
   return el
 }
-export function inventory(packs, tray, field, { drop, remove, select }) {
+// The opening buttons also serve tap and keyboard users. The bag body catches missed drops.
+export function packingTargetAt(backpack, openings, x, y) {
+  const contains = (el) => {
+    const r = el.getBoundingClientRect()
+    return x >= r.left && x < r.right && y >= r.top && y < r.bottom
+  }
+  if (!contains(backpack)) return null
+  for (const entry of openings) if (contains(entry)) return entry
+  return backpack
+}
+export function inventory(packs, tray, field, { drop, remove, select, aimForOpening }) {
   let state,
     selected = null,
     drag = null,
     ghost = null,
     suppressClick = false
+  const backpack = packs.parentElement
+  const mouth = backpack.querySelector('.bag-mouth')
   const loose = new Map()
   const arrivals = new Map()
   function toolCard(id) {
@@ -45,11 +57,15 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
     for (const [bag, section] of [...packs.children].entries()) {
       const well = section.querySelector('.well'),
         used = spaceUsed(state, bag)
-      const show = size > 0 && (target < 0 || target === bag)
-      const shortage = Math.max(0, size + used - state.level.capacities[bag])
+      const entry = mouth.children[bag]
+      const show = size > 0 && (target === bag || (!ghost && target < 0))
+      const returning = drag?.from === bag
+      entry.classList.toggle('aim', size > 0)
+      entry.classList.toggle('hot', target === bag)
+      const shortage = returning ? 0 : Math.max(0, size + used - state.level.capacities[bag])
       section.classList.toggle('selected', show)
       well.classList.toggle('short', show && shortage > 0)
-      well.classList.toggle('hot', target === bag)
+      entry.classList.toggle('full', shortage > 0)
       section.querySelector('.pack-top').textContent = show
         ? shortage
           ? shortage + ' SHORT'
@@ -61,7 +77,10 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
           : 'DRAW ↑'
       for (const cell of well.querySelectorAll('.cell')) {
         const slot = Number(cell.dataset.slot)
-        cell.classList.toggle('preview', show && !shortage && slot > used && slot <= used + size)
+        cell.classList.toggle(
+          'preview',
+          show && !returning && !shortage && slot > used && slot <= used + size,
+        )
       }
     }
   }
@@ -74,18 +93,6 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
       )
     if (state) preview()
     if (id !== null) select(id)
-  }
-  function targetAt(x, y) {
-    const mouth = packs.parentElement.querySelector('.bag-mouth').getBoundingClientRect()
-    return [...packs.querySelectorAll('.well')].findIndex((el) => {
-      const r = el.getBoundingClientRect()
-      return (
-        x >= r.left - 3 &&
-        x <= r.right + 3 &&
-        y >= Math.min(mouth.top - 13, r.top - 12) &&
-        y <= r.bottom + 5
-      )
-    })
   }
   function cancel() {
     drag?.tile.classList.remove('drag-origin')
@@ -107,9 +114,9 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
   }
   function start(e) {
     if (state?.phase !== 'pack' || e.button > 0 || drag) return
+    suppressClick = false
     const tile = e.target.closest('[data-item], [data-loose-id], button.packed.top')
     if (!tile || tile.disabled) return
-    suppressClick = false
     const id = Number(tile.dataset.item ?? tile.dataset.looseId ?? tile.dataset.toolId)
     const well = tile.closest('.well'),
       from = well ? Number(well.dataset.bag) : null
@@ -117,7 +124,7 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
     drag = { pointer: e.pointerId, tile, id, from, x: e.clientX, y: e.clientY, target: -1 }
     tile.setPointerCapture?.(e.pointerId)
   }
-  for (const host of [tray, packs, field]) host.addEventListener('pointerdown', start)
+  for (const host of [tray, backpack, field]) host.addEventListener('pointerdown', start)
   window.addEventListener('pointermove', (e) => {
     if (!drag || drag.pointer !== e.pointerId) return
     if (!ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return
@@ -132,7 +139,8 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
     }
     ghost.style.left = e.clientX + 'px'
     ghost.style.top = e.clientY + 'px'
-    const hot = targetAt(e.clientX, e.clientY)
+    const target = packingTargetAt(backpack, mouth.children, e.clientX, e.clientY)
+    const hot = Number(target?.dataset.opening ?? -1)
     if (drag.target !== hot) {
       drag.target = hot
       preview(hot)
@@ -145,10 +153,14 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
       return
     }
     const { id, from } = drag,
-      bag = targetAt(e.clientX, e.clientY)
+      target = packingTargetAt(backpack, mouth.children, e.clientX, e.clientY)
     suppressClick = true
-    if (bag >= 0) return deposit(bag, id, from)
+    if (target && target !== backpack) return deposit(Number(target.dataset.opening), id, from)
     cancel()
+    if (target === backpack) {
+      aimForOpening()
+      return
+    }
     const rect = field.getBoundingClientRect()
     const clamp = (n) => Math.max(0, Math.min(1, n))
     loose.delete(id)
@@ -164,7 +176,7 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
     if (drag?.pointer === e.pointerId) cancel()
   })
   window.addEventListener('blur', cancel)
-  for (const host of [tray, packs, field]) {
+  for (const host of [tray, backpack, field]) {
     host.addEventListener(
       'click',
       (e) => {
@@ -181,18 +193,15 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
       const tile = e.target.closest('.tool')
       if (tile && !tile.disabled) focusItem(Number(tile.dataset.item ?? tile.dataset.looseId))
     })
-  packs.addEventListener('click', (e) => {
-    const well = e.target.closest('.pack-unit')?.querySelector('.well')
-    if (!well || state.phase !== 'pack') return
-    const bag = +well.dataset.bag
-    if (selected !== null) deposit(bag)
-    else if (e.target.closest('.packed.top')) remove(bag)
+  mouth.addEventListener('click', (e) => {
+    const entry = e.target.closest('[data-opening]')
+    if (entry && selected !== null && state.phase === 'pack') deposit(Number(entry.dataset.opening))
   })
-  packs.addEventListener('keydown', (e) => {
-    if (e.target.matches('.well') && ['Enter', ' '].includes(e.key) && selected !== null) {
-      e.preventDefault()
-      deposit(+e.target.dataset.bag)
-    }
+  packs.addEventListener('click', (e) => {
+    if (state.phase !== 'pack') return
+    const top = e.target.closest('button.packed.top')
+    if (selected !== null) aimForOpening()
+    else if (top) remove(Number(top.closest('.well').dataset.bag))
   })
   function render(next) {
     if (state?.level !== next.level) loose.clear()
@@ -201,6 +210,20 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
     const planning = state.phase === 'pack',
       occupied = new Set(state.stacks.flat()),
       used = new Set(state.used)
+    backpack.dataset.stacks = state.stacks.length
+    if (mouth.childElementCount !== state.stacks.length) {
+      mouth.replaceChildren(
+        ...state.stacks.map((_, b) => {
+          const entry = document.createElement('button')
+          entry.type = 'button'
+          entry.className = 'mouth-target'
+          entry.dataset.opening = b
+          entry.setAttribute('aria-label', 'Load through the opening of stack ' + bagName(b))
+          return entry
+        }),
+      )
+    }
+    for (const entry of mouth.children) entry.disabled = !planning
     arrangeLoose()
     const shelf = state.level.stock.map((_, id) => {
       const el = toolCard(id)
@@ -238,7 +261,6 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
         well.className = 'well'
         well.style.setProperty('--cap', cap)
         well.dataset.bag = b
-        well.tabIndex = planning ? 0 : -1
         well.setAttribute('role', 'group')
         well.setAttribute(
           'aria-label',
@@ -290,12 +312,13 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
       }
       if (!block.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) continue
       const r = block.getBoundingClientRect()
-      const lip = packs.parentElement.querySelector('.bag-mouth').getBoundingClientRect()
-      const lift = Math.min(-12, lip.top - r.bottom - 4)
+      const entry = mouth.children[Number(block.closest('.well').dataset.bag)].getBoundingClientRect()
+      const lift = Math.min(-12, entry.bottom - 4 - r.bottom)
+      const dx = entry.left + entry.width / 2 - (r.left + r.width / 2)
       const animation = block.animate(
         [
           {
-            transform: 'translateY(' + lift + 'px) scale(.9) rotate(-3deg)',
+            transform: 'translate(' + dx + 'px,' + lift + 'px) scale(.9)',
             opacity: 0.8,
             easing: 'cubic-bezier(.45,0,.85,.45)',
           },

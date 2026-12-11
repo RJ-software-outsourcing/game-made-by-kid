@@ -131,6 +131,9 @@ function note(title, text) {
 }
 const bags = inventory($('compartments'), $('inventory'), $('loose-tools'), {
   drop,
+  aimForOpening() {
+    note('Aim for the opening', 'Release the tool at the open lip above its stack.')
+  },
   remove(b) {
     if (unpack(state, b) !== undefined) {
       sync()
@@ -139,7 +142,7 @@ const bags = inventory($('compartments'), $('inventory'), $('loose-tools'), {
   },
   select(id) {
     const g = gear[state.level.stock[id]]
-    note(g.name, g.size + ' slot' + (g.size === 1 ? '' : 's') + ' · Choose a stack.')
+    note(g.name, g.size + ' slot' + (g.size === 1 ? '' : 's') + ' · Aim for the bag opening.')
   },
 })
 function sync() {
@@ -213,6 +216,7 @@ function sync() {
 }
 function restart(index, packs) {
   bags.cancel()
+  frameCount = frameTotal = 0
   state = prepare(index, packs)
   track = makeTrack(state.level)
   distance = elapsed = p = velocity = discardTime = departure = 0
@@ -291,7 +295,7 @@ function openSheet(type) {
     }
   else {
     body.innerHTML =
-      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Drop a tool through the open bag, or tap a tool and then a stack. Each tool fills one or two slots.</li><li>Each compartment is a stack. Drag its top card onto the field or into another stack. Tap the top card to return it to the tray. KIP can use either top tool.</li><li>Pack for both exits. When KIP reaches the amber switch, it randomly opens one track. Follow the green light.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
+      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Release a tool at the bag opening above its stack, or tap the tool and then that opening. Each tool fills one or two slots.</li><li>Each compartment is a stack. Drag its top card onto the field or to the opening above another stack. Tap the top card to return it to the tray. KIP can use either top tool.</li><li>Pack for both exits. When KIP reaches the amber switch, it randomly opens one track. Follow the green light.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
   }
   $('sheet').showModal()
 }
@@ -436,8 +440,8 @@ function animate(now) {
   phaseTime += dt
   tick(dt)
   view.draw({ distance, p, time, dt, discardTime, departure, pickup })
-  if (fps === 30 && raw < 0.15) {
-    frameTotal += raw
+  if (fps === 30) {
+    frameTotal += Math.min(raw, 0.15)
     frameCount++
     if (frameCount >= 90) {
       view.adapt((frameTotal * 1000) / frameCount)
