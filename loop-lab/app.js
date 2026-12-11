@@ -335,7 +335,7 @@ function tick(dt) {
     distance = stop.center - half + 2 * half * actionAt(stop.kind, p).travel
     if (stop.kind === 'striker')
       for (let j = 0; j < 8; j++) {
-        const at = 0.18 + j * 0.045
+        const at = 0.16 + j * 0.045
         if (prev < at && p >= at) tone(245 + j * 45, 0.045, 0, 200 + j * 40, 'triangle')
       }
     if (p === 1) {

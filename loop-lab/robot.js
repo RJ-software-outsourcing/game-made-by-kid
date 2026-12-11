@@ -423,6 +423,11 @@ export function buildRobot(parent) {
         actionZ = s * 0.19
         actionElbow = s < 0 ? -0.32 : -0.83
       }
+      if (mode === 'foam' && s < 0) {
+        actionX = -0.31
+        actionElbow = -1.04
+        actionZ = -0.18
+      }
       if (mode === 'boots') {
         actionX = -0.65 + s * 0.38 * step
         actionZ = s * 0.51
@@ -433,7 +438,7 @@ export function buildRobot(parent) {
         actionElbow = s < 0 ? -0.93 + 0.7 * swing : -0.48
       }
       shoulder.rotation.set(mix(ax, actionX, w), 0, mix(az, actionZ, w))
-      elbow.rotation.x = mix(ex, actionElbow, w)
+      elbow.rotation.set(mix(ex, actionElbow, w), 0, 0)
       if (mode === 'discard' && s < 0) {
         shoulder.rotation.x -= 0.95 * windup + 0.51 * release
         shoulder.rotation.z -= 0.29 * windup + 1.06 * release
@@ -494,6 +499,51 @@ export function buildRobot(parent) {
       foot.rotation.x = -angles.hip - angles.knee + pitch
     }
   }
+  const palm = V(0, -0.49, 0.09),
+    lowerLength = palm.length(),
+    lowerRest = palm.clone().normalize()
+  const upperBones = arms.map(({ elbow, s }) => {
+    elbow.name = s < 0 ? 'Left forearm' : 'Right forearm'
+    return { length: elbow.position.length(), rest: elbow.position.clone().normalize() }
+  })
+  const direction = V(),
+    pole = V(),
+    elbowAt = V(),
+    goal = V(),
+    lower = V()
+  const upperRotation = new T.Quaternion(),
+    lowerRotation = new T.Quaternion(),
+    inverse = new T.Quaternion()
+  function reachArm(index, world, weight) {
+    const { shoulder, elbow, s } = arms[index],
+      { length: upperLength, rest: upperRest } = upperBones[index]
+    if (weight <= 0) return
+    // Analytical two-bone solve. The elbow bends outwards, clear of the pack and the torso.
+    body.worldToLocal(goal.copy(world)).sub(shoulder.position)
+    const d = clamp(
+      goal.length(),
+      Math.abs(upperLength - lowerLength) + 0.0001,
+      upperLength + lowerLength - 0.0001,
+    )
+    direction.copy(goal).normalize()
+    pole.set(s * 0.72, -0.32, -0.54)
+    pole.addScaledVector(direction, -pole.dot(direction)).normalize()
+    const along = (upperLength * upperLength - lowerLength * lowerLength + d * d) / (2 * d)
+    elbowAt
+      .copy(direction)
+      .multiplyScalar(along)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, upperLength * upperLength - along * along)))
+    upperRotation.setFromUnitVectors(upperRest, lower.copy(elbowAt).normalize())
+    lower
+      .copy(direction)
+      .multiplyScalar(d)
+      .sub(elbowAt)
+      .normalize()
+      .applyQuaternion(inverse.copy(upperRotation).invert())
+    lowerRotation.setFromUnitVectors(lowerRest, lower)
+    shoulder.quaternion.slerp(upperRotation, weight)
+    elbow.quaternion.slerp(lowerRotation, weight)
+  }
   pose(0)
-  return { root, body, head, arms, legs, pose }
+  return { root, body, head, arms, legs, pose, reachArm }
 }

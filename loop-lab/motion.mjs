@@ -152,3 +152,48 @@ export function boardRide(d, center, half, p) {
     wet = smooth(0.15, 0.27, p) * (1 - smooth(0.83, 0.97, p))
   return { z, wet, roll: 0.038 * Math.sin(p * 11) * wet, heave: 0.013 * Math.sin(p * 16) * wet }
 }
+
+// Wrist targets are expressed in the station fixture's coordinates. Both the arm and the held tool
+// use the same orientation, so docking and impact happen where the hand actually puts the object.
+export function toolContact(kind, p) {
+  if (kind === 'cell') {
+    const weight = pulse(0.09, 0.32, 0.59, 0.72, p)
+    const lift = 0.22 * (1 - smooth(0.25, 0.385, p)) + 0.19 * smooth(0.5, 0.6, p)
+    return { weight, pitch: 0, gripY: 0.36, y: 0.36 * 0.54 + lift, z: 0 }
+  }
+  if (kind === 'striker') {
+    const swing = smooth(0.097, 0.165, p),
+      recoil = smooth(0.22, 0.37, p)
+    const pitch = 1.23 + 0.77 * swing - 0.46 * recoil
+    const headY = 0.34 * (1 - swing) - 0.068 * smooth(0.16, 0.226, p) + 0.24 * recoil
+    const headZ = -0.27 * (1 - swing) + 0.15 * smooth(0.16, 0.226, p) - 0.21 * recoil
+    const up = (0.66 - 0.135) * 0.72,
+      forward = 0.25 * 0.72
+    return {
+      weight: pulse(0.018, 0.095, 0.33, 0.49, p),
+      pitch,
+      gripY: 0.135,
+      y: headY - up * Math.cos(pitch) + forward * Math.sin(pitch),
+      z: headZ - up * Math.sin(pitch) - forward * Math.cos(pitch),
+    }
+  }
+  return null
+}
+
+export const burnerPorts = [-0.6, 0.04, 0.67].flatMap((z, row) =>
+  (row === 1 ? [0.57, 0, -0.57] : [-0.57, 0, 0.57]).map((x) => ({ x, z })),
+)
+const sprayStart = 0.105,
+  sprayDuration = 0.39
+export const foamFlight = 0.2
+export function quenchTime(index) {
+  return sprayStart + (sprayDuration * index) / (burnerPorts.length - 1) + foamFlight / durations.foam
+}
+export function foamAim(p) {
+  const along = clamp((p - sprayStart) / sprayDuration) * (burnerPorts.length - 1)
+  const i = Math.min(burnerPorts.length - 2, Math.floor(along)),
+    u = smooth(0, 1, along - i)
+  const a = burnerPorts[i],
+    b = burnerPorts[i + 1]
+  return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u }
+}

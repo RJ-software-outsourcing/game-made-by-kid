@@ -1,6 +1,6 @@
-import { T, PI, V, M, group, box, plate, bake, torus, tube } from './model-kit.js'
-import { smooth, pulse, clamp, boardRide } from './motion.mjs'
-import { waterLine, flameBank, grappleLine } from './optics.js'
+import { T, PI, V, M, group, box, plate, bake, torus, tube, axle } from './model-kit.js'
+import { smooth, pulse, clamp, boardRide, foamAim, foamFlight, durations } from './motion.mjs'
+import { waterLine, flameBank, flexibleLine, foamStream } from './optics.js'
 import { particlePool, finishRibbons } from './particles.js'
 import { buildGear } from './gear.js'
 
@@ -14,13 +14,16 @@ export function effects(scene, robot) {
   const models = {},
     held = {},
     rot = new T.Quaternion(),
-    basis = new T.Quaternion()
+    basis = new T.Quaternion(),
+    pitchRotation = new T.Quaternion(),
+    pitchAxis = V(1, 0, 0),
+    forwardAxis = V(0, 0, 1)
   const palm = robot.arms[0].elbow
   for (const kind of ['jet', 'rope', 'board', 'foam', 'cell', 'boots', 'striker']) {
     const model = buildGear(kind)
     models[kind] = model
     if (kind === 'boots') continue
-    const obj = model.clone()
+    const obj = kind === 'foam' ? buildGear('foam', true) : model.clone()
     obj.name = 'Equipped ' + kind
     held[kind] = obj
     const holder = kind === 'board' ? scene : kind === 'jet' ? robot.body : palm
@@ -32,7 +35,9 @@ export function effects(scene, robot) {
       obj.rotation.x = -0.12
     } else if (kind === 'board') obj.scale.setScalar(1.12)
     else {
-      obj.scale.setScalar(kind === 'rope' ? 0.4 : kind === 'foam' ? 0.62 : 0.54)
+      obj.scale.setScalar(
+        kind === 'rope' ? 0.4 : kind === 'foam' ? 0.62 : kind === 'striker' ? 0.72 : 0.54,
+      )
       obj.position.set(0, -0.48, 0.065)
       obj.rotation.x = kind === 'foam' ? PI / 2 : 0.58
     }
@@ -58,7 +63,7 @@ export function effects(scene, robot) {
     for (const x of [-0.119, 0.119]) box(g, x, -0.114, 0.063, 0.014, 0.025, 0.235, M.cyan)
     return bake(g)
   })
-  const line = grappleLine(scene),
+  const line = flexibleLine(scene),
     claw = group(scene)
   tube(
     claw,
@@ -72,6 +77,21 @@ export function effects(scene, robot) {
     0.029,
     M.steel,
   )
+  const sprayColumn = foamStream(scene),
+    hose = flexibleLine(scene, true),
+    nozzle = group(scene)
+  nozzle.name = 'Foam nozzle'
+  axle(nozzle, 0, 0, 0, 0.051, 0.19, M.rubber, 'z', 18)
+  axle(nozzle, 0, 0, 0.103, 0.058, 0.066, M.brass, 'z', 16)
+  axle(nozzle, 0, 0, 0.15, 0.049, 0.068, M.gun, 'z', 16)
+  torus(nozzle, 0, 0, 0.186, 0.043, 0.007, M.steel)
+  bake(nozzle)
+  const hoseStart = V(),
+    hoseEnd = V(),
+    gloved = V(),
+    impact = V(),
+    plumeOrigin = V(),
+    aimDir = V()
   const dustMat = new T.MeshBasicMaterial({
       color: 0xaba68d,
       transparent: true,
@@ -181,7 +201,19 @@ export function effects(scene, robot) {
     warning.visible = false
     for (const o of Object.values(held)) o.visible = false
   }
-  function update({ state, p, time, dt, distance, track, discardTime, socket, pixels, dropSite }) {
+  function update({
+    state,
+    p,
+    time,
+    dt,
+    distance,
+    track,
+    discardTime,
+    socket,
+    contact,
+    pixels,
+    dropSite,
+  }) {
     const phase = state.phase,
       id = phase === 'cross' ? state.active.kind : null,
       stop = track.stations[state.station],
@@ -279,22 +311,26 @@ export function effects(scene, robot) {
           )
         })
     }
-    if (id === 'cell' && socket) {
-      const cell = held.cell,
-        insert = smooth(0.15, 0.37, p) * (1 - smooth(0.5, 0.67, p))
-      cell.visible = p < 0.4 || p >= 0.5
-      socket.getWorldPosition(end)
-      palm.worldToLocal(end)
-      cell.position.set(0, -0.48, 0.065).lerp(end, insert)
-      palm.getWorldQuaternion(basis)
+    if (contact && socket) {
+      const tool = held[id],
+        palmRotation = palm.getWorldQuaternion(basis)
       socket.getWorldQuaternion(rot)
-      cell.rotation.set(0.58, 0, 0)
-      cell.quaternion.slerp(basis.invert().multiply(rot), insert)
-      if (p > 0.33 && p < 0.5)
-        emitters.stream('charge', 36, dt, () => {
-          socket.getWorldPosition(end)
-          burst('arc', end, 1, 0.9)
-        })
+      const pitch = pitchRotation.setFromAxisAngle(pitchAxis, contact.pitch)
+      const aimed = palmRotation.invert().multiply(rot).multiply(pitch)
+      tool.rotation.set(0.58, 0, 0)
+      tool.quaternion.slerp(aimed, contact.weight)
+      // Register the modeled handle with the fingers throughout the approach and recovery.
+      tool.position
+        .set(0, -0.49, 0.09)
+        .addScaledVector(end.set(0, contact.gripY, 0).applyQuaternion(tool.quaternion), -tool.scale.y)
+      if (id === 'cell') {
+        tool.visible = p < 0.4 || p >= 0.5
+        if (p > 0.385 && p < 0.5)
+          emitters.stream('charge', 36, dt, () => {
+            socket.getWorldPosition(end)
+            burst('arc', end, 1, 0.9)
+          })
+      }
     }
     for (const shoe of shoes) {
       shoe.visible = id === 'boots'
@@ -350,36 +386,81 @@ export function effects(scene, robot) {
         beat++
       }
     }
-    if (id === 'foam' && p > 0.12 && p < 0.55) {
-      held.foam.localToWorld(hand.set(-0.2, 0.2, 0.16))
-      const [fx, fz] = track.point(center)
-      emitters.stream('nozzle', 138, dt, () => {
-        const life = 0.32 + Math.random() * 0.13
-        emitters.emit(
-          'foam',
-          hand.x,
-          hand.y,
-          hand.z,
-          (fx - hand.x + rnd() * 0.95) / life,
-          (base + 0.22 - hand.y + rnd() * 0.42) / life,
-          (fz - hand.z + rnd() * 0.85) / life,
-          0.115 + 0.09 * Math.random(),
-          life + 0.1,
-        )
-      })
-      emitters.stream('steam', 34, dt, () =>
-        emitters.emit(
-          'steam',
-          fx + rnd() * 1.52,
-          base + 0.23,
-          fz + rnd() * 1.2,
-          rnd() * 0.44,
-          0.65 + Math.random() * 0.6,
-          rnd() * 0.44,
-          0.3,
-          1.22,
-        ),
+    nozzle.visible = id === 'foam' && reveal > 0.015
+    if (nozzle.visible) {
+      const can = held.foam,
+        deploy = pulse(0.015, 0.105, 0.55, 0.71, p)
+      // One hand carries the can upright. The other pulls the hose free and aims its nozzle.
+      robot.root.getWorldQuaternion(rot)
+      palm.getWorldQuaternion(basis)
+      can.quaternion.copy(basis.invert().multiply(rot))
+      can.position
+        .set(0, -0.49, 0.09)
+        .addScaledVector(end.set(0.045, 0.735, 0).applyQuaternion(can.quaternion), -can.scale.y)
+      can.localToWorld(hoseStart.set(-0.036, 0.7, -0.071))
+      can.localToWorld(end.set(-0.21, 0.27, 0.105))
+      robot.arms[1].elbow.localToWorld(gloved.set(0, -0.49, 0.09))
+      nozzle.position.lerpVectors(end, gloved, deploy)
+      const aim = foamAim(p),
+        [cx, cz, tx, tz] = track.point(center)
+      impact.set(
+        cx + tz * aim.x + tx * aim.z,
+        track.heightAt(center) + 0.067,
+        cz - tx * aim.x + tz * aim.z,
       )
+      aimDir.subVectors(impact, nozzle.position).normalize()
+      nozzle.quaternion.setFromUnitVectors(forwardAxis, aimDir)
+      nozzle.scale.setScalar(0.65 + 0.35 * deploy)
+      nozzle.localToWorld(hoseEnd.set(0, 0, -0.095))
+      hose(true, hoseStart, hoseEnd, 0.23, time)
+      nozzle.localToWorld(plumeOrigin.set(0, 0, 0.186))
+      const cooled = foamAim(p - foamFlight / durations.foam)
+      const wetTarget = anchor.set(
+        cx + tz * cooled.x + tx * cooled.z,
+        impact.y,
+        cz - tx * cooled.x + tz * cooled.z,
+      )
+      sprayColumn(
+        pulse(0.093, 0.116, 0.5, 0.536, p),
+        plumeOrigin,
+        wetTarget,
+        time,
+        clamp(((p - 0.093) * durations.foam) / foamFlight),
+      )
+      if (p >= 0.093 && p <= 0.516) {
+        const life = foamFlight
+        emitters.stream('nozzle', 167, dt, () => {
+          emitters.emit(
+            'foam',
+            plumeOrigin.x,
+            plumeOrigin.y,
+            plumeOrigin.z,
+            (impact.x - plumeOrigin.x + rnd() * 0.39) / life,
+            (impact.y - plumeOrigin.y + rnd() * 0.09) / life + 0.9 * life,
+            (impact.z - plumeOrigin.z + rnd() * 0.39) / life,
+            0.095 + Math.random() * 0.075,
+            life + 0.048,
+          )
+        })
+      }
+      if (p >= 0.093 + foamFlight / durations.foam && p <= 0.54 + foamFlight / durations.foam) {
+        emitters.stream('steam', 51, dt, () => {
+          emitters.emit(
+            'steam',
+            cx + tz * cooled.x + tx * cooled.z + rnd() * 0.34,
+            track.heightAt(center) + 0.09,
+            cz - tx * cooled.x + tz * cooled.z + rnd() * 0.34,
+            rnd() * 0.38,
+            0.58 + Math.random() * 0.68,
+            rnd() * 0.38,
+            0.21 + Math.random() * 0.12,
+            0.88 + Math.random() * 0.3,
+          )
+        })
+      }
+    } else {
+      hose(false)
+      sprayColumn(0)
     }
     if (id === 'striker') {
       const tile = Math.min(8, Math.max(0, Math.floor((p - 0.16) / 0.045) + 1))

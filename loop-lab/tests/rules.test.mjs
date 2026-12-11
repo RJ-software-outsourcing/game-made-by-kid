@@ -18,7 +18,18 @@ import {
   arrive,
 } from '../rules.mjs'
 import { makeTrack } from '../track.mjs'
-import { actionAt, approach, boardRide, legAngles } from '../motion.mjs'
+import {
+  actionAt,
+  approach,
+  boardRide,
+  legAngles,
+  burnerPorts,
+  quenchTime,
+  foamFlight,
+  foamAim,
+  durations,
+  toolContact,
+} from '../motion.mjs'
 
 // Both routes in a trial use exactly the same pre-run packing, including the two distinct gate cells.
 const packs = [
@@ -182,4 +193,29 @@ test('actions return smoothly to ground, float hull stays inside the lock and le
     const { hip, knee } = legAngles(z, 0.15, 0.8)
     assert.ok(Math.abs(-0.88 * (0.438 * Math.sin(hip) + 0.432 * Math.sin(hip + knee)) - z) < 1e-5)
   }
+})
+
+test('each burner goes out where the nozzle was aimed one flight time earlier', () => {
+  for (const [i, port] of burnerPorts.entries()) {
+    const aim = foamAim(quenchTime(i) - foamFlight / durations.foam)
+    assert.ok(Math.hypot(aim.x - port.x, aim.z - port.z) < 0.00001)
+    if (i > 0) assert.ok(quenchTime(i) > quenchTime(i - 1))
+  }
+})
+test('the battery stays seated through the handoff and the striker reaches its contact point', () => {
+  for (const p of [0.401, 0.43, 0.47, 0.499]) {
+    const grip = toolContact('cell', p)
+    assert.equal(grip.weight, 1)
+    assert.equal(grip.y, grip.gripY * 0.54)
+    assert.equal(grip.z, 0)
+  }
+  const strike = toolContact('striker', 0.165)
+  const up = (0.66 - strike.gripY) * 0.72,
+    forward = 0.25 * 0.72
+  assert.ok(
+    Math.hypot(
+      strike.y + up * Math.cos(strike.pitch) - forward * Math.sin(strike.pitch),
+      strike.z + up * Math.sin(strike.pitch) + forward * Math.cos(strike.pitch),
+    ) < 0.004,
+  )
 })

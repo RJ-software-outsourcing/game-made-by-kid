@@ -13,11 +13,36 @@ export function inventory(packs, tray, { drop, remove, select }) {
     drag = null,
     ghost = null,
     suppressClick = false
+  function preview(target = -1) {
+    const size = selected === null ? 0 : gear[state.level.stock[selected]].size
+    for (const [bag, section] of [...packs.children].entries()) {
+      const well = section.querySelector('.well'),
+        used = spaceUsed(state, bag)
+      const show = size > 0 && (target < 0 || target === bag)
+      const shortage = Math.max(0, size + used - state.level.capacities[bag])
+      section.classList.toggle('selected', show)
+      well.classList.toggle('short', show && shortage > 0)
+      well.classList.toggle('hot', target === bag)
+      section.querySelector('.pack-top').textContent = show
+        ? shortage
+          ? shortage + ' SHORT'
+          : size === 1
+            ? '1 SLOT'
+            : size + ' SLOTS'
+        : state.phase === 'pack'
+          ? 'LOAD ↓'
+          : 'DRAW ↑'
+      for (const cell of well.querySelectorAll('.cell')) {
+        const slot = Number(cell.dataset.slot)
+        cell.classList.toggle('preview', show && !shortage && slot > used && slot <= used + size)
+      }
+    }
+  }
   function focusItem(id) {
     selected = id
     for (const button of tray.children)
       button.setAttribute('aria-pressed', String(Number(button.dataset.item) === id))
-    for (const section of packs.children) section.classList.toggle('selected', id !== null)
+    if (state) preview()
     if (id !== null) select(id)
   }
   function targetAt(x, y) {
@@ -30,7 +55,6 @@ export function inventory(packs, tray, { drop, remove, select }) {
     drag = null
     ghost?.remove()
     ghost = null
-    for (const el of packs.querySelectorAll('.hot')) el.classList.remove('hot')
     focusItem(null)
   }
   function deposit(bag) {
@@ -43,7 +67,7 @@ export function inventory(packs, tray, { drop, remove, select }) {
     if (!tile || tile.disabled || e.button > 0 || drag) return
     suppressClick = false
     focusItem(+tile.dataset.item)
-    drag = { id: e.pointerId, tile, x: e.clientX, y: e.clientY }
+    drag = { id: e.pointerId, tile, x: e.clientX, y: e.clientY, target: -1 }
     tile.setPointerCapture?.(e.pointerId)
   })
   window.addEventListener('pointermove', (e) => {
@@ -59,7 +83,10 @@ export function inventory(packs, tray, { drop, remove, select }) {
     ghost.style.left = e.clientX + 'px'
     ghost.style.top = e.clientY + 'px'
     const hot = targetAt(e.clientX, e.clientY)
-    packs.querySelectorAll('.well').forEach((el, i) => el.classList.toggle('hot', i === hot))
+    if (hot !== drag.target) {
+      drag.target = hot
+      preview(hot)
+    }
   })
   window.addEventListener('pointerup', (e) => {
     if (!drag || drag.id !== e.pointerId) return
@@ -71,7 +98,7 @@ export function inventory(packs, tray, { drop, remove, select }) {
     else deposit(bag)
   })
   window.addEventListener('pointercancel', (e) => {
-    if (drag?.id === e.pointerId) cancel()
+    if (drag && drag.id === e.pointerId) cancel()
   })
   window.addEventListener('blur', cancel)
   tray.addEventListener('click', (e) => {
@@ -135,7 +162,9 @@ export function inventory(packs, tray, { drop, remove, select }) {
           spaceUsed(state, b) +
           ' / ' +
           cap +
-          '</small></h2><span class="pack-top">LOAD ↓</span>'
+          '</small></h2><span class="pack-top">' +
+          (planning ? 'LOAD ↓' : 'DRAW ↑') +
+          '</span>'
         const well = document.createElement('div')
         well.className = 'well'
         well.style.setProperty('--cap', cap)
@@ -170,7 +199,11 @@ export function inventory(packs, tray, { drop, remove, select }) {
           block.prepend(art(kind))
           block.setAttribute(
             'aria-label',
-            g.name + ', ' + g.size + ' slots' + (top && planning ? '. Remove top tool' : ''),
+            g.name +
+              ', ' +
+              g.size +
+              (g.size === 1 ? ' slot' : ' slots') +
+              (top && planning ? '. Remove top tool' : ''),
           )
           well.append(block)
         }

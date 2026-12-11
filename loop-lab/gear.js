@@ -16,7 +16,7 @@ import {
 } from './model-kit.js'
 const ropeFiber = mat(0xb77536, 0.12, 0.76),
   ropeLight = mat(0xf2c27a, 0.12, 0.68)
-export function buildGear(kind) {
+export function buildGear(kind, looseHose = false) {
   const g = group()
   if (kind === 'rope') {
     // A wound braided line and forged snap hook.
@@ -136,18 +136,20 @@ export function buildGear(kind) {
     axle(g, -0.066, 0.674, 0.023, 0.069, 0.074, M.gun, 'z')
     axle(g, -0.066, 0.674, 0.068, 0.056, 0.016, M.ceramic, 'z')
     box(g, -0.057, 0.68, 0.08, 0.039, 0.007, 0.006, M.red).rotation.z = 0.56
-    tube(
-      g,
-      [
-        [-0.036, 0.7, -0.071],
-        [-0.15, 0.67, -0.09],
-        [-0.23, 0.48, -0.074],
-        [-0.22, 0.3, 0.074],
-      ],
-      0.027,
-      M.rubber,
-    )
-    rod(g, [-0.22, 0.32, 0.068], [-0.204, 0.199, 0.156], 0.026, M.dark, 0.054)
+    if (!looseHose) {
+      tube(
+        g,
+        [
+          [-0.036, 0.7, -0.071],
+          [-0.15, 0.67, -0.09],
+          [-0.23, 0.48, -0.074],
+          [-0.22, 0.3, 0.074],
+        ],
+        0.027,
+        M.rubber,
+      )
+      rod(g, [-0.22, 0.32, 0.068], [-0.204, 0.199, 0.156], 0.026, M.dark, 0.054)
+    }
     torus(g, 0.092, 0.693, 0.052, 0.039, 0.008, M.brass)
   }
   if (kind === 'cell') {

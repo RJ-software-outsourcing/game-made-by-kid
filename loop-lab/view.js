@@ -4,7 +4,7 @@ import { buildRobot } from './robot.js'
 import { buildCourse } from './course.js'
 import { gear, spaceUsed } from './rules.mjs'
 import { effects } from './effects.js'
-import { clamp, smooth, actionAt, boardRide } from './motion.mjs'
+import { clamp, smooth, actionAt, boardRide, toolContact, foamAim, pulse } from './motion.mjs'
 
 const ease = (dt, k) => 1 - Math.exp(-dt * k)
 const frameOffset = 16
@@ -199,7 +199,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     look = V(),
     eye = V(),
     right = V(),
-    up = V()
+    up = V(),
+    gripTarget = V()
   const layer = pinLayer(pins, leaders),
     stationPins = [],
     bounds = [],
@@ -484,6 +485,22 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       faultTime: fault,
       celebration: smooth(0, 0.46, celebration),
     })
+    const socket = stop ? course.sockets.get(stop.edge) : null
+    const contact = toolContact(id, p)
+    if (socket && contact?.weight) {
+      socket.localToWorld(gripTarget.set(0, contact.y, contact.z))
+      robot.reachArm(0, gripTarget, contact.weight)
+      robot.head.rotation.x += contact.weight * (id === 'cell' ? 0.14 : 0.22)
+      robot.head.rotation.y -= contact.weight * 0.23
+    }
+    if (id === 'foam') {
+      const aim = foamAim(p),
+        weight = pulse(0.025, 0.11, 0.5, 0.64, p)
+      robot.root.localToWorld(gripTarget.set(0.27 + aim.x * 0.26, 1.15 + aim.z * 0.075, 0.48))
+      robot.reachArm(1, gripTarget, weight)
+      robot.head.rotation.y += weight * aim.x * 0.35
+      robot.head.rotation.x += weight * 0.16
+    }
     footprint.visible = !['board', 'foam', 'jet'].includes(id)
     footprint.position.set(x, base + 0.012, z)
     packs.forEach((bag, i) => {
@@ -499,7 +516,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       distance,
       track,
       discardTime,
-      socket: stop ? course.sockets.get(stop.edge) : null,
+      socket,
+      contact,
       pixels: (ratio * height) / frustum,
       dropSite: course.dropSite,
     })

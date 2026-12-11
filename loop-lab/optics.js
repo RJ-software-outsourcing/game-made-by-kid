@@ -1,4 +1,5 @@
 // Local coordinates keep the water, wakes and flame turbulence attached to their machines.
+import { burnerPorts, quenchTime } from './motion.mjs'
 import { T, PI, mesh } from './model-kit.js'
 const noise = `
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -68,20 +69,67 @@ export function waterBath(parent, half) {
   const water = mesh(parent, g, mat, 0, waterLine, 0)
   water.castShadow = false
   water.userData.ownFx = true
-  return (t, z, strength, hit) => {
+  let previousProgress = 0
+  return (t, z, strength, hit, progress) => {
+    if (progress < previousProgress) for (const impact of uniforms.impacts.value) impact.set(-20, 0)
+    previousProgress = progress
     if (hit !== undefined) uniforms.impacts.value[hit].set(t, z)
     uniforms.clock.value = t
     uniforms.runner.value = z
     uniforms.wake.value = strength
   }
 }
+// A single annular light sheet renders both moving heads and their fading tails.
+export function junctionHalo(parent) {
+  const uniforms = {
+    clock: { value: 0 },
+    strength: { value: 1 },
+    tone: { value: new T.Color(0x25afa9) },
+  }
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms,
+    vertexShader: `varying vec2 disc;
+      void main(){disc=(uv-.5)*4.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 disc; uniform float clock,strength;uniform vec3 tone;
+      void main(){
+        float radius=length(disc);
+        float angle=atan(disc.y,disc.x);
+        float along=mod(clock*2.45-angle,3.14159265);
+        float head=exp(-along*along*28.);
+        float tail=exp(-along*1.7);
+        float d=abs(radius-1.62);
+        float tight=1.-smoothstep(.025,.048,d);
+        float soft=exp(-d*d*88.);
+        float a=strength*(.16*soft+tail*(.75*tight+.48*soft));
+        if(a<.012) discard;
+        vec3 c=mix(tone,vec3(.87,1.,.96),head*.85*tight);
+        gl_FragColor=vec4(c,clamp(a,0.,.97));
+        #include <colorspace_fragment>
+      }`,
+  })
+  const surface = mesh(parent, new T.PlaneGeometry(4, 4), material)
+  surface.rotation.x = -PI / 2
+  surface.castShadow = surface.receiveShadow = false
+  surface.renderOrder = 2
+  surface.userData.ownFx = true
+  return (t, occupied, color) => {
+    uniforms.clock.value = t
+    uniforms.tone.value.copy(color)
+    uniforms.strength.value = occupied ? 0 : 1
+    surface.visible = !occupied
+  }
+}
+
 // Crossed sheets share a turbulent density field. Alpha shading keeps the flame readable in the white studio.
 export function flameBank(parent, emitters, exhaust = false) {
   const pos = [],
     uv = [],
     seed = [],
+    deadline = [],
     idx = []
-  emitters.forEach(({ x, y, z, width, height }, i) => {
+  emitters.forEach(({ x, y, z, width, height, quench = 2 }, i) => {
     for (let j = 0; j < 3; j++) {
       const a = (j * PI) / 3 + i * 0.73,
         dx = Math.cos(a) * width,
@@ -96,6 +144,7 @@ export function flameBank(parent, emitters, exhaust = false) {
         pos.push(x + (u * 2 - 1) * dx, y + v * height, z + (u * 2 - 1) * dz)
         uv.push(u, v)
         seed.push(i * 5.124 + j * 0.36)
+        deadline.push(quench)
       }
       idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3)
     }
@@ -103,21 +152,27 @@ export function flameBank(parent, emitters, exhaust = false) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('aQuench', new T.Float32BufferAttribute(deadline, 1))
   g.setAttribute('aSeed', new T.Float32BufferAttribute(seed, 1))
   g.setIndex(idx)
-  const uniforms = { clock: { value: 0 }, strength: { value: 1 }, jet: { value: +exhaust } }
+  const uniforms = {
+    clock: { value: 0 },
+    strength: { value: 1 },
+    work: { value: 0 },
+    jet: { value: +exhaust },
+  }
   const material = new T.ShaderMaterial({
     uniforms,
     side: T.DoubleSide,
     transparent: true,
     depthWrite: false,
     vertexShader: `
- attribute float aSeed;varying float s;varying vec2 st;void main(){st=uv;s=aSeed;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ attribute float aSeed,aQuench; uniform float work;varying float s,burn;varying vec2 st;void main(){st=uv;s=aSeed;burn=1.-smoothstep(aQuench-.018,aQuench+.062,work);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:
-      `uniform float clock,strength,jet;varying float s;varying vec2 st;` +
+      `uniform float clock,strength,jet;varying float s,burn;varying vec2 st;` +
       noise +
       `
- void main(){float y=st.y/max(.01,strength),x=st.x*2.-1.;float n=fbm(vec2(x*2.6+s,y*4.5-clock*3.6));float n2=fbm(vec2(x*4.1+s*2.,y*9.-clock*5.3));
+ void main(){if(burn<.02)discard;float y=st.y/max(.01,strength*burn),x=st.x*2.-1.;float n=fbm(vec2(x*2.6+s,y*4.5-clock*3.6));float n2=fbm(vec2(x*4.1+s*2.,y*9.-clock*5.3));
  float bend=(n-.50)*(.23+.7*y);float radius=mix(.79,.05,y)+.36*(n2-.50);
  float d=1.-abs(x+bend)/max(.012,radius)-.30*y;
  float a=smoothstep(-.14,.32,d)*smoothstep(0.,.055,st.y)*(1.-smoothstep(.68+.20*n,1.,y))*.84;
@@ -132,15 +187,140 @@ export function flameBank(parent, emitters, exhaust = false) {
   flame.castShadow = flame.receiveShadow = false
   flame.renderOrder = 3
   flame.userData.ownFx = true
-  return (t, intensity) => {
+  return (t, intensity, progress = 0) => {
+    uniforms.work.value = progress
     flame.visible = intensity > 0.015
     uniforms.clock.value = t
     uniforms.strength.value = intensity
   }
 }
 
+// The liquid column connects the hose to its moving impact point even between individual droplets.
+export function foamStream(scene) {
+  const g = new T.CylinderGeometry(1, 1, 1, 12, 12, true),
+    yAxis = new T.Vector3(0, 1, 0),
+    direction = new T.Vector3()
+  const uniforms = { clock: { value: 0 }, pressure: { value: 0 }, distance: { value: 1 } }
+  const mat = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    vertexShader: `uniform float clock,pressure,distance;varying vec2 st;
+      void main(){
+        float k=position.y+.5;
+        float bulge=.8+.2*sin(18.*k-clock*16.+position.z*2.);
+        float r=(.022+.115*pow(k,1.4))*bulge*pressure;
+        vec3 q=vec3(position.x*r,k*distance,position.z*r);
+        q.x+=.025*k*sin(clock*12.+10.*k);q.z+=.018*k*cos(clock*10.+11.*k);
+        vec4 w=modelMatrix*vec4(q,1.);w.y+=.032*4.*k*(1.-k);
+        st=vec2(uv.x,k);gl_Position=projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader:
+      `uniform float clock,pressure;varying vec2 st;` +
+      noise +
+      `
+      void main(){
+        float n=fbm(vec2(st.x*8.,st.y*9.-clock*6.));
+        float a=pressure*(1.-.48*st.y)*(.21+.60*smoothstep(.19,.79,n));
+        vec3 c=mix(vec3(.53,.75,.72),vec3(.99,1.,.93),.25+.72*n);
+        gl_FragColor=vec4(c,a);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const jet = mesh(scene, g, mat)
+  jet.visible = jet.castShadow = jet.receiveShadow = false
+  jet.frustumCulled = false
+  jet.renderOrder = 3
+  return (strength, from, to, t, front = 1) => {
+    jet.visible = strength > 0.001
+    if (!jet.visible) return
+    direction.subVectors(to, from)
+    uniforms.distance.value = direction.length() * front
+    uniforms.clock.value = t
+    uniforms.pressure.value = strength
+    jet.quaternion.setFromUnitVectors(yAxis, direction.normalize())
+    jet.position.copy(from)
+  }
+}
+
+export function chargeDisplay(parent) {
+  const uniforms = { progress: { value: 0 } }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    side: T.DoubleSide,
+    vertexShader: `varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `uniform float progress;varying vec2 st;
+      void main(){float slot=floor(st.x*5.);
+        vec2 q=abs(vec2(fract(st.x*5.)-.5,st.y-.5));float inset=1.-smoothstep(.35,.45,max(q.x,q.y));
+        float level=smoothstep(.384+slot*.024,.401+slot*.024,progress);
+        float pulse=1.-smoothstep(0.,.12,abs(progress-(.405+slot*.024)));
+        vec3 off=vec3(.08,.135,.125);
+        vec3 on=mix(vec3(.055,.64,.39),vec3(.65,1.,.84),pulse*.75);
+        gl_FragColor=vec4(mix(vec3(.035,.053,.05),mix(off,on,level),inset),1.);
+        #include <colorspace_fragment>
+      }`,
+  })
+  for (const sign of [-1, 1]) {
+    const panel = mesh(parent, new T.PlaneGeometry(1.32, 0.096), material, 0, 2.8, sign * 0.25)
+    panel.rotation.y = sign < 0 ? PI : 0
+    panel.castShadow = false
+    panel.userData.ownGeometry = true
+    if (sign === 1) panel.userData.ownFx = true
+  }
+  return (p) => {
+    uniforms.progress.value = p
+  }
+}
+
+export function burnerBed(parent, half) {
+  const uniforms = {
+    clock: { value: 0 },
+    progress: { value: 0 },
+    ports: { value: burnerPorts.map((port, i) => new T.Vector3(port.x, port.z, quenchTime(i))) },
+  }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `varying vec2 surface;void main(){surface=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:
+      `varying vec2 surface;uniform vec3 ports[9];uniform float clock,progress;` +
+      noise +
+      `
+    void main(){
+      float heat=0.,wet=0.,foam=0.;
+      float grain=noise2(surface*13.)+.4*noise2(surface*31.);
+      for(int i=0;i<9;i++){
+        vec2 q=surface-ports[i].xy;
+        float d=length(q*vec2(1.,.93));
+        float cooled=smoothstep(ports[i].z-.018,ports[i].z+.062,progress);
+        heat+=exp(-11.*d*d)*(1.-cooled)*(.80+.20*sin(clock*10.+float(i)*2.));
+        float rim=(.31+.11*grain)*sqrt(cooled);
+        wet=max(wet,cooled*(1.-smoothstep(rim,rim+.065,d)));
+        foam=max(foam,cooled*(1.-smoothstep(rim-.035,rim+.012,d)));
+      }
+      float bubbles=noise2(surface*68.);
+      vec3 suds=mix(vec3(.64,.78,.73),vec3(.99,1.,.94),smoothstep(.16,.86,bubbles*.55+grain*.45));
+      vec3 c=mix(vec3(1.,.26,.028),vec3(.25,.34,.31),wet);
+      c=mix(c,suds,foam);
+      float alpha=max(min(.62,heat*.56),max(.64*wet,.96*foam));
+      if(alpha<.018)discard;gl_FragColor=vec4(c,alpha);
+      #include <colorspace_fragment>
+    }`,
+  })
+  const layer = mesh(parent, new T.PlaneGeometry(1.99, 2 * half), material, 0, 0.05, 0)
+  layer.rotation.x = -PI / 2
+  layer.castShadow = false
+  layer.userData.ownFx = true
+  return (t, p) => {
+    uniforms.clock.value = t
+    uniforms.progress.value = p
+  }
+}
+
 // A braided line goes slack in flight, pulls straight under load and coils back towards the glove.
-export function grappleLine(scene) {
+export function flexibleLine(scene, hose = false) {
   const rings = 24,
     sides = 7,
     verts = new Float32Array((rings + 1) * sides * 3),
@@ -149,7 +329,8 @@ export function grappleLine(scene) {
   for (let i = 0; i <= rings; i++)
     for (let j = 0; j < sides; j++) {
       const dark = (i + j) % 4 === 0
-      cols.push(dark ? 0.16 : 0.61, dark ? 0.09 : 0.37, dark ? 0.045 : 0.14)
+      if (hose) cols.push(dark ? 0.033 : 0.062, dark ? 0.039 : 0.07, dark ? 0.042 : 0.071)
+      else cols.push(dark ? 0.16 : 0.61, dark ? 0.09 : 0.37, dark ? 0.045 : 0.14)
       if (i < rings) {
         const a = i * sides + j,
           b = i * sides + ((j + 1) % sides)

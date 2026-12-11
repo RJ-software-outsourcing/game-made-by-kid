@@ -389,6 +389,15 @@ header {
 .pack-unit.selected .well {
   border-color: var(--accent);
 }
+.well .cell.preview {
+  background: var(--wash);
+  border: 1px dashed var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.pack-unit.selected .well.short {
+  border-color: #ad563d;
+  box-shadow: inset 0 0 0 1px #ad563d;
+}
 .well .packed.top:hover {
   filter: brightness(0.96);
 }
