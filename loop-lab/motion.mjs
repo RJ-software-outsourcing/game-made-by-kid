@@ -61,10 +61,11 @@ const travelKeys = {
   ],
   board: [
     [0, 0],
-    [0.2, 0.09],
-    [0.33, 0.21],
-    [0.75, 0.79],
-    [0.87, 0.91],
+    [0.13, 0.025],
+    [0.22, 0.12],
+    [0.35, 0.295],
+    [0.7, 0.705],
+    [0.86, 0.9],
     [1, 1],
   ],
   foam: [
@@ -125,7 +126,10 @@ export function actionAt(kind, p) {
     lift = curve(climb, p)
     crouch = 0.53 * pulse(0.05, 0.19, 0.23, 0.37, p) + 0.81 * pulse(0.8, 0.9, 0.92, 1, p)
   } else if (kind === 'board') {
-    lift = 0.17 * pulse(0.12, 0.23, 0.25, 0.36, p) + 0.14 * pulse(0.75, 0.84, 0.86, 0.96, p)
+    lift =
+      0.055 * pulse(0.19, 0.34, 0.73, 0.9, p) +
+      0.47 * pulse(0.105, 0.217, 0.23, 0.35, p) +
+      0.43 * pulse(0.7, 0.8, 0.82, 0.93, p)
     crouch = 0.58 * w
   } else if (kind === 'boots') crouch = 0.49 * w
   else crouch = 0.42 * pulse(0.015, 0.18, 0.43, 0.63, p)
@@ -140,4 +144,11 @@ export function legAngles(z, ankleY, hipY) {
   const hip = -Math.atan2(z, dy) - Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
   const knee = Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))
   return { hip, knee }
+}
+
+// The hull stays inside the basin, including its rounded nose. The rider hops each jetty independently.
+export function boardRide(d, center, half, p) {
+  const z = clamp(d - center, -half + 0.68, half - 0.68),
+    wet = smooth(0.15, 0.27, p) * (1 - smooth(0.83, 0.97, p))
+  return { z, wet, roll: 0.038 * Math.sin(p * 11) * wet, heave: 0.013 * Math.sin(p * 16) * wet }
 }

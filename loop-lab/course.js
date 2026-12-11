@@ -17,7 +17,8 @@ import {
 } from './model-kit.js'
 import { buildGear } from './gear.js'
 import { makeTrack, deckY } from './track.mjs'
-import { bagName } from './rules.mjs'
+import { waterBath, flameBank } from './optics.js'
+import { smooth } from './motion.mjs'
 const edge = mat(0xe2dfd3, 0.45, 0.4),
   base = mat(0xd1cdbf, 0.43, 0.42)
 const graphite = mat(0x383c3a, 0.58, 0.41)
@@ -49,11 +50,8 @@ function treadMaterial() {
   return mat(0xaeb1aa, 0.13, 0.84, { map, bumpMap: map, bumpScale: 0.012 })
 }
 const surface = treadMaterial()
-const aqua = mat(0x4fbcc3, 0.52, 0.19),
-  whitewater = mat(0x9ee1df, 0.3, 0.24)
-const hot = mat(0xff7740, 0.08, 0.34, { emissive: 0xff521e, emissiveIntensity: 0.6 }),
-  yellow = mat(0xffce68, 0.04, 0.44, { emissive: 0xffa134, emissiveIntensity: 0.7 })
 const alternateTread = mat(0x788988, 0.13, 0.77, { map: surface.map })
+const whiteFoam = mat(0xd1dfd6, 0.05, 0.62)
 const arrowPaint = mat(0xf29432, 0.16, 0.52)
 function buildRoadKit(track, passive = false) {
   const { point, heightAt } = track
@@ -83,7 +81,7 @@ function buildRoadKit(track, passive = false) {
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.setIndex(idx)
     g.computeVertexNormals()
-    mesh(p, g, material)
+    return mesh(p, g, material)
   }
   function frame(p, d, tilt = false) {
     const [x, z, dx, dz] = point(d)
@@ -94,22 +92,42 @@ function buildRoadKit(track, passive = false) {
     return g
   }
 
-  function arrow(p, d) {
-    const g = frame(p, d, true)
-    for (const step of [-0.1, 0.12])
+  const ray = new T.Raycaster(),
+    down = V(0, -1, 0)
+  function onDeck(top, d, w) {
+    const [x, z, dx, dz] = point(d)
+    ray.set(V(x - dz * w, 4, z + dx * w), down)
+    return ray.intersectObject(top, false)[0]
+  }
+  function paintArrow(p, top, center) {
+    const pos = [],
+      idx = []
+    for (const step of [-0.13, 0.13])
       for (const side of [-1, 1]) {
-        const bar = box(
-          g,
-          side * 0.088,
-          0.016,
-          step,
-          0.095,
-          0.014,
-          0.265,
-          passive ? M.teal : arrowPaint,
-        )
-        bar.rotation.y = -side * 0.86
+        for (let k = 0; k < 4; k++) {
+          const u = k / 4,
+            v = (k + 1) / 4,
+            base = pos.length / 3
+          const hits = [
+            [u, -0.038],
+            [u, 0.038],
+            [v, -0.038],
+            [v, 0.038],
+          ].map(([t, off]) =>
+            onDeck(top, center + step + 0.1 - 0.2 * t + off, side * (0.008 + 0.18 * t)),
+          )
+          if (hits.some((h) => !h)) continue
+          for (const h of hits) pos.push(h.point.x, h.point.y + 0.0025, h.point.z)
+          if (side > 0) idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3)
+          else idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2)
+        }
       }
+    if (!idx.length) return
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    g.setIndex(idx)
+    g.computeVertexNormals()
+    mesh(p, g, passive ? M.teal : arrowPaint).castShadow = false
   }
   function foot(p, d) {
     const o = frame(p, d),
@@ -129,7 +147,7 @@ function buildRoadKit(track, passive = false) {
     for (let i = 0; i < count; i++) {
       const s = start + ((end - start) * i) / count + 0.01,
         e = start + ((end - start) * (i + 1)) / count - 0.01
-      strip(p, s, e, -0.875, 0.875, 0, 0, passive ? alternateTread : surface)
+      const top = strip(p, s, e, -0.875, 0.875, 0, 0, passive ? alternateTread : surface)
       for (const side of [-1, 1]) {
         // Bevelled ivory shoulders wrap over graphite undercuts on each modular section.
         const profile = [
@@ -151,11 +169,16 @@ function buildRoadKit(track, passive = false) {
           strip(p, s, e, side * w0, side * w1, y0, y1, k > 4 ? graphite : k === 4 ? base : edge)
         }
       }
+      if (i % 2 === 0 && e - s > 0.6) paintArrow(p, top, (s + e) / 2)
       const f = frame(p, (s + e) / 2, true)
       for (const side of [-1, 1]) {
         for (const offset of [-0.35, 0.35]) {
-          const bolt = cyl(f, side * 0.813, 0.007, (e - s) * offset, 0.035, 0.035, 0.016, M.gun, 12)
-          cyl(f, bolt.position.x, 0.018, bolt.position.z, 0.014, 0.014, 0.003, M.rubber, 6)
+          const hit = onDeck(top, (s + e) / 2 + (e - s) * offset, side * 0.813)
+          if (!hit) continue
+          const mount = group(p, hit.point.x, hit.point.y, hit.point.z)
+          mount.quaternion.setFromUnitVectors(V(0, 1, 0), hit.face.normal)
+          cyl(mount, 0, 0.002, 0, 0.035, 0.035, 0.012, M.gun, 12)
+          cyl(mount, 0, 0.0085, 0, 0.014, 0.014, 0.002, M.rubber, 6)
         }
         const body = box(f, side * 1.108, -0.194, 0, 0.054, 0.108, Math.min(0.61, (e - s) * 0.5), M.gun)
         if (i % 3 === 0) box(f, side * 1.138, -0.184, 0, 0.015, 0.05, body.scale.z * 0.65, M.gold)
@@ -167,7 +190,6 @@ function buildRoadKit(track, passive = false) {
       plate(cap, 0, -0.218, 0, 2.17, 0.42, 0.055, 0.024, base, 0.007)
       box(cap, 0, -0.264, 0, 1.64, 0.17, 0.061, graphite)
     }
-    for (let d = start + 0.72; d < end - 0.25; d += 3.2) arrow(p, d)
   }
   return { frame, road, foot }
 }
@@ -176,53 +198,14 @@ function hazardStripe(g, z) {
   for (let j = -4; j <= 4; j++)
     box(g, j * 0.216, 0.03, z, 0.11, 0.009, 0.132, M.gold).rotation.y = -0.39
 }
-function fireShape() {
-  const v = [],
-    idx = [],
-    ring = 10,
-    levels = [
-      [0, 0.17, 0],
-      [0.16, 0.23, 0],
-      [0.4, 0.17, 0.06],
-      [0.63, 0.096, 0.01],
-      [0.92, 0.008, -0.08],
-    ]
-  levels.forEach(([y, r, x], j) => {
-    for (let i = 0; i < ring; i++) {
-      const a = (i * 2 * PI) / ring
-      v.push(x + Math.cos(a) * r, y, Math.sin(a) * r * 0.83)
-      if (j) {
-        const k = (j - 1) * ring + i,
-          l = (j - 1) * ring + ((i + 1) % ring)
-        idx.push(k, k + ring, l, l, k + ring, l + ring)
-      }
-    }
-  })
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(v, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
-const flameGeometry = fireShape()
 function buildStation(fixed, moving, kit, stop, level) {
   const { kind, center, half: h } = stop,
     f = kit.frame(fixed, center),
     anim = kit.frame(moving, center)
-  const flames = [],
-    waves = [],
-    fans = [],
+  const fans = [],
     tiles = []
-  let door, beacon, socket, dockedCell
+  let door, beacon, socket, dockedCell, water, fire, heat, residue
   for (const side of [-1, 1]) hazardStripe(f, side * (h + 0.075))
-  if (level.capacities.length > 1) {
-    const sign = group(f, -1.21, 0.27, -h + 0.13)
-    cyl(sign, 0, -0.12, 0, 0.038, 0.055, 0.3, M.gun)
-    plate(sign, 0, 0.12, 0, 0.35, 0.31, 0.115, 0.045, stop.bag ? M.teal : M.orange)
-    for (const face of [-1, 1])
-      print(sign, bagName(stop.bag), 0, 0.126, face * 0.061, 0.24, 0.23, '#17252a').rotation.y =
-        face === 1 ? 0 : PI
-  }
   if (kind === 'rope') {
     box(f, 0, -0.13, 0, 2.02, 0.25, 2 * h, surface)
     for (const s of [-1, 1]) {
@@ -257,7 +240,7 @@ function buildStation(fixed, moving, kit, stop, level) {
   }
   if (kind === 'board') {
     plate(f, 0, -0.224, 0, 2.1, 0.1, 2 * h + 0.045, 0.15, M.teal)
-    plate(f, 0, -0.131, 0, 2.02, 0.079, 2 * h, 0.13, aqua)
+    water = waterBath(anim, h)
     for (const s of [-1, 1]) {
       plate(f, s * 1.051, -0.098, 0, 0.137, 0.31, 2 * h, 0.045, base)
       for (const z of [-h + 0.16, h - 0.16]) {
@@ -265,31 +248,37 @@ function buildStation(fixed, moving, kit, stop, level) {
         box(f, s * 1.061, 0.16, z, 0.104, 0.022, 0.116, M.gold)
       }
     }
-    for (let j = 0; j < 10; j++) {
-      const x = Math.sin(j * 34) * 0.56,
-        z = -1.38 + (j + 0.2) * 0.271
-      const w = oval(anim, x, -0.083, z, 0.22 + (j % 4) * 0.041, 0.006, 0.016, whitewater)
-      waves.push(w)
-    }
   }
   if (kind === 'foam') {
     box(f, 0, -0.124, 0, 2.02, 0.24, 2 * h, M.joint)
     for (let j = 0; j < 13; j++)
       box(f, 0, 0, -h + 0.09 + (j * (2 * h - 0.16)) / 12, 1.96, 0.073, 0.076, M.gun)
     for (const s of [-1, 1]) box(f, s * 1.012, 0.038, 0, 0.093, 0.095, 2 * h, M.brass)
-    const flameGroup = group(anim)
-    for (let j = 0; j < 15; j++) {
-      const x = Math.sin(j * 12.92) * 0.77,
-        z = Math.cos(j * 4.54) * 0.67,
-        sy = 0.56 + (j % 5) * 0.12
-      const flame = mesh(flameGroup, flameGeometry, hot, x, 0.055, z)
-      flame.scale.set(1, sy, 1)
-      flame.castShadow = false
-      const core = mesh(flameGroup, flameGeometry, yellow, x, 0.047, z + 0.056)
-      core.scale.set(0.68, sy * 0.59, 0.65)
-      core.castShadow = false
-      flames.push({ flame, core, sy, i: j })
+    const burners = []
+    for (const x of [-0.57, 0, 0.57])
+      for (const z of [-0.6, 0.04, 0.67]) {
+        torus(f, x, 0.045, z, 0.135, 0.024, M.brass, 'y')
+        burners.push({ x, y: 0.047, z, width: 0.27, height: 1.05 + 0.19 * Math.cos(x * 9 + z * 4) })
+      }
+    fire = flameBank(anim, burners)
+    const glow = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { heat: { value: 1 } },
+      vertexShader: `varying vec2 uv0;void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 uv0;uniform float heat;void main(){float d=length((uv0-.5)*2.);gl_FragColor=vec4(1.,.30,.035,(1.-smoothstep(.17,1.,d))*.46*heat);}`,
+    })
+    heat = mesh(anim, new T.PlaneGeometry(1.98, 2 * h), glow, 0, 0.047, 0)
+    heat.rotation.x = -PI / 2
+    heat.castShadow = false
+    heat.userData.ownFx = true
+    residue = group(anim)
+    for (let i = 0; i < 19; i++) {
+      const x = Math.sin(i * 18.32) * 0.8,
+        z = Math.cos(i * 3.3) * 0.81
+      oval(residue, x, 0.053, z, 0.1 + (i % 4) * 0.043, 0.012, 0.09 + ((i * 7) % 5) * 0.034, whiteFoam)
     }
+    bake(residue)
   }
   if (kind === 'cell') {
     plate(f, 0, -0.15, 0, 2.1, 0.3, 2 * h, 0.08, base)
@@ -375,7 +364,7 @@ function buildStation(fixed, moving, kit, stop, level) {
     box(door, -0.94, 0, 0, 1.88, 0.14, 0.13, M.gold)
     for (const sign of [-1, 1]) plate(f, sign * 0.98, 0.38, h - 0.1, 0.19, 0.78, 0.27, 0.045, M.gun)
   }
-  function animate(t, p) {
+  function animate(t, p, wake) {
     const active = p > 0
     const open = T.MathUtils.smoothstep(
       p,
@@ -383,7 +372,7 @@ function buildStation(fixed, moving, kit, stop, level) {
       kind === 'striker' ? 0.7 : 0.55,
     )
     if (kind === 'cell') {
-      dockedCell.visible = p >= 0.4
+      dockedCell.visible = p >= 0.4 && p < 0.5
       door.position.y = 2.67 * open
       door.scale.y = 1 - 0.965 * open
     }
@@ -395,46 +384,46 @@ function buildStation(fixed, moving, kit, stop, level) {
     for (const fan of fans) fan.rotation.x = t * 9.2
     for (const [i, tile] of tiles.entries())
       tile.rotation.x = 1.17 * T.MathUtils.smoothstep(p, 0.16 + i * 0.045, 0.27 + i * 0.045)
-    const fire = 1 - T.MathUtils.smoothstep(p, 0.16, 0.53)
-    for (const { flame, core, sy, i } of flames) {
-      flame.scale.y = sy * (0.83 + 0.18 * Math.sin(t * 6.4 + i * 1.7)) * fire
-      core.scale.y = flame.scale.y * 0.63
-      flame.rotation.z = 0.14 * Math.sin(t * 4 + i)
-      flame.visible = core.visible = fire > 0.012
+    if (fire) {
+      const burn = 1 - smooth(0.16, 0.54, p)
+      fire(t, burn)
+      heat.material.uniforms.heat.value = burn * (0.85 + 0.15 * Math.sin(t * 13))
+      residue.visible = p > 0.15
+      residue.scale.setScalar(Math.max(0.001, smooth(0.15, 0.54, p)))
+      residue.position.y = 0.054 * (1 - residue.scale.y)
     }
-    waves.forEach((w, i) => {
-      w.scale.x = 0.19 + 0.09 * Math.sin(t * 2 + i)
-      w.position.x = Math.sin(i * 34) * 0.56 + 0.1 * Math.sin(t + i)
-    })
+    if (water) water(t, wake?.z ?? -20, wake?.strength ?? 0)
   }
   return { animate, socket }
 }
-export function buildCourse(scene, level, choice = 0) {
+export function buildCourse(scene, level) {
   const root = group(scene),
     fixed = group(root),
     moving = group(root)
-  const track = makeTrack(level, choice),
+  const tracks = level.branches ? [makeTrack(level, 0), makeTrack(level, 1)] : [makeTrack(level)],
+    track = tracks[0],
     kit = buildRoadKit(track),
     updates = [],
-    sockets = []
-  function lay(roadKit, from, to, stops, live) {
+    sockets = new Map(),
+    junctions = []
+  function lay(roadKit, from, to, stops) {
     let last = from
-    for (const [i, stop] of stops.entries()) {
+    for (const stop of stops) {
       roadKit.road(fixed, last, stop.center - stop.half)
       const { animate, socket } = buildStation(fixed, moving, roadKit, stop, level)
-      if (live && socket) sockets[i] = socket
-      updates.push({ animate, index: live ? i : -1 })
+      if (socket) sockets.set(stop.edge, socket)
+      updates.push({ animate, edge: stop.edge })
       last = stop.center + stop.half
     }
     roadKit.road(fixed, last, to)
   }
   if (level.branches) {
-    const alt = makeTrack(level, 1 - choice),
+    const alt = tracks[1],
       altKit = buildRoadKit(alt, true)
-    const branchStops = alt.stations.filter((s) => level.branches[1 - choice].via.includes(s.edge))
-    lay(altKit, alt.atNode.fork + 0.2, alt.atNode.merge - 0.2, branchStops, false)
+    const branchStops = alt.stations.filter((s) => level.branches[1].via.includes(s.edge))
+    lay(altKit, alt.atNode.fork + 0.2, alt.atNode.merge - 0.2, branchStops)
   }
-  lay(kit, 0, track.length, track.stations, true)
+  lay(kit, 0, track.length, track.stations)
   if (level.branches) {
     for (const key of ['fork', 'merge']) {
       const [x, z] = level.nodes[key],
@@ -447,11 +436,23 @@ export function buildCourse(scene, level, choice = 0) {
         const a = (k * PI) / 6
         cyl(j, Math.cos(a) * 1.37, 0.614, Math.sin(a) * 1.37, 0.042, 0.042, 0.011, M.gun, 8)
       }
-      const [, , dx, dz] = track.point(track.atNode[key] + 1.42),
-        indicator = group(j, 0, 0.646, 0)
-      indicator.rotation.y = Math.atan2(dx, dz)
+      const dial = group(moving, x, 0.646, z)
+      const leds = new T.MeshBasicMaterial({ color: 0x46b6ae })
+      const ring = mesh(dial, new T.TorusGeometry(1.4, 0.035, 8, 80), leds)
+      ring.rotation.x = -PI / 2
+      ring.castShadow = false
+      ring.userData.ownFx = true
+      const sweep = group(dial)
+      for (let n = 0; n < 12; n++) {
+        const arc = mesh(sweep, new T.TorusGeometry(1.46, 0.012 + 0.002 * n, 6, 8, 0.078), M.light)
+        arc.rotation.set(-PI / 2, 0, n * 0.085)
+        arc.castShadow = false
+        arc.userData.ownGeometry = true
+      }
+      const pointer = group(dial, 0, 0.016, 0)
       for (const side of [-1, 1])
-        box(indicator, side * 0.154, 0, 0.04, 0.106, 0.012, 0.43, arrowPaint).rotation.y = -side * 0.8
+        box(pointer, side * 0.154, 0, 0.04, 0.106, 0.012, 0.43, arrowPaint).rotation.y = -side * 0.8
+      junctions.push({ key, sweep, leds, pointer })
     }
   }
   for (const u of [0.24, 0.51, 0.77])
@@ -474,41 +475,88 @@ export function buildCourse(scene, level, choice = 0) {
     plate(start, s * 1.105, 0.264, 0, 0.16, 0.058, 0.27, 0.035, M.orange)
   }
   print(start, 'START', 0, 0.016, -0.36, 0.68, 0.18, '#deded6', null, true)
-  const assets = new Map()
-  const items = level.stock.map((kind, i) => {
-    if (!assets.has(kind)) assets.set(kind, buildGear(kind))
-    const item = assets.get(kind).clone(),
-      [x, z] = level.pads[i]
-    moving.add(item)
-    item.scale.setScalar(1.59)
-    item.position.set(x, 0.035, z)
-    item.rotation.y = -0.35 + (i % 3) * 0.28
-    return { id: i, kind, item, home: item.position.clone(), baseScale: 1.59 }
-  })
   bake(fixed)
+  const signs = [],
+    seen = new Set()
+  for (const [route, t] of tracks.entries())
+    for (const [index, stop] of t.stations.entries()) {
+      if (seen.has(stop.edge)) continue
+      seen.add(stop.edge)
+      signs.push({
+        route,
+        index,
+        stop,
+        track: t,
+        branch: level.branches?.[route].via.includes(stop.edge) ?? false,
+      })
+    }
+  const occupied = []
+  for (const route of tracks)
+    for (let d = 0; d < route.length; d += 0.4) occupied.push(route.point(d).slice(0, 2))
+  function dropSite(d, route, radius) {
+    const [x, z, dx, dz] = route.point(d)
+    let best,
+      clearance = -1
+    for (const side of [-1, 1])
+      for (const offset of [2.14, 2.62, 3.12, 3.6])
+        for (const ahead of [0.3, -0.45, 0.85]) {
+          const px = x + side * dz * offset + dx * ahead,
+            pz = z - side * dx * offset + dz * ahead
+          let nearest = Infinity
+          for (const [rx, rz] of occupied) nearest = Math.min(nearest, (rx - px) ** 2 + (rz - pz) ** 2)
+          if (nearest > (1.28 + radius) ** 2) return V(px, 0, pz)
+          if (nearest > clearance) {
+            best = V(px, 0, pz)
+            clearance = nearest
+          }
+        }
+    return best
+  }
   return {
     root,
-    track,
-    items,
+    tracks,
+    signs,
     sockets,
-    update(t, state, p) {
-      for (const { animate, index } of updates)
-        animate(
-          t,
-          index < 0
+    dropSite,
+    update(t, state, p, wake, distance) {
+      const active = tracks[state.choice ?? 0],
+        stops = active.stations
+      for (const { animate, edge } of updates) {
+        const i = stops.findIndex((s) => s.edge === edge)
+        const progress =
+          i < 0
             ? 0
-            : state.station > index
+            : i < state.station
               ? 1
-              : state.station === index && state.phase === 'cross'
-                ? p
-                : 0,
+              : i === state.station
+                ? state.phase === 'cross'
+                  ? p
+                  : state.phase === 'discard'
+                    ? 1
+                    : 0
+                : 0
+        animate(t, progress, i === state.station ? wake : null)
+      }
+      for (const { key, sweep, leds, pointer } of junctions) {
+        const at = active.atNode[key],
+          on = Math.abs(distance - at) < 1.25
+        sweep.rotation.y = -t * 1.85
+        sweep.visible = !on
+        const confirmed = state.choice !== null && (key === 'fork' || distance >= at - 1.25)
+        leds.color.setHex(
+          confirmed ? (state.routeReady ? 0x30ce75 : 0xe4954b) : on ? 0xf5c766 : 0x40b8b0,
         )
+        pointer.visible = confirmed || (key === 'merge' && on)
+        const [, , dx, dz] = active.point(at + 1.1)
+        pointer.rotation.y = Math.atan2(dx, dz)
+      }
     },
     dispose() {
       scene.remove(root)
       const batches = new Set()
       root.traverse((o) => {
-        if (o.userData.rigidBatch) batches.add(o.geometry)
+        if (o.userData.rigidBatch || o.userData.ownGeometry || o.userData.ownFx) batches.add(o.geometry)
+        if (o.userData.ownFx) o.material.dispose()
       })
       for (const g of batches) g.dispose()
     },

@@ -10,23 +10,24 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="game" aria-label="Loop Lab">
-  <div id="world" aria-label="Interactive 3D field"></div>
-  <svg id="leaders" aria-hidden="true"></svg><div id="pins"></div>
-  <header><div class="identity"><img src="art/mark.svg" alt=""><strong>Loop Lab</strong></div>
-    <div class="controls"><button id="camera" title="Follow KIP" aria-label="Follow KIP"></button><button id="sound" title="Enable sound" aria-label="Enable sound"></button><button id="help" title="Field guide" aria-label="Field guide"></button></div>
+<main id="game" class="pack" aria-label="Loop Lab">
+  <header>
+    <div class="identity"><img src="art/mark.svg" alt=""><strong>Loop Lab</strong></div>
+    <button id="choose" aria-label="Choose course" aria-haspopup="dialog"><span id="number">01 / 05</span><strong id="title">First Flight</strong><span data-icon="chevron"></span></button>
+    <div class="controls"><button id="sound" title="Enable sound" aria-label="Enable sound"></button><button id="help" title="Field guide" aria-label="Field guide"></button></div>
   </header>
-  <section class="level-head" aria-label="Current level">
-    <button id="choose" aria-haspopup="dialog"><span id="number">COURSE 01 / 05</span><span data-icon="chevron"></span></button>
-    <h1 id="title">First Flight</h1>
+  <aside id="packs" aria-label="Backpack stacks"></aside>
+  <section id="stage" aria-label="Course"><div id="world" aria-label="Interactive 3D field"></div>
+    <svg id="leaders" aria-hidden="true"></svg><div id="pins"></div>
+    <div id="fork-choice" hidden><strong>Choose a route</strong><div id="routes"></div></div>
+    <div id="readout" role="status"><span class="lamp"></span><span><strong id="headline">Load KIP</strong><span id="hint">Pack the first tool last.</span></span></div>
+    <div id="loading" role="status">Building the field…</div>
   </section>
   <footer>
-    <div id="readout" role="status"><span class="lamp"></span><div><strong id="headline">Load KIP</strong><p id="hint">Drag a tool onto the backpack.</p></div></div>
-    <button id="run" class="action"><span id="run-icon"></span><span id="run-label">Run course</span></button>
+    <div id="inventory" aria-label="Tool tray"></div>
+    <div class="run-actions"><button id="next" class="minor" hidden>Next course</button><button id="run" class="action"><span id="run-icon"></span><span id="run-label">Run course</span></button></div>
   </footer>
-  <div id="loading" role="status">Building the field…</div>
-  <div id="bag-pop" class="pop" hidden><div class="pop-head"><h2 id="bag-title"></h2><button id="close-bag" class="small" aria-label="Close pack"></button></div><ol id="contents"></ol><button id="remove" class="minor">Take top tool out</button></div>
-  <dialog id="sheet"><div class="sheet-head"><div><span id="sheet-kicker"></span><h2 id="sheet-title"></h2></div><button class="small" id="close-sheet" aria-label="Close"></button></div><div id="sheet-body"></div></dialog>
+  <dialog id="sheet"><div class="sheet-head"><div><small id="sheet-kicker"></small><h2 id="sheet-title"></h2></div><button id="close-sheet" class="small" aria-label="Close"></button></div><div id="sheet-body"></div></dialog>
 </main>
 <script type="module" src="app.js"></script>
 </body></html>

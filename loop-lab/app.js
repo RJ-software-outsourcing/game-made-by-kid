@@ -1,3 +1,4 @@
+import { inventory } from './inventory.js'
 import {
   levels,
   gear,
@@ -10,6 +11,11 @@ import {
   clearStation,
   arrive,
   spaceUsed,
+  clues,
+  awaitJunction,
+  chooseRoute,
+  startDiscard,
+  releaseTool,
 } from './rules.mjs'
 import { makeTrack } from './track.mjs'
 import { actionAt, approach, durations, smooth } from './motion.mjs'
@@ -17,8 +23,6 @@ import { createView } from './view.js'
 
 const $ = (id) => document.getElementById(id)
 const shapes = {
-  camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="3.5"/>',
-  map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.3 2.3 0 0 1 4.5.5c0 1.7-2.3 1.9-2.3 3.7m0 3h.01"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -37,7 +41,6 @@ for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(e
 for (const [id, key] of [
   ['help', 'help'],
   ['close-sheet', 'close'],
-  ['close-bag', 'close'],
 ])
   $(id).innerHTML = icon(key)
 let saved = {}
@@ -56,7 +59,7 @@ let state = prepare(),
   elapsed = 0,
   velocity = 0,
   last = 0,
-  activeBag = -1,
+  discardTime = 0,
   mute = true,
   context,
   ready = false
@@ -107,139 +110,125 @@ function note(title, text) {
   $('headline').textContent = title
   $('hint').textContent = text
 }
-function setCamera(follow) {
-  const b = $('camera')
-  b.innerHTML = icon(follow ? 'map' : 'camera')
-  b.title = follow ? 'Show full course' : 'Follow KIP'
-  b.setAttribute('aria-label', b.title)
-  b.setAttribute('aria-pressed', String(follow))
-}
-function closeBag() {
-  activeBag = -1
-  $('bag-pop').hidden = true
-}
-function showBag(i, x, y) {
-  activeBag = i
-  const el = $('bag-pop')
-  el.hidden = false
-  $('bag-title').textContent =
-    'Pack ' + bagName(i) + ' · ' + spaceUsed(state, i) + '/' + state.level.capacities[i]
-  const ids = state.stacks[i].slice().reverse()
-  $('contents').replaceChildren(
-    ...(ids.length
-      ? ids.map((id, j) => {
-          const li = document.createElement('li')
-          li.textContent = gear[state.level.stock[id]].name
-          const info = document.createElement('span')
-          info.textContent = (j === 0 ? 'TOP · ' : '') + gear[state.level.stock[id]].size + ' SL'
-          li.append(info)
-          return li
-        })
-      : [Object.assign(document.createElement('li'), { textContent: 'Empty pack' })]),
-  )
-  $('remove').disabled = !ids.length
-  el.style.left = Math.max(5, Math.min(innerWidth - el.offsetWidth - 5, x - el.offsetWidth / 2)) + 'px'
-  el.style.top = Math.max(45, Math.min(innerHeight - el.offsetHeight - 10, y + 20)) + 'px'
-}
-$('close-bag').onclick = closeBag
-$('remove').onclick = () => {
-  const i = activeBag,
-    id = unpack(state, i)
-  closeBag()
-  if (id !== undefined) {
-    view.clearSelection()
-    sync()
-    tone(350)
-    note('Tool returned', gear[state.level.stock[id]].name + ' is back on the ground.')
-  }
-}
+const bags = inventory($('packs'), $('inventory'), {
+  drop,
+  remove(b) {
+    if (unpack(state, b) !== undefined) {
+      sync()
+      tone(350)
+    }
+  },
+  select(id) {
+    const g = gear[state.level.stock[id]]
+    note(g.name, g.size + ' slot' + (g.size === 1 ? '' : 's') + ' · Choose a pack.')
+  },
+})
 function sync() {
   const { phase, level, station } = state,
     planning = phase === 'pack',
-    active = phase === 'run' || phase === 'cross',
+    active = ['run', 'cross', 'discard', 'junction'].includes(phase),
     stop = state.stops[station]
-  $('game').className = active ? 'running' : phase
-  $('number').textContent = 'COURSE ' + String(state.index + 1).padStart(2, '0') + ' / 05'
+  $('game').className = active ? 'running ' + phase : phase
+  $('number').textContent = String(state.index + 1).padStart(2, '0') + ' / 05'
   $('title').textContent = level.name
   $('choose').disabled = active
   $('run').disabled = !ready || (planning && !state.stacks.some((s) => s.length))
   $('run-label').textContent =
     phase === 'won'
-      ? state.index === levels.length - 1
-        ? 'Courses'
-        : 'Next course'
+      ? 'Replay course'
       : phase === 'failed'
         ? 'Repack'
         : active
           ? 'Stop run'
           : 'Run course'
   $('run-icon').innerHTML = icon(
-    phase === 'won' ? 'flag' : phase === 'failed' ? 'reset' : active ? 'stop' : 'play',
+    phase === 'won' || phase === 'failed' ? 'reset' : active ? 'stop' : 'play',
   )
+  $('next').hidden = phase !== 'won'
+  $('next').textContent = state.index === levels.length - 1 ? 'Courses' : 'Next course'
+  $('fork-choice').hidden = phase !== 'junction'
+  if (phase === 'junction') {
+    $('routes').replaceChildren(
+      ...level.branches.map((route, i) => {
+        const b = document.createElement('button')
+        b.textContent = String.fromCharCode(65 + i) + ' · ' + route.name
+        b.onclick = () => turn(i)
+        return b
+      }),
+    )
+    note('At the junction', 'Choose a path. The packs stay as you loaded them.')
+  }
   if (planning)
-    note('Load KIP', state.index === 0 ? 'Drag tools onto the pack. Last in, first out.' : level.lesson)
+    note(
+      'Load KIP',
+      state.index === 0 ? 'Drag tools into the pack. The top tool comes out first.' : level.lesson,
+    )
   if (phase === 'run')
     note(
       stop ? 'Station ' + (station + 1) + ' of ' + state.stops.length : 'Heading home',
-      stop
-        ? gear[stop.kind].obstacle +
-            (level.capacities.length === 2 ? ' · Pack ' + bagName(stop.bag) : '')
-        : 'All stations clear. Return to the start gate.',
+      stop ? gear[stop.kind].obstacle : 'All stations clear.',
     )
-  if (phase === 'cross')
+  if (phase === 'cross') note(gear[stop.kind].action, 'Drawing from pack ' + bagName(state.active.bag))
+  if (phase === 'discard')
     note(
-      gear[stop.kind].action,
-      'Station ' + (station + 1) + ' of ' + state.stops.length + ' · Pack ' + bagName(stop.bag),
+      'Discarding ' + gear[state.active.kind].name.toLowerCase(),
+      'Pack ' + bagName(state.active.bag),
     )
-  if (phase === 'failed') {
-    const f = state.failed
-    note(
-      'Stopped at ' + gear[f.kind].obstacle,
-      'Pack ' +
-        bagName(f.bag) +
-        (f.got ? ' gave ' + gear[f.got].name.toLowerCase() : ' was empty') +
-        '. KIP needs ' +
-        gear[f.kind].name.toLowerCase() +
-        '.',
-    )
-  }
+  if (phase === 'failed') note('KIP offline', 'No matching tool on top. Tap the station for a clue.')
   if (phase === 'won')
     note('Home safe!', level.name + ' complete · ' + state.stops.length + ' stations cleared.')
+  bags.render(state)
   view?.setState(state)
 }
-function restart(index, choice = 0, packs) {
-  const rebuild = !view || index !== state.index || choice !== state.choice
-  closeBag()
-  state = prepare(index, choice, packs)
-  track = makeTrack(state.level, choice)
-  distance = elapsed = p = velocity = 0
-  view.clearSelection()
-  if (rebuild) view.newCourse(state)
-  else view.resetView()
+function restart(index, packs) {
+  bags.cancel()
+  state = prepare(index, packs)
+  track = makeTrack(state.level)
+  distance = elapsed = p = velocity = discardTime = 0
+  view.newCourse(state)
   sync()
 }
 function drop(id, i) {
   const result = pack(state, id, i),
     g = gear[state.level.stock[id]]
   if (result === 'full') {
-    const left = state.level.capacities[i] - spaceUsed(state, i)
-    note('Pack ' + bagName(i) + ' has ' + left + ' free', g.name + ' needs ' + g.size + ' slots.')
+    note(
+      'Pack ' + bagName(i) + ' is too full',
+      g.name +
+        ' needs ' +
+        g.size +
+        ' slots. ' +
+        (state.level.capacities[i] - spaceUsed(state, i)) +
+        ' free.',
+    )
     tone(210)
-    return false
+    return
   }
-  if (result !== 'packed') return false
-  closeBag()
+  if (result === 'packed') {
+    sync()
+    tone(500 + spaceUsed(state, i) * 55)
+    note('Packed ' + g.name.toLowerCase(), 'Tap the top tool to take it out.')
+  }
+}
+function turn(choice) {
+  if (!chooseRoute(state, choice)) return
+  track = view.setRoute(choice)
+  distance = track.atNode.fork
+  velocity = 0
   sync()
-  tone(520 + spaceUsed(state, i) * 65)
-  note(
-    'Packed ' + g.name.toLowerCase(),
-    'Pack ' + bagName(i) + ' will use it first. Tap the pack to check its stack.',
-  )
-  return true
+  note(state.level.branches[choice].name, state.routeReady ? 'Route ready.' : 'Tools unconfirmed.')
+  tone(state.routeReady ? 730 : 300)
+}
+function stationHint(kind) {
+  $('sheet-kicker').textContent = 'STATION CLUE'
+  $('sheet-title').textContent = gear[kind].obstacle
+  const para = document.createElement('p')
+  para.textContent = clues[kind]
+  $('sheet-body').replaceChildren(para)
+  $('sheet').showModal()
 }
 function openSheet(type) {
-  closeBag()
-  view?.clearSelection()
+  bags.cancel()
   const chooser = type === 'levels'
   $('sheet-kicker').textContent = chooser ? 'FIELD TRIALS' : 'FIELD GUIDE'
   $('sheet-title').textContent = chooser ? 'Choose a course' : 'How to play'
@@ -266,30 +255,8 @@ function openSheet(type) {
       body.append(b)
     }
   else {
-    const relevant = [...new Set(state.level.stock)]
     body.innerHTML =
-      '<p>' +
-      state.level.lesson +
-      '</p><ul><li>Follow the numbered stations back to Home.</li><li>Drag a ground tool onto KIP’s pack or its tag. You can also tap a tool, then tap a pack.</li><li>Each mark beside a tool is one slot. The last tool in each pack comes out first. Tap a pack to see its stack or take the top tool out.</li>' +
-      (state.level.branches
-        ? '<li>Tap the green switch on the track to choose the other path before you run.</li>'
-        : '') +
-      '<li>Drag empty ground to turn the camera.</li></ul><div class="legend">' +
-      relevant
-        .map(
-          (k) =>
-            '<span><b>' +
-            gear[k].name +
-            '</b>' +
-            gear[k].obstacle +
-            ' · ' +
-            gear[k].size +
-            ' slot' +
-            (gear[k].size > 1 ? 's' : '') +
-            '</span>',
-        )
-        .join('') +
-      '</div>'
+      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Drag a tool from the tray into a pack, or tap the tool and then the pack. Each tool fills one or two slots.</li><li>Only the top tool of each pack is within reach. KIP checks both packs automatically. Tap a top tool while packing to remove it.</li><li>At a junction, choose a route when KIP is standing on the ring. Try packing for both routes.</li><li>Drag the field to orbit. The view turns slowly during the run.</li></ul>'
   }
   $('sheet').showModal()
 }
@@ -303,23 +270,21 @@ $('sheet').onclick = (e) => {
 }
 $('choose').onclick = () => openSheet('levels')
 $('help').onclick = () => openSheet('guide')
-$('camera').onclick = () => {
-  closeBag()
-  view?.toggleCamera()
+$('next').onclick = () => {
+  if (state.index === levels.length - 1) openSheet('levels')
+  else restart(state.index + 1)
 }
 $('run').onclick = () => {
-  closeBag()
+  bags.cancel()
   if (state.phase === 'won') {
-    if (state.index === levels.length - 1) openSheet('levels')
-    else restart(state.index + 1)
+    restart(state.index)
     return
   }
   if (state.phase !== 'pack') {
-    restart(state.index, state.choice, state.loadout)
+    restart(state.index, state.loadout)
     return
   }
   if (launch(state)) {
-    view.onLaunch()
     tone(410)
     tone(620, 0.16, 0.12)
     sync()
@@ -329,13 +294,21 @@ function tick(dt) {
   time += dt
   const stop = track.stations[state.station]
   if (state.phase === 'run') {
-    const end = stop ? stop.center - stop.half - approach : track.length
+    const atFork =
+      state.level.branches && state.choice === null && state.station === state.level.stops.indexOf(null)
+    const end = atFork ? track.atNode.fork : stop ? stop.center - stop.half - approach : track.length
     const cruise = 3.12,
       remaining = end - distance
     const desired = (stop ? 1.1 : 0.65) + (cruise - (stop ? 1.1 : 0.65)) * smooth(0, 1.75, remaining)
     velocity += (desired - velocity) * (1 - Math.exp(-dt * 8))
     distance = Math.min(end, distance + velocity * dt)
     if (distance < end) return
+    if (atFork) {
+      awaitJunction(state)
+      velocity = 0
+      sync()
+      return
+    }
     if (stop) {
       const id = encounter(state)
       p = elapsed = 0
@@ -352,7 +325,6 @@ function tick(dt) {
       tone(570)
       tone(760, 0.14, 0.12)
       tone(960, 0.23, 0.27)
-      view.resetView()
     }
     sync()
   } else if (state.phase === 'cross') {
@@ -367,8 +339,20 @@ function tick(dt) {
         if (prev < at && p >= at) tone(245 + j * 45, 0.045, 0, 200 + j * 40, 'triangle')
       }
     if (p === 1) {
+      startDiscard(state)
+      discardTime = 0
+      view.beginDiscard(stop.kind)
+      sync()
+    }
+  } else if (state.phase === 'discard') {
+    discardTime += dt
+    if (discardTime >= 0.36 && releaseTool(state)) {
+      tone(340, 0.08)
+      sync()
+    }
+    if (discardTime >= 1.04) {
       clearStation(state)
-      velocity = 1.32
+      velocity = 1.18
       tone(790, 0.07)
       sync()
     }
@@ -384,7 +368,7 @@ function animate(now) {
   last = now
   const dt = Math.min(0.1, raw)
   tick(dt)
-  view.draw({ distance, p, time, dt })
+  view.draw({ distance, p, time, dt, discardTime })
   if (raw < 0.15) {
     frameTotal += raw
     frameCount++
@@ -399,25 +383,7 @@ try {
     wrap: $('world'),
     pins: $('pins'),
     leaders: $('leaders'),
-    callbacks: {
-      drop,
-      bag: showBag,
-      dismiss: closeBag,
-      camera: setCamera,
-      cancel: () => sync(),
-      select(id) {
-        closeBag()
-        const g = gear[state.level.stock[id]]
-        note(
-          g.name + ' · ' + g.size + ' slot' + (g.size > 1 ? 's' : ''),
-          'Clears ' + g.obstacle.toLowerCase() + '. Drop on a pack.',
-        )
-      },
-      branch() {
-        restart(state.index, 1 - state.choice, state.stacks)
-        note('Route set', state.level.branches[state.choice].name + ' · Check the station signs.')
-      },
-    },
+    callbacks: { hint: stationHint },
   })
   view.newCourse(state)
   ready = true
@@ -426,7 +392,6 @@ try {
   requestAnimationFrame(animate)
 } catch (error) {
   $('run').disabled = true
-  $('camera').disabled = true
   $('choose').disabled = true
   $('loading').textContent =
     'The 3D field could not start. Open this file in a browser with WebGL enabled.'

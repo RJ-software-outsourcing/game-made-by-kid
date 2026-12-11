@@ -1,39 +1,27 @@
 # Loop Lab · Five field trials
 
-KIP is a small field robot with one job. Leave the checkered gate, clear every station and come home. The player does the thinking before the run. Packing a bag in the right order is the puzzle.
+KIP leaves the checkered gate, clears the machines and comes home. The player packs before launch and chooses a path when KIP reaches a junction.
 
-## Playable design
+## Packing and running
 
-Each station has a number, an obstacle and, on two-pack courses, a pack letter. Drag a physical tool from the floor onto KIP’s pack, or tap a tool and then a pack. A large tool fills two slots and comes out in one piece. KIP takes the top tool from the marked pack and uses it once. Tap a pack while planning to inspect its contents or remove the top tool.
+Drag a tool from the bottom tray onto a pack on the left. Tapping the tool and then the pack works with a finger or keyboard. Each item occupies one or two visible slots. Tap the top item to return it to the tray. Both stacks stay visible during the run.
 
-The route switch can be changed before launch. Both paths are visible. Turning the switch updates the station signs and keeps the current loadout. A stopped run identifies the tool KIP needed and the one the pack supplied. Repack restores the starting loadout so the player can change just the part that went wrong.
+KIP can draw a suitable tool from either exposed top. A tool stays highlighted while in use. Its slots become empty when KIP releases it during the throw. The spent tool lands beside the track for the rest of that run. If neither top matches, the robot shorts out and keeps both stacks intact. **Repack** restores the launch arrangement. After a successful return, **Replay course** starts the same puzzle with empty packs.
 
-| Course | Pack capacity | Design and puzzle |
+Tap a station marker or the machine to read a physical clue. A fork has two lettered paths. KIP waits on the rotating ring while the player decides. Green confirms that the loaded stacks can clear the selected path through the final station. Amber means that a later machine will block this arrangement.
+
+| Trial | Slots | Puzzle |
 | --- | --- | --- |
-| 01 · First Flight | A 3 | An open gap and a climbing wall teach reverse packing in two moves. The exposed front straight makes takeoff and landing easy to watch. |
-| 02 · Tidal Locks | A 4 | A hairpin leads from a water lock to a power shutter and a burner. A tempting spare jet pack competes for the space needed by the float board. |
-| 03 · Magnet Works | A 3, B 2 | A folded route sends KIP into crosswinds, past a shutter, up a wall and through a burner. The signs alternate packs. Each stack has its own order. |
-| 04 · Switchyard | A 3, B 3 | After a common wall, choose the high ridge with its air gap or the low canal with its water lock. The routes rejoin before the final shutter. |
-| 05 · Domino Relay | A 4, B 4 | Six stations fold back through the field. Two shutters need separate cells, the fork offers a cliff or a wind tunnel, and the selected path determines which pack must supply the final striker. |
+| First Flight | 3 | A gap followed by a wall teaches reverse packing with two different-sized tools. |
+| Tidal Locks | 4 | Cross water, open a shutter and cool the grate. Four tools compete for space and one stays behind. |
+| Magnet Works | 3 + 2 | Wind, a shutter, a wall and a burner introduce independent stack tops. KIP can use either pack at any station. |
+| Switchyard | 4 + 3 | Both routes start at a wall and finish at a shutter. The high ridge crosses open air and the low canal crosses water. Two separate cells allow a loadout that supports either decision. |
+| Domino Relay | 4 + 4 | Three shared machines lead to a fork. The cliff leads to the wind tunnel, while the gale line reaches the wind before the cliff. Both return to the same domino finish. Six used tools fit into eight slots. |
 
-## Art and motion
+## Motion and materials
 
-The field uses the supplied white-studio reference. Dark patterned tread, beveled ivory shells, recessed side vents, bolts and amber direction marks define the track. KIP’s layered eye lenses, exposed neck, shoulder pistons, fingers and short articulated legs carry the same material palette into the close-ups.
+The camera frames the whole course and orbits counterclockwise with distance traveled. Drag to change the viewing angle. The character slows into each station, moves through its obstacle-specific action, retrieves the spent tool and releases it with an arm swing. The celebration happens at the original gate.
 
-| Tool | Slots | What the player sees |
-| --- | --- | --- |
-| Jet pack | 2 | KIP bends both knees, fires twin plumes, separates its feet in flight and absorbs the landing. |
-| Grapple | 1 | A hook leaves KIP’s hand, catches the wall and draws the rope taut. KIP pulls up, plants a hand on the ledge and clears it. |
-| Float board | 2 | KIP hops aboard, lowers its center of gravity and spreads its arms as the board carves across the lock and leaves ripples. |
-| Foam can | 1 | KIP braces and directs a visible stream from the nozzle. The flames die down before it steps through. |
-| Power cell | 1 | KIP places the cell into the pedestal socket. The indicator lights up, the shutter retracts overhead and the cell stays behind. |
-| Mag boots | 2 | Shoe clamps engage and KIP leans into the fan bank, shortening its stride. |
-| Striker | 1 | KIP draws an arm back and strikes the first tile. Eight hinged tiles fall in sequence and the exit barrier rises. |
+The float board launches from the glove and settles inside the lock before the rider lands. Its hull stays inside the pool at both banks. The water combines surface displacement, refraction-like caustics, a bow wave, a spreading wake and airborne droplets. The jet pack uses twin turbulent plumes, lingering exhaust and ground wash. The burner flickers above individual grates, then cools under foam and steam. The grapple straightens under load, the gate responds to the cell, the magnetic soles kick up sparks and each falling domino triggers the next.
 
-## Implementation and iteration
-
-1. Keep inventory and route rules independent of rendering. Use an identity for each tool copy, measure capacity in slots and snapshot both stacks at launch. Verify every route, rejected loads, wrong tools and retry behavior.
-2. Generate each track from its own rounded centerline. Road castings, stations, steering and camera tracking sample that centerline by distance. The forks have physical junctions where the two branches meet.
-3. Build motion around contact. Drive the walking cycle from distance, solve hip and knee angles against each planted foot, and blend into obstacle-specific poses. Synchronize shutters, extinguishing foam, grapple tension and falling tiles to those poses.
-4. Play through the five courses in both camera modes. Check floor pickup and bag hit targets on narrow and landscape layouts. Review rendered close-ups at takeoff, clearance and landing for intersections or sudden pose changes.
-5. Validate frame pacing, touch comfort and long-session stability on a physical iPad in the next device pass. Use the first player session to identify any obstacle that is hard to read before packing.
+Bolts and painted chevrons are projected onto the actual triangulated deck. A bounded particle pool handles exhaust, droplets, sparks and confetti. Static mechanical parts share batched geometry. The offscreen renderer and inventory tests cover the full run, both junction choices with unchanged packing, failure, repack and replay. Frame pacing on a physical iPad is a separate device check.

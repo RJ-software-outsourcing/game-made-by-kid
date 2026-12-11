@@ -3,11 +3,11 @@
     {
       "id": "loop-lab",
       "title": "Loop Lab",
-      "description": "Pack KIP for five mechanical obstacle courses. Set the switch, start the run and bring the little robot home.",
+      "description": "Pack KIP for five mechanical obstacle courses. Pack either stack, choose a path at the junction and bring the little robot home.",
       "path": "loop-lab/",
       "iconImage": "loop-lab/art/mark.svg",
       "colors": ["#5c665e", "#8e4a32"],
-      "controls": "Drag tools onto KIP · Drag the field to rotate"
+      "controls": "Drag tools into packs · Tap stations for clues"
     },
     {
       "id": "robot-rally",

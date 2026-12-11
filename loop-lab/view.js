@@ -1,9 +1,9 @@
 import { T, PI, V, M, group, mesh, box, plate, cyl, print, bake, studio, lights } from './model-kit.js'
 import { buildRobot } from './robot.js'
 import { buildCourse } from './course.js'
-import { gear, bagName, spaceUsed } from './rules.mjs'
+import { gear, spaceUsed } from './rules.mjs'
 import { effects } from './effects.js'
-import { clamp, smooth, actionAt } from './motion.mjs'
+import { clamp, smooth, actionAt, boardRide } from './motion.mjs'
 
 const ease = (dt, k) => 1 - Math.exp(-dt * k)
 function contactTexture() {
@@ -86,7 +86,7 @@ function pinLayer(host, svg) {
     entries.push(pin)
     return pin
   }
-  function arrange(camera, width, height, keepouts) {
+  function arrange(camera, width, height, keepouts, dt) {
     const placed = keepouts.slice(),
       screen = V()
     for (const p of entries) {
@@ -139,15 +139,18 @@ function pinLayer(host, svg) {
           if (cost === 0) break
         }
       }
-      p.px = best.x
-      p.py = best.y
+      const k = p.biasX === undefined ? 1 : ease(dt, 20)
+      p.biasX = (p.biasX ?? 0) + (best.x - ax - (p.biasX ?? 0)) * k
+      p.biasY = (p.biasY ?? 0) + (best.y - ay - (p.biasY ?? 0)) * k
+      p.px = clamp(ax + p.biasX, w / 2 + 4, width - w / 2 - 4)
+      p.py = clamp(ay + p.biasY, h / 2 + 3, height - h / 2 - 3)
       placed.push(best.r)
       p.el.style.transform =
-        'translate(' + Math.round(best.r.l + 3) + 'px,' + Math.round(best.r.t + 3) + 'px)'
+        'translate(' + Math.round(p.px - w / 2) + 'px,' + Math.round(p.py - h / 2) + 'px)'
       p.line.setAttribute('x1', ax)
       p.line.setAttribute('y1', ay)
-      p.line.setAttribute('x2', best.x)
-      p.line.setAttribute('y2', best.y)
+      p.line.setAttribute('x2', p.px)
+      p.line.setAttribute('y2', p.py)
     }
   }
   return { clear, add, arrange }
@@ -167,7 +170,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   const maxRatio = Math.min(devicePixelRatio || 1, 1.65)
   renderer.setPixelRatio(maxRatio)
   const canvas = renderer.domElement
-  canvas.setAttribute('aria-label', 'KIP, ground tools and obstacle course')
+  canvas.setAttribute('aria-label', 'KIP and the obstacle course')
   wrap.append(canvas)
   const scene = studio(renderer)
   lights(scene, true)
@@ -188,530 +191,327 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     footprint = shadow(scene, texture, 1.46, 1.11, 0.37)
   const camera = new T.OrthographicCamera(-12, 12, 8, -8, 0.05, 160),
     ray = new T.Raycaster(),
-    ndc = new T.Vector2(),
-    plane = new T.Plane()
+    ndc = new T.Vector2()
   const target = V(),
     look = V(),
     eye = V(),
     right = V(),
-    up = V(),
-    delta = V(),
-    drop = V(),
-    cameraDirection = V(),
-    lifted = V()
+    up = V()
   const layer = pinLayer(pins, leaders),
-    bagPins = [],
-    toolPins = [],
-    stationPins = []
+    stationPins = [],
+    bounds = [],
+    hitMeshes = []
+  const hitGeo = new T.BoxGeometry(),
+    hitMat = new T.MeshBasicMaterial()
   let state,
     course,
-    forkPin,
-    bounds = [],
-    shadows,
+    track,
+    shadowPlane,
     width = 0,
     height = 0,
-    angle = -0.26,
-    elevation = 0.57,
+    angle = -0.41,
+    elevation = 0.66,
     zoom = 1,
     frustum = 15,
     first = true
-  let selected = null,
-    drag = null,
-    follow = false,
-    keepouts = [],
-    walking = 0,
+  let drag = null,
+    lastD = 0,
     yaw = 1.47,
-    cameraYaw = -0.26,
+    walk = 0,
+    fault = 0,
     celebration = 0,
-    hot = -1,
-    ratio = maxRatio
+    ratio = maxRatio,
+    keepouts = []
   function measure() {
     width = wrap.clientWidth
     height = wrap.clientHeight
     if (!width || !height) return
     renderer.setSize(width, height, false)
-    keepouts = ['.identity', '.controls', '.level-head', 'footer'].map((s) => {
-      const r = document.querySelector(s).getBoundingClientRect()
-      return { l: r.left - 7, r: r.right + 7, t: r.top - 4, b: r.bottom + 5 }
-    })
-    for (const p of [...bagPins, ...toolPins, ...stationPins]) p.width = 0
+    const w = wrap.getBoundingClientRect()
+    keepouts = ['readout', 'fork-choice']
+      .map((k) => document.getElementById(k))
+      .filter((el) => !el.hidden)
+      .map((el) => {
+        const b = el.getBoundingClientRect()
+        return {
+          l: b.left - w.left - 4,
+          r: b.right - w.left + 4,
+          t: b.top - w.top - 2,
+          b: b.bottom - w.top + 3,
+        }
+      })
+    stationPins.forEach((p) => (p.width = 0))
   }
   const observer = new ResizeObserver(measure)
   observer.observe(wrap)
-  observer.observe(document.querySelector('footer'))
+  observer.observe(document.getElementById('readout'))
   measure()
   function setState(next) {
     state = next
     if (!course) return
-    const planning = state.phase === 'pack'
-    for (const p of bagPins) {
-      const i = p.id,
-        used = spaceUsed(state, i),
-        cap = state.level.capacities[i]
-      p.el.querySelector('.capacity').textContent = used + '/' + cap
-      p.el.setAttribute('aria-label', 'Open pack ' + bagName(i) + ', ' + used + ' of ' + cap + ' slots')
-      p.visible = planning
-      p.width = 0
-      packs[i].userData.indicators.forEach((light, j) => {
-        light.visible = j < cap
-        light.material = j < used ? M.cyan : M.rubber
-      })
+    packs.forEach((bag, i) =>
+      bag.userData.indicators.forEach((led, j) => {
+        led.visible = j < (state.level.capacities[i] ?? 0)
+        led.material = j < (state.stacks[i] ? spaceUsed(state, i) : 0) ? M.cyan : M.rubber
+      }),
+    )
+    for (const pin of stationPins) {
+      const { stop, index, branch, route } = pin.sign
+      const used = state.stops.slice(0, state.station).some((s) => s.edge === stop.edge)
+      pin.el.classList.toggle('done', used)
+      const suffix = branch ? String.fromCharCode(65 + route) : ''
+      pin.el.querySelector('b').textContent = used ? '✓' : String(index + 1).padStart(2, '0') + suffix
     }
-    for (const item of course.items) {
-      item.packed = state.stacks.findIndex((stack) => stack.includes(item.id))
-      const pin = toolPins[item.id]
-      pin.visible = planning && item.packed < 0
-    }
-    for (const [i, p] of stationPins.entries()) {
-      p.el.classList.toggle('done', i < state.station)
-      p.el.querySelector('b').textContent = i < state.station ? '✓' : String(i + 1).padStart(2, '0')
-    }
-    if (forkPin) forkPin.visible = planning
-  }
-  function clearSelection() {
-    selected = null
-    hot = -1
-    for (const p of toolPins) p.el.classList.remove('selected')
-  }
-  function selectTool(id) {
-    selected = id
-    for (const p of toolPins) p.el.classList.toggle('selected', p.id === id)
-    callbacks.select(id)
+    measure()
   }
   function newCourse(next) {
-    drag = null
-    clearSelection()
-    if (course) {
-      course.dispose()
-      scene.remove(shadows)
-      shadows.traverse((o) => {
-        if (o.isMesh) {
-          o.geometry.dispose()
-          o.material.dispose()
-        }
-      })
+    fx.reset()
+    if (course && state.level === next.level) {
+      resetRun(next)
+      return
+    }
+    course?.dispose()
+    if (shadowPlane) {
+      scene.remove(shadowPlane)
+      shadowPlane.geometry.dispose()
+      shadowPlane.material.map.dispose()
+      shadowPlane.material.dispose()
     }
     state = next
-    course = buildCourse(scene, state.level, state.choice)
-    shadows = group(scene)
-    const { track } = course
-    bounds = []
-    for (let d = 0; d < track.length; d += 0.8) {
-      const [x, z, dx, dz] = track.point(d),
-        y = track.heightAt(d)
-      for (const sign of [-1, 1]) bounds.push(V(x - sign * 1.19 * dz, y, z + sign * 1.19 * dx))
-    }
-    for (const pos of Object.values(state.level.nodes)) bounds.push(V(pos[0], 0.55, pos[1]))
-    // A single texture bakes broad contact shadows for the modular track and loose tools.
+    course = buildCourse(scene, state.level)
+    track = course.tracks[0]
+    layer.clear()
+    stationPins.length = hitMeshes.length = bounds.length = 0
     const stamp = document.createElement('canvas')
     stamp.width = stamp.height = 512
     const ctx = stamp.getContext('2d'),
-      pixel = 512 / 32
-    function dab(x, z, r, opacity) {
-      const cx = (x + 16) * pixel,
-        cy = (z + 16) * pixel,
-        g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r * pixel)
-      g.addColorStop(0, 'rgba(34,40,31,' + opacity + ')')
-      g.addColorStop(1, 'rgba(34,40,31,0)')
-      ctx.fillStyle = g
-      ctx.fillRect(cx - r * pixel, cy - r * pixel, r * pixel * 2, r * pixel * 2)
-    }
-    for (let d = 0; d < track.length; d += 0.43) {
-      const [x, z] = track.point(d)
-      dab(x + 0.14, z - 0.12, 1.64, 0.092)
-    }
-    const map = new T.CanvasTexture(stamp)
-    const ground = mesh(
-      shadows,
-      new T.PlaneGeometry(32, 32),
-      new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+      scale = 512 / 46,
+      seen = new Set()
+    for (const route of course.tracks)
+      for (let d = 0; d < route.length; d += 0.46) {
+        const [x, z, dx, dz] = route.point(d),
+          y = route.heightAt(d)
+        for (const side of [-1, 1]) bounds.push(V(x - side * 1.13 * dz, y, z + side * 1.13 * dx))
+        const key = Math.round(x * 1.8) + ',' + Math.round(z * 1.8)
+        if (seen.has(key)) continue
+        seen.add(key)
+        const cx = (x + 23.12) * scale,
+          cy = (z + 22.91) * scale,
+          r = 1.67 * scale,
+          g = ctx.createRadialGradient(cx, cy, 0.25 * scale, cx, cy, r)
+        g.addColorStop(0, 'rgba(38,46,37,.13)')
+        g.addColorStop(1, 'rgba(38,46,37,0)')
+        ctx.fillStyle = g
+        ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r)
+      }
+    shadowPlane = mesh(
+      scene,
+      new T.PlaneGeometry(46, 46),
+      new T.MeshBasicMaterial({
+        map: new T.CanvasTexture(stamp),
+        transparent: true,
+        depthWrite: false,
+      }),
       0,
       -0.068,
       0,
     )
-    ground.rotation.x = -PI / 2
-    ground.castShadow = ground.receiveShadow = false
-    ground.material.addEventListener('dispose', () => map.dispose())
-    layer.clear()
-    bagPins.length = toolPins.length = stationPins.length = 0
-    forkPin = null
-    const dual = state.stacks.length === 2
-    for (const [i, mount] of packs.entries()) {
-      mount.visible = i === 0 || dual
-      mount.position.set(dual ? (i === 0 ? -0.256 : 0.256) : -0.095, 0.47, -0.368)
-      if (!mount.visible) continue
-      const p = layer.add(
-        'bag-pin' + (i ? ' b' : ''),
-        '<span class="pack-key">' + bagName(i) + '</span> Pack <span class="capacity"></span>',
+    shadowPlane.rotation.x = -PI / 2
+    shadowPlane.castShadow = shadowPlane.receiveShadow = false
+    for (const sign of course.signs) {
+      const { stop, track: road, branch, route } = sign,
+        [x, z, dx, dz] = road.point(stop.center),
+        y = road.heightAt(stop.center)
+      const h = {
+        rope: 1.65,
+        cell: 2.9,
+        boots: 1.68,
+        foam: 1.23,
+        striker: 0.7,
+        board: 0.15,
+        jet: 0.15,
+      }[stop.kind]
+      const pin = layer.add(
+        'station' + (branch && route ? ' alternate' : ''),
+        '<b></b>' + gear[stop.kind].obstacle,
         true,
       )
-      p.id = i
-      p.dx = dual ? (i === 0 ? -59 : 58) : -48
-      p.dy = dual ? (i === 0 ? -17 : -47) : -34
-      p.el.onclick = () => {
-        if (selected !== null) tryDrop(selected, i)
-        else callbacks.bag(i, p.px, p.py)
-      }
-      bagPins.push(p)
-    }
-    for (const item of course.items) {
-      const g = gear[item.kind],
-        p = layer.add(
-          'ground',
-          g.name + '<span class="units" aria-hidden="true">' + '<i></i>'.repeat(g.size) + '</span>',
-          true,
-        )
-      p.id = item.id
-      p.el.dataset.item = item.id
-      p.el.setAttribute('aria-label', g.name + ', ' + g.size + ' slots. Select or drag to pack.')
-      p.dy = 15
-      p.anchor.copy(item.home)
-      p.el.onpointerdown = (e) => startDrag(e, item.id)
-      p.el.onclick = (e) => {
-        if (e.detail === 0) selectTool(item.id)
-      }
-      toolPins.push(p)
-      item.shadow = shadow(shadows, texture, 1.68, 1.3, 0.22)
-      item.shadow.position.set(item.home.x, -0.052, item.home.z)
-    }
-    if (state.level.branches) {
-      forkPin = layer.add('fork', '⇄ ' + state.level.branches[state.choice].name, true)
-      const [x, z] = state.level.nodes.fork
-      forkPin.anchor.set(x, 0.86, z)
-      forkPin.dy = -27
-      forkPin.el.setAttribute(
+      pin.sign = sign
+      pin.anchor.set(x, y + h, z)
+      pin.dy = -12
+      pin.el.dataset.station = stop.edge
+      pin.el.onclick = () => callbacks.hint(stop.kind)
+      pin.el.setAttribute(
         'aria-label',
-        'Switch route. Current route ' + state.level.branches[state.choice].name,
+        gear[stop.kind].obstacle + ' clue' + (branch ? ' · ' + state.level.branches[route].name : ''),
       )
-      forkPin.el.onclick = callbacks.branch
+      stationPins.push(pin)
+      bounds.push(pin.anchor.clone())
+      const box = new T.Mesh(hitGeo, hitMat)
+      box.position.set(x, y + h / 2, z)
+      box.rotation.y = Math.atan2(dx, dz)
+      box.scale.set(2.28, Math.max(0.4, h), 2 * stop.half)
+      box.updateMatrixWorld()
+      box.userData.kind = stop.kind
+      hitMeshes.push(box)
     }
-    for (const [i, stop] of track.stations.entries()) {
-      const g = gear[stop.kind],
-        p = layer.add(
-          'station',
-          '<b></b>' +
-            g.obstacle +
-            (dual
-              ? '<span class="bag-letter ' +
-                (stop.bag ? 'bag-b' : '') +
-                '">' +
-                bagName(stop.bag) +
-                '</span>'
-              : ''),
-        )
-      const [x, z] = track.point(stop.center)
-      p.anchor.set(
-        x,
-        track.heightAt(stop.center) +
-          ({ rope: 1.62, cell: 2.3, boots: 1.4, foam: 1.05 }[stop.kind] ?? 0.15),
-        z,
-      )
-      p.dy = -18
-      stationPins.push(p)
-      bounds.push(p.anchor.clone())
-    }
-    resetView()
-    first = true
-    yaw = 1.47
-    walking = celebration = 0
-    setState(next)
-    measure()
-  }
-  function resetView() {
-    follow = false
-    angle = width < height * 0.77 ? -0.7 : -0.26
-    elevation = width < height * 0.77 ? 0.83 : 0.58
-    zoom = 1
-    callbacks.camera(false)
-  }
-  function toggleCamera() {
-    follow = !follow
-    zoom = 1
-    callbacks.camera(follow)
-  }
-  function onLaunch() {
-    clearSelection()
-    drag = null
-    follow = true
-    zoom = 1
-    callbacks.camera(true)
-  }
-  function pointer(e) {
-    const r = wrap.getBoundingClientRect()
-    ndc.set(((e.clientX - r.left) / width) * 2 - 1, 1 - ((e.clientY - r.top) / height) * 2)
-    ray.setFromCamera(ndc, camera)
-  }
-  function startDrag(e, id) {
-    if (drag || state.phase !== 'pack' || course.items[id].packed >= 0 || e.button > 0) return
-    callbacks.dismiss()
-    e.preventDefault()
-    selectTool(id)
-    pointer(e)
-    const obj = course.items[id].item
-    camera.getWorldDirection(cameraDirection)
-    plane.setFromNormalAndCoplanarPoint(cameraDirection, obj.position)
-    ray.ray.intersectPlane(plane, drop)
-    delta.copy(obj.position).sub(drop)
-    drag = {
-      id,
-      pointer: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      moved: false,
-      pos: obj.position.clone(),
-    }
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-  }
-  function bagAt(e) {
-    let best = -1,
-      dist = Infinity
-    bagPins.forEach((p, i) => {
-      const rect = p.el.getBoundingClientRect(),
-        cx = e.clientX,
-        cy = e.clientY
-      if (
-        cx >= rect.left - 9 &&
-        cx <= rect.right + 9 &&
-        cy >= rect.top - 11 &&
-        cy <= rect.bottom + 11
-      ) {
-        best = i
-        dist = 0
-        return
-      }
-      const v = lifted.copy(p.anchor).project(camera),
-        x = ((1 + v.x) * width) / 2,
-        y = ((1 - v.y) * height) / 2
-      const d = Math.hypot(cx - x, cy - y)
-      if (d < (bagPins.length === 1 ? 46 : 24) && d < dist) {
-        best = i
-        dist = d
-      }
+    packs.forEach((mount, i) => {
+      mount.visible = i < state.stacks.length
+      mount.position.set(state.stacks.length === 1 ? -0.095 : i === 0 ? -0.256 : 0.256, 0.47, -0.368)
     })
-    return best
+    resetRun(next)
   }
-  function tryDrop(id, i) {
-    const ok = callbacks.drop(id, i)
-    if (ok) course.items[id].settle = 0.25
-    clearSelection()
-    return ok
+  function resetRun(next) {
+    track = course.tracks[0]
+    angle = width < height * 0.76 ? -0.68 : -0.38
+    elevation = width < height * 0.76 ? 0.84 : 0.65
+    zoom = 1
+    first = true
+    lastD = walk = fault = celebration = 0
+    yaw = 1.47
+    drag = null
+    stationPins.forEach((p) => {
+      p.biasX = p.biasY = undefined
+    })
+    setState(next)
+  }
+  function setRoute(choice) {
+    track = course.tracks[choice]
+    lastD = track.atNode.fork
+    return track
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (drag || !course || e.button > 0) return
-    pointer(e)
-    callbacks.dismiss()
-    if (state.phase === 'pack') {
-      const hits = ray.intersectObjects(
-        course.items.filter((i) => i.packed < 0).map((i) => i.item),
-        true,
-      )
-      if (hits.length) {
-        const pick = course.items.find((i) => i.item === hits[0].object.parent)
-        if (pick) {
-          startDrag(e, pick.id)
-          return
-        }
-      }
-      const bag = bagAt(e)
-      if (bag >= 0) {
-        if (selected !== null) tryDrop(selected, bag)
-        else callbacks.bag(bag, bagPins[bag].px, bagPins[bag].py)
-        return
-      }
-    }
-    drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, angle, elevation }
+    if (drag || e.button > 0) return
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle, elevation, moved: false }
     canvas.setPointerCapture?.(e.pointerId)
   })
   window.addEventListener('pointermove', (e) => {
-    if (drag?.pointer !== e.pointerId) return
+    if (!drag || drag.id !== e.pointerId) return
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
     if (Math.hypot(dx, dy) > 4) drag.moved = true
-    if (!drag.moved) return
-    if (drag.id === undefined) {
+    if (drag.moved) {
       angle = drag.angle - dx * 0.006
       elevation = clamp(drag.elevation + dy * 0.005, 0.27, 1.19)
-    } else {
-      pointer(e)
-      ray.ray.intersectPlane(plane, drag.pos)
-      drag.pos.add(delta)
-      hot = bagAt(e)
     }
   })
-  function release(e, cancelled = false) {
-    if (drag?.pointer !== e.pointerId) return
-    const held = drag
+  window.addEventListener('pointerup', (e) => {
+    if (!drag || drag.id !== e.pointerId) return
+    if (!drag.moved) {
+      const b = wrap.getBoundingClientRect()
+      ndc.set(((e.clientX - b.left) / width) * 2 - 1, 1 - ((e.clientY - b.top) / height) * 2)
+      ray.setFromCamera(ndc, camera)
+      const hit = ray.intersectObjects(hitMeshes, false)[0]
+      if (hit) callbacks.hint(hit.object.userData.kind)
+    }
     drag = null
-    hot = -1
-    if (held.id === undefined) {
-      if (!held.moved && selected !== null) {
-        clearSelection()
-        callbacks.cancel()
-      }
-      return
-    }
-    if (cancelled) {
-      clearSelection()
-      callbacks.cancel()
-      return
-    }
-    if (!held.moved) return
-    const dest = bagAt(e)
-    if (dest >= 0) tryDrop(held.id, dest)
-    else {
-      clearSelection()
-      callbacks.cancel()
-    }
-  }
-  window.addEventListener('pointerup', (e) => release(e))
-  window.addEventListener('pointercancel', (e) => release(e, true))
-  window.addEventListener('blur', () => {
-    drag = null
-    clearSelection()
-    hot = -1
   })
+  window.addEventListener('pointercancel', () => (drag = null))
+  window.addEventListener('blur', () => (drag = null))
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault()
-      zoom = clamp(zoom * Math.exp(e.deltaY * 0.001), 0.65, 1.45)
+      zoom = clamp(zoom * Math.exp(e.deltaY * 0.001), 0.62, 1.55)
     },
     { passive: false },
   )
-  function draw({ distance, p, time, dt }) {
+  function draw({ distance, p, time, dt, discardTime }) {
     if (!course || !width || !height) return
-    const { track } = course,
-      { phase, station } = state,
-      planning = phase === 'pack',
+    const { phase, station } = state,
       stop = track.stations[station],
+      planning = phase === 'pack',
       id = phase === 'cross' ? stop.kind : null
-    const motion = id ? actionAt(id, p) : { lift: 0, crouch: 0, w: 0 },
+    const motion = id ? actionAt(id, p) : { lift: 0, w: 0, crouch: 0 },
       [x, z, dx, dz] = track.point(distance),
-      base = track.walkHeight(distance),
-      y = base + motion.lift
-    const [, , nx, nz] = track.point(distance + 0.44)
-    const turn = clamp((dx * nz - dz * nx) * 3, -1, 1),
-      desiredYaw = planning ? 1.47 : Math.atan2(dx, dz)
-    yaw += Math.atan2(Math.sin(desiredYaw - yaw), Math.cos(desiredYaw - yaw)) * ease(dt, 13)
-    walking += ((phase === 'run' || id ? 1 : 0) - walking) * ease(dt, 9)
-    const carve = id === 'board' ? 0.13 * Math.sin(2 * PI * p) * motion.w : 0
-    robot.root.position.set(x - dz * carve, y, z + dx * carve)
+      base = track.walkHeight(distance)
+    const [, , nx, nz] = track.point(distance + 0.39),
+      turn = clamp((dx * nz - dz * nx) * 3, -1, 1),
+      newYaw = planning ? 1.47 : Math.atan2(dx, dz)
+    yaw += Math.atan2(Math.sin(newYaw - yaw), Math.cos(newYaw - yaw)) * ease(dt, 12)
+    walk += ((phase === 'run' || id ? 1 : 0) - walk) * ease(dt, 10)
+    const carved = id === 'board' ? boardRide(distance, stop.center, stop.half, p) : null
+    const side = carved?.wet * 0.07 * Math.sin(p * 6.28) || 0
+    fault = phase === 'failed' ? fault + dt : 0
+    celebration = phase === 'won' ? celebration + dt : 0
+    robot.root.position.set(x - dz * side, base + motion.lift + (carved?.heave ?? 0), z + dx * side)
     robot.root.rotation.order = 'YXZ'
     robot.root.rotation.y = yaw
+    robot.root.rotation.z = carved?.roll ?? 0
     robot.root.rotation.x +=
       (-Math.atan((track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12) -
         robot.root.rotation.x) *
       ease(dt, 10)
-    celebration = phase === 'won' ? Math.min(1, celebration + dt * 2.8) : 0
     robot.pose(time, {
-      lift: motion.lift,
-      wallAhead: stop ? stop.center - distance : 0,
-      celebration: smooth(0, 1, celebration),
       mode: id ?? (planning ? 'idle' : phase),
       p,
       distance,
-      walk: walking,
+      walk,
       turn,
-      crouch: motion.crouch,
+      crouch: motion.crouch + (phase === 'failed' ? 0.6 * smooth(0.1, 0.85, fault) : 0),
       w: motion.w,
-      attention: selected !== null ? 0.75 : 0,
+      wallAhead: stop ? stop.center - distance : 0,
+      lift: motion.lift,
+      discardTime,
+      faultTime: fault,
+      celebration: smooth(0, 0.46, celebration),
     })
-    footprint.position.set(x, base + 0.014, z)
-    footprint.visible = id !== 'board' && id !== 'jet' && id !== 'foam'
-    course.update(time, state, p)
-    fx(id, p, time, station, distance, track, motion.lift, course.sockets[station])
-    robot.root.updateWorldMatrix(true, true)
-    bagPins.forEach((pin, i) => {
-      const lid = packs[i].userData.lid
-      lid.rotation.x +=
-        ((planning && selected !== null && (hot === i || bagPins.length === 1) ? 1.12 : 0) -
-          lid.rotation.x) *
-        ease(dt, 13)
-      packs[i].getWorldPosition(pin.anchor)
-      pin.el.classList.toggle('target', selected !== null)
-      pin.el.classList.toggle('hot', hot === i)
+    footprint.visible = !['board', 'foam', 'jet'].includes(id)
+    footprint.position.set(x, base + 0.012, z)
+    packs.forEach((bag, i) => {
+      bag.userData.lid.rotation.x +=
+        ((state.active?.bag === i && id && p < 0.18 ? 0.85 : 0) - bag.userData.lid.rotation.x) *
+        ease(dt, 12)
     })
-    for (const obj of course.items) {
-      const held = drag?.id === obj.id && drag.moved
-      obj.settle = Math.max(0, (obj.settle || 0) - dt)
-      const visible = planning && (obj.packed < 0 || obj.settle > 0)
-      obj.item.visible = visible
-      obj.shadow.visible = visible && !held && obj.packed < 0
-      if (!visible) continue
-      let goal = obj.home,
-        scale = obj.baseScale
-      if (obj.packed >= 0) {
-        goal = bagPins[obj.packed].anchor
-        scale *= obj.settle / 0.25
-      } else if (held) {
-        goal = drag.pos
-        scale *= 1.1
-      }
-      obj.item.position.lerp(goal, ease(dt, held ? 34 : obj.packed >= 0 ? 23 : 15))
-      obj.item.scale.lerp(lifted.setScalar(scale), ease(dt, 20))
-      toolPins[obj.id].visible = obj.packed < 0 && !held
-    }
-    const wide = !follow,
-      aspect = width / height
-    let aimYaw = wide
-      ? angle
-      : planning
-        ? angle + 0.83
-        : Math.atan2(Math.sin(angle) + 0.98 * dx, Math.cos(angle) + 0.98 * dz)
-    // Move to the receiver side on approach, where the shutter cannot hide the handoff.
-    if (!wide && !planning && stop?.kind === 'cell') {
-      const offset = distance - stop.center
-      const weight = smooth(-4.8, -2.0, offset) * (1 - smooth(0.3, 1.55, offset))
-      const socketYaw =
-        Math.atan2(-dz - 0.3 * dx, dx - 0.3 * dz) + angle + (width < height * 0.77 ? 0.7 : 0.26)
-      const delta = socketYaw - aimYaw
-      aimYaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * weight
-    }
-    cameraYaw = first
-      ? aimYaw
-      : cameraYaw +
-        Math.atan2(Math.sin(aimYaw - cameraYaw), Math.cos(aimYaw - cameraYaw)) * ease(dt, 3.4)
-    const pitch = wide ? elevation : Math.max(0.23, elevation - (planning ? 0.23 : 0.15))
+    const { wake } = fx.update({
+      state,
+      p,
+      time,
+      dt,
+      distance,
+      track,
+      discardTime,
+      socket: stop ? course.sockets.get(stop.edge) : null,
+      pixels: (ratio * height) / frustum,
+      dropSite: course.dropSite,
+    })
+    course.update(time, state, p, wake, distance)
+    if (!drag && distance > lastD) angle += (distance - lastD) * 0.022
+    lastD = distance
     eye.set(
-      Math.sin(cameraYaw) * Math.cos(pitch),
-      Math.sin(pitch),
-      Math.cos(cameraYaw) * Math.cos(pitch),
+      Math.sin(angle) * Math.cos(elevation),
+      Math.sin(elevation),
+      Math.cos(angle) * Math.cos(elevation),
     )
-    right.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw))
+    right.set(Math.cos(angle), 0, -Math.sin(angle))
     up.crossVectors(eye, right)
-    let desired
-    if (wide) {
-      let minX = Infinity,
-        maxX = -Infinity,
-        minY = Infinity,
-        maxY = -Infinity
-      for (const v of bounds) {
-        const px = v.dot(right),
-          py = v.dot(up)
-        minX = Math.min(minX, px)
-        maxX = Math.max(maxX, px)
-        minY = Math.min(minY, py)
-        maxY = Math.max(maxY, py)
-      }
-      const top = height < 500 ? 75 : width < 620 ? 112 : 151,
-        bottom = height < 500 ? 46 : 79
-      desired =
-        Math.max(
-          (maxX - minX + 1.75) / aspect,
-          ((maxY - minY + 0.9) * height) / Math.max(height * 0.47, height - top - bottom),
-        ) * zoom
-      look
-        .copy(right)
-        .multiplyScalar((minX + maxX) / 2)
-        .addScaledVector(up, (minY + maxY) / 2 + ((top - bottom) * desired) / (2 * height))
-    } else {
-      desired = (planning ? 5.1 : 5.95) * Math.max(1, 0.85 / aspect) * zoom
-      look.set(x + dx * (planning ? 0 : 0.64), y + 1.12, z + dz * (planning ? 0 : 0.64))
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity
+    for (const v of bounds) {
+      const a = v.dot(right),
+        b = v.dot(up)
+      minX = Math.min(a, minX)
+      maxX = Math.max(a, maxX)
+      minY = Math.min(b, minY)
+      maxY = Math.max(b, maxY)
     }
-    const k = first ? 1 : ease(dt, 5.4)
+    const aspect = width / height,
+      margin = height < 360 ? 1.2 : 1.85
+    const desired =
+        Math.max(
+          (maxX - minX + margin) / aspect,
+          ((maxY - minY + 1.8) * height) / Math.max(height * 0.66, height - 56),
+        ) * zoom,
+      k = first ? 1 : ease(dt, 6)
     frustum += (desired - frustum) * k
+    look
+      .copy(right)
+      .multiplyScalar((minX + maxX) / 2)
+      .addScaledVector(up, (minY + maxY) / 2 - (frustum * 16) / height)
     target.lerp(look, k)
-    camera.position.copy(target).addScaledVector(eye, 44)
+    camera.position.copy(target).addScaledVector(eye, 45)
     camera.lookAt(target)
     camera.left = (-frustum * aspect) / 2
     camera.right = -camera.left
@@ -719,9 +519,25 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     camera.bottom = -camera.top
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    stationPins.forEach((pin, i) => (pin.visible = wide && (planning || i >= station)))
-    if (forkPin) forkPin.visible = wide && planning
-    layer.arrange(camera, width, height, keepouts)
+    for (const pin of stationPins) {
+      const { index, branch, route } = pin.sign
+      pin.visible =
+        (planning || phase === 'junction' || index >= state.station) &&
+        (state.choice === null || !branch || route === state.choice)
+      if (phase === 'won') pin.visible = false
+    }
+    // Keep the runner and the working tool clear of station labels as the camera orbits.
+    const feet = look.copy(robot.root.position).project(camera)
+    const sx = ((1 + feet.x) * width) / 2,
+      sy = ((1 - feet.y) * height) / 2,
+      unit = height / frustum
+    const occupied = keepouts.concat({
+      l: sx - 0.6 * unit,
+      r: sx + 0.6 * unit,
+      t: sy - 2.58 * unit,
+      b: sy + 0.13 * unit,
+    })
+    layer.arrange(camera, width, height, occupied, dt)
     renderer.render(scene, camera)
     first = false
   }
@@ -737,5 +553,5 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       renderer.setPixelRatio(ratio)
     }
   }
-  return { newCourse, setState, draw, toggleCamera, onLaunch, resetView, clearSelection, adapt }
+  return { newCourse, setState, setRoute, draw, beginDiscard: fx.beginDiscard, adapt }
 }

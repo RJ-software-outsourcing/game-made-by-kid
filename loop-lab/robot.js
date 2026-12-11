@@ -247,6 +247,9 @@ export function buildRobot(parent) {
   oval(shell, -0.33, 0.433, -0.18, 0.027, 0.026, 0.027, M.orange)
   for (let i = 0; i < 3; i++) box(shell, -0.048 + i * 0.045, 0.205, 0.256, 0.018, 0.025, 0.017, M.brass)
   bake(shell)
+  // The iris illumination is isolated from the backpack lights and gate beacons.
+  const eyeLight = M.cyan.clone()
+  for (const part of shell.children) if (part.material === M.cyan) part.material = eyeLight
   head.scale.setScalar(1.105)
 
   const arms = [],
@@ -324,8 +327,15 @@ export function buildRobot(parent) {
       lift = 0,
       wallAhead = 0,
       celebration = 0,
+      discardTime = 0,
+      faultTime = 0,
     } = {},
   ) {
+    const shorted = mode === 'failed',
+      blink = shorted ? Math.exp(-2.0 * faultTime) * Math.max(0, Math.sin(faultTime * 38)) : 0.0
+    eyeLight.color.setHex(shorted ? 0xd86145 : 0x8ce8ed)
+    eyeLight.emissive.setHex(shorted ? 0xed3d18 : 0x2a9aaf)
+    eyeLight.emissiveIntensity = shorted ? 0.07 + 2.1 * blink : 0.62
     const phase = distance / 1.48,
       cycle = phase * 2 * PI,
       step = Math.sin(cycle)
@@ -352,6 +362,20 @@ export function buildRobot(parent) {
         : turn * 0.32 + 0.042 * step * gait,
       -body.rotation.z * 0.6 - 0.024,
     )
+    const windup = pulse(0, 0.14, 0.22, 0.36, discardTime),
+      release = pulse(0.16, 0.38, 0.51, 0.93, discardTime)
+    if (mode === 'discard') {
+      body.rotation.y += -0.34 * windup + 0.43 * release
+      head.rotation.y -= 0.32 * release
+    }
+    if (mode === 'failed') {
+      const drop = smooth(0.11, 0.83, faultTime),
+        twitch = Math.sin(72 * faultTime) * Math.exp(-2.4 * faultTime)
+      head.rotation.x += 0.48 * drop
+      head.rotation.z += 0.23 * drop + 0.16 * twitch
+      body.rotation.x += 0.3 * drop
+      body.rotation.z += 0.07 * twitch
+    }
     for (const { s, shoulder, elbow } of arms) {
       let ax = -0.12 + s * step * 0.7 * walk,
         az = s * 0.12,
@@ -410,6 +434,15 @@ export function buildRobot(parent) {
       }
       shoulder.rotation.set(mix(ax, actionX, w), 0, mix(az, actionZ, w))
       elbow.rotation.x = mix(ex, actionElbow, w)
+      if (mode === 'discard' && s < 0) {
+        shoulder.rotation.x -= 0.95 * windup + 0.51 * release
+        shoulder.rotation.z -= 0.29 * windup + 1.06 * release
+        elbow.rotation.x += -0.98 * windup + 0.24 * release
+      }
+      if (mode === 'failed') {
+        shoulder.rotation.x += Math.sin(faultTime * 65 + s) * 0.32 * Math.exp(-2.6 * faultTime)
+        elbow.rotation.x += 0.23 * smooth(0, 0.76, faultTime)
+      }
       if (mode === 'won' && s === 1) {
         shoulder.rotation.z = mix(shoulder.rotation.z, 2.36 + 0.17 * Math.sin(t * 6), celebration)
         elbow.rotation.x = mix(elbow.rotation.x, -0.67, celebration)

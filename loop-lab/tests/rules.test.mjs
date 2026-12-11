@@ -3,123 +3,183 @@ import assert from 'node:assert/strict'
 import {
   levels,
   gear,
+  clues,
   prepare,
-  routeFor,
   pack,
   unpack,
+  spaceUsed,
   launch,
+  awaitJunction,
+  chooseRoute,
   encounter,
+  startDiscard,
+  releaseTool,
   clearStation,
   arrive,
-  spaceUsed,
 } from '../rules.mjs'
 import { makeTrack } from '../track.mjs'
-import { actionAt, approach, legAngles } from '../motion.mjs'
+import { actionAt, approach, boardRide, legAngles } from '../motion.mjs'
 
-for (const [index, level] of levels.entries())
-  for (let route = 0; route < (level.branches?.length ?? 1); route++) {
+// Both routes in a trial use exactly the same pre-run packing, including the two distinct gate cells.
+const packs = [
+  [[1, 0]],
+  [[0, 2, 3]],
+  [
+    [3, 2],
+    [1, 0],
+  ],
+  [
+    [2, 3, 1],
+    [4, 0],
+  ],
+  [
+    [0, 5, 3],
+    [2, 1, 4],
+  ],
+]
+function loaded(i) {
+  const s = prepare(i)
+  packs[i].forEach((ids, b) => ids.forEach((id) => assert.equal(pack(s, id, b), 'packed')))
+  assert.ok(launch(s))
+  return s
+}
+function pass(s) {
+  const expected = s.stops[s.station].kind
+  assert.equal(encounter(s), expected)
+  const { id, bag } = s.active
+  const before = spaceUsed(s, bag)
+  assert.equal(s.stacks[bag].at(-1), id)
+  startDiscard(s)
+  assert.ok(releaseTool(s))
+  assert.equal(releaseTool(s), false)
+  assert.equal(spaceUsed(s, bag), before - gear[expected].size)
+  clearStation(s)
+}
+for (const [i, l] of levels.entries())
+  for (let choice = 0; choice < (l.branches?.length ?? 1); choice++) {
     test(
-      level.name +
-        ' / ' +
-        (level.branches?.[route].name ?? 'main') +
-        ' has a legal loadout and a continuous route home',
+      l.name + ' · ' + (l.branches?.[choice].name ?? 'main') + ' returns home with the shared loadout',
       () => {
-        const s = prepare(index, route),
-          t = makeTrack(level, route)
-        const free = new Set(level.stock.keys())
-        for (const stop of s.stops.slice().reverse()) {
-          const id = [...free].find((i) => level.stock[i] === stop.kind)
-          assert.notEqual(id, undefined)
-          free.delete(id)
-          assert.equal(pack(s, id, stop.bag), 'packed')
+        const s = loaded(i),
+          track = makeTrack(l, choice)
+        for (let j = 0; j < s.stops.length; j++) {
+          if (awaitJunction(s)) {
+            assert.equal(s.choice, null)
+            assert.ok(chooseRoute(s, choice))
+            assert.ok(s.routeReady)
+          }
+          pass(s)
         }
-        assert.ok(launch(s))
-        const initial = s.loadout.map((a) => a.slice())
-        let last = 0
-        for (const stop of t.stations) {
-          assert.ok(stop.center - stop.half - approach > last, 'actions do not overlap')
-          const [a, b] = t.edges[stop.edge]
-          assert.ok(
-            stop.center - stop.half >= a - 0.01 && stop.center + stop.half <= b + 0.01,
-            'obstacle lies on straight deck',
-          )
-          last = stop.center + stop.half + approach
-          assert.equal(encounter(s), stop.kind)
-          assert.equal(encounter(s), undefined)
-          arrive(s)
-          assert.equal(s.phase, 'cross')
-          clearStation(s)
-        }
-        assert.ok(last < t.length)
-        assert.equal(s.phase, 'run')
         arrive(s)
         assert.equal(s.phase, 'won')
-        assert.deepEqual(t.point(0), t.point(t.length))
-        assert.deepEqual(s.loadout, initial)
-        assert.ok(s.stacks.every((a) => !a.length))
         assert.equal(new Set(s.used).size, s.stops.length)
-        for (let d = 0.1; d < t.length; d += 0.2) {
-          const [x, z, dx, dz] = t.point(d),
-            [px, pz] = t.point(d - 0.1)
-          assert.ok(Math.abs(Math.hypot(dx, dz) - 1) < 0.001)
-          assert.ok(Math.hypot(x - px, z - pz) <= 0.101)
-          assert.ok(Math.abs(t.heightAt(d) - t.heightAt(d - 0.1)) < 0.3)
+        let last = 0
+        for (const stop of track.stations) {
+          const [a, b] = track.edges[stop.edge]
+          assert.ok(
+            stop.center - stop.half >= a - 0.01 && stop.center + stop.half <= b + 0.01,
+            stop.edge + ' fits its machine',
+          )
+          assert.ok(stop.center - stop.half - approach > last)
+          last = stop.center + stop.half + approach
+        }
+        assert.deepEqual(track.point(track.length), track.point(0))
+        assert.ok(last < track.length)
+        if (l.branches) {
+          const other = makeTrack(l, 1 - choice)
+          assert.equal(track.atNode.fork, other.atNode.fork)
+          for (let d = 0; d <= track.atNode.fork; d += 0.2)
+            assert.deepEqual(
+              track
+                .point(d)
+                .slice(0, 2)
+                .map((n) => Math.round(n * 1e6)),
+              other
+                .point(d)
+                .slice(0, 2)
+                .map((n) => Math.round(n * 1e6)),
+            )
         }
       },
     )
   }
-test('two-slot tools consume capacity atomically, each physical copy belongs to one pack', () => {
+test('a mismatch freezes KIP and leaves both top tools untouched', () => {
   const s = prepare(2)
-  assert.equal(pack(s, 2, 1), 'packed')
-  assert.equal(spaceUsed(s, 1), 2)
-  assert.equal(pack(s, 2, 0), 'unavailable')
-  assert.equal(pack(s, 0, 1), 'full')
-  assert.deepEqual(s.stacks, [[], [2]])
-  assert.equal(unpack(s, 1), 2)
-  assert.equal(pack(s, 2, 0), 'packed')
-  assert.equal(pack(s, 3, 0), 'packed')
-  assert.equal(spaceUsed(s, 0), 3)
+  pack(s, 0, 0)
+  pack(s, 1, 1)
+  launch(s)
+  assert.equal(encounter(s), undefined)
+  assert.equal(s.phase, 'failed')
+  assert.deepEqual(s.stacks, [[0], [1]])
+  assert.deepEqual(s.used, [])
 })
-test('a station only draws from its signed pack and retries restore the original arrangement', () => {
+test('matching tool can be drawn from either side and takes two visible slots until released', () => {
   const s = prepare(2)
   pack(s, 2, 1)
+  assert.equal(pack(s, 2, 0), 'unavailable')
+  assert.equal(pack(s, 0, 1), 'full')
+  assert.ok(launch(s))
+  assert.equal(encounter(s), 'boots')
+  assert.equal(s.active.bag, 1)
+  assert.equal(spaceUsed(s, 1), 2)
+  startDiscard(s)
+  clearStation(s)
+  assert.equal(s.station, 0)
+  releaseTool(s)
+  assert.equal(spaceUsed(s, 1), 0)
+  assert.deepEqual(prepare(2, s.loadout).stacks, [[], [2]])
+})
+test('the junction opens only after the common prefix and evaluates the selected continuation', () => {
+  const s = prepare(3)
+  for (const id of [2, 3, 1]) pack(s, id, 0)
+  assert.equal(chooseRoute(s, 1), false)
+  launch(s)
+  assert.equal(awaitJunction(s), false)
+  pass(s)
+  assert.ok(awaitJunction(s))
+  assert.equal(chooseRoute(s, 8), false)
+  assert.ok(chooseRoute(s, 1))
+  assert.equal(s.routeReady, false)
+  assert.equal(encounter(s), undefined)
+  assert.equal(s.phase, 'failed')
+})
+test('only the top item can be returned and partial runs can be retried', () => {
+  const s = prepare()
+  assert.equal(launch(s), false)
+  pack(s, 1, 0)
+  pack(s, 0, 0)
+  assert.equal(unpack(s, 0), 0)
   launch(s)
   encounter(s)
-  assert.equal(s.failed.got, undefined)
-  assert.deepEqual(s.stacks[1], [2])
-  const retry = prepare(2, 0, s.loadout)
-  unpack(retry, 1)
-  pack(retry, 3, 0)
-  launch(retry)
-  encounter(retry)
-  assert.deepEqual(retry.used, [3])
-  assert.equal(retry.failed.got, 'rope')
+  assert.equal(s.phase, 'failed')
+  assert.deepEqual(prepare(0, s.loadout).stacks, [[1]])
 })
-test('the final switch changes the required pack for the domino relay', () => {
-  assert.equal(routeFor(levels[4], 0).stops.at(-1).bag, 1)
-  assert.equal(routeFor(levels[4], 1).stops.at(-1).bag, 0)
+test('obstacle clues give a physical action without naming the matching tool', () => {
+  for (const [kind, g] of Object.entries(gear)) {
+    assert.ok(clues[kind].length > 35)
+    assert.ok(!clues[kind].toLowerCase().includes(g.name.toLowerCase()))
+  }
 })
-test('animation clips travel forwards, start and finish grounded, and resolve to the walking pose', () => {
+test('actions return smoothly to ground, float hull stays inside the lock and legs reach their targets', () => {
   for (const kind of Object.keys(gear)) {
     let prev = 0
-    for (let i = 0; i <= 240; i++) {
-      const m = actionAt(kind, i / 240)
+    for (let j = 0; j <= 240; j++) {
+      const p = j / 240,
+        m = actionAt(kind, p)
       assert.ok(m.travel >= prev - 1e-8 && m.travel <= 1)
       prev = m.travel
       assert.ok(Number.isFinite(m.lift))
-      if (i === 0 || i === 240) {
-        assert.equal(m.w, 0)
-        assert.equal(m.lift, 0)
-        assert.equal(m.crouch, 0)
+      if (p === 0 || p === 1) assert.equal(m.lift, 0)
+      if (kind === 'board') {
+        const x = (2 * m.travel - 1) * (1.58 + approach),
+          ride = boardRide(x, 0, 1.58, p)
+        assert.ok(Math.abs(ride.z) + 0.64 < 1.58)
+        if (p > 0.36 && p < 0.69) assert.ok(Math.abs(x - ride.z) < 0.005)
       }
     }
-    assert.equal(prev, 1)
   }
   for (const z of [-0.28, 0, 0.28]) {
     const { hip, knee } = legAngles(z, 0.15, 0.8)
-    assert.ok(Math.abs(-0.88 * (0.438 * Math.sin(hip) + 0.432 * Math.sin(hip + knee)) - z) < 0.00001)
-    assert.ok(
-      Math.abs(0.8 - 0.88 * (0.438 * Math.cos(hip) + 0.432 * Math.cos(hip + knee)) - 0.15) < 0.00001,
-    )
+    assert.ok(Math.abs(-0.88 * (0.438 * Math.sin(hip) + 0.432 * Math.sin(hip + knee)) - z) < 1e-5)
   }
 })

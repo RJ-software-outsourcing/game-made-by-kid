@@ -1,54 +1,62 @@
-import { T, PI, V, M, group, mesh, box, cyl, plate, bake, torus, tube, mat } from './model-kit.js'
-import { gear } from './rules.mjs'
-import { smooth, pulse, approach } from './motion.mjs'
+import { T, PI, V, M, group, box, plate, bake, torus, tube } from './model-kit.js'
+import { smooth, pulse, clamp, boardRide } from './motion.mjs'
+import { waterLine, flameBank, grappleLine } from './optics.js'
+import { particlePool } from './particles.js'
 import { buildGear } from './gear.js'
+
 export function effects(scene, robot) {
-  const held = {}
-  for (const id of ['jet', 'board', 'foam', 'cell', 'striker']) {
-    const obj = buildGear(id)
-    const mount = ['foam', 'cell', 'striker'].includes(id) ? robot.arms[0].elbow : robot.root
-    mount.add(obj)
+  const emitters = particlePool(scene),
+    spent = group(scene),
+    hand = V(),
+    anchor = V(),
+    end = V()
+  const models = {},
+    held = {},
+    rot = new T.Quaternion(),
+    basis = new T.Quaternion()
+  const palm = robot.arms[0].elbow
+  for (const kind of ['jet', 'rope', 'board', 'foam', 'cell', 'boots', 'striker']) {
+    const model = buildGear(kind)
+    models[kind] = model
+    if (kind === 'boots') continue
+    const obj = model.clone()
+    obj.name = 'Equipped ' + kind
+    held[kind] = obj
+    const holder = kind === 'board' ? scene : kind === 'jet' ? robot.body : palm
+    holder.add(obj)
     obj.visible = false
-    if (id === 'foam') {
-      obj.scale.setScalar(0.6)
-      obj.position.set(0, -0.46, 0.11)
-      obj.rotation.x = PI / 2
-    }
-    if (id === 'jet') {
-      obj.scale.setScalar(0.9)
-      obj.position.set(0, 1.14, -0.51)
-      obj.rotation.x = -0.1
-    }
-    if (id === 'board') {
-      obj.scale.setScalar(1.5)
-      obj.position.set(0, -0.38, 0.09)
-    }
-    if (id === 'cell' || id === 'striker') {
-      obj.scale.setScalar(0.54)
-      obj.position.set(0, -0.49, 0.055)
-      obj.rotation.x = 0.58
+    if (kind === 'jet') {
+      obj.scale.setScalar(0.96)
+      obj.position.set(0, 0.2, -0.52)
+      obj.rotation.x = -0.12
+    } else if (kind === 'board') obj.scale.setScalar(1.12)
+    else {
+      obj.scale.setScalar(kind === 'rope' ? 0.4 : kind === 'foam' ? 0.62 : 0.54)
+      obj.position.set(0, -0.48, 0.065)
+      obj.rotation.x = kind === 'foam' ? PI / 2 : 0.58
     }
     obj.userData.restScale = obj.scale.x
-    held[id] = obj
   }
-  const jets = group(held.jet, 0, 0.118, 0)
-  for (const s of [-1, 1]) {
-    const plume = cyl(jets, s * 0.25, -0.45, 0.12, 0.115, 0.009, 0.9, M.cyan)
-    plume.castShadow = false
-    const core = cyl(jets, s * 0.25, -0.24, 0.12, 0.086, 0.012, 0.48, M.light)
-    core.castShadow = false
-  }
-  const cable = cyl(scene, 0, 0, 0, 0.021, 0.021, 1, M.brass, 8),
-    anchor = V(),
-    hand = V(),
-    end = V()
-  const mistMat = mat(0xf9f9e8, 0.0, 0.83, { transparent: true, opacity: 0.79, depthWrite: false })
-  const fog = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), mistMat, 47)
-  fog.frustumCulled = false
-  scene.add(fog)
-  const dummy = new T.Object3D(),
-    particle = V()
-  const claw = group(scene)
+  const nozzles = [-0.25, 0.25].map((x) => group(held.jet, x, 0.114, 0.019))
+  const thrust = flameBank(
+    held.jet,
+    nozzles.map((n) => ({
+      x: n.position.x,
+      y: n.position.y,
+      z: n.position.z,
+      width: 0.15,
+      height: -1.13,
+    })),
+    true,
+  )
+  const shoes = robot.legs.map(({ foot }) => {
+    const g = group(foot)
+    plate(g, 0, -0.123, 0.059, 0.247, 0.09, 0.408, 0.045, M.gun)
+    for (const x of [-0.119, 0.119]) box(g, x, -0.114, 0.063, 0.014, 0.025, 0.235, M.cyan)
+    return bake(g)
+  })
+  const line = grappleLine(scene),
+    claw = group(scene)
   tube(
     claw,
     [
@@ -61,108 +69,371 @@ export function effects(scene, robot) {
     0.029,
     M.steel,
   )
-  const dustMaterial = new T.MeshBasicMaterial({
-    color: 0xc3ae8d,
-    transparent: true,
-    opacity: 0.3,
-    depthWrite: false,
-  })
-  const landing = torus(scene, 0, 0, 0, 0.47, 0.022, dustMaterial, 'y')
+  const dustMat = new T.MeshBasicMaterial({
+      color: 0xaba68d,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    }),
+    landing = torus(scene, 0, 0, 0, 0.46, 0.019, dustMat, 'y')
   landing.castShadow = false
-  const ripples = []
-  for (let i = 0; i < 3; i++) {
-    const w = torus(scene, 0, 0, 0, 0.48, 0.017, M.cyan, 'y')
-    w.castShadow = false
-    ripples.push(w)
+  const faultLamp = new T.MeshBasicMaterial({ color: 0xfb7149, transparent: true, depthWrite: false })
+  const warning = torus(scene, 0, 0, 0, 0.52, 0.025, faultLamp, 'y')
+  warning.castShadow = false
+  let toss = null,
+    previous = '',
+    age = 0,
+    beat = 0
+  const rnd = () => Math.random() - 0.5
+  function burst(type, pos, count, speed, color) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * PI * 2,
+        r = speed * (0.35 + 0.65 * Math.random())
+      emitters.emit(
+        type,
+        pos.x,
+        pos.y,
+        pos.z,
+        Math.sin(a) * r,
+        0.45 + Math.random() * speed,
+        Math.cos(a) * r,
+        0.07 + Math.random() * 0.1,
+        0.38 + Math.random() * 0.53,
+        color,
+      )
+    }
   }
-  const shoes = robot.legs.map(({ foot }) => {
-    const g = group(foot)
-    plate(g, 0, -0.123, 0.059, 0.247, 0.09, 0.408, 0.045, M.gun)
-    for (const x of [-0.119, 0.119]) box(g, x, -0.114, 0.063, 0.014, 0.025, 0.235, M.cyan)
-    return bake(g)
-  })
-  const socketRotation = new T.Quaternion(),
-    handRotation = new T.Quaternion()
-  return function update(id, p, t, station, d, track, lift, socket) {
-    const { point, heightAt } = track
-    const center = track.stations[station]?.center ?? 0
-    const reveal = pulse(0.005, 0.13, 0.87, 0.995, p)
+  function beginDiscard(kind) {
+    const copy = models[kind].clone(),
+      source = held[kind] ?? shoes[0]
+    copy.name = 'Spent ' + kind
+    source.updateWorldMatrix(true, false)
+    source.getWorldPosition(copy.position)
+    source.getWorldQuaternion(copy.quaternion)
+    copy.scale.setScalar(held[kind]?.userData.restScale ?? 0.72)
+    spent.add(copy)
+    toss = {
+      copy,
+      start: copy.position.clone(),
+      rot: copy.quaternion.clone(),
+      release: null,
+      land: null,
+      targetRot: null,
+      kind,
+      impact: false,
+    }
+  }
+  function throwTool(t, track, d, dropSite) {
+    if (!toss) return
+    const { copy, start, rot: fromRot, kind } = toss
+    if (!toss.release) {
+      palm.localToWorld(hand.set(0, -0.49, 0.09))
+      palm.getWorldQuaternion(rot)
+      const reach = smooth(kind === 'board' ? 0.09 : 0, 0.31, t)
+      copy.position.lerpVectors(start, hand, reach)
+      if (kind === 'board') copy.position.y += 0.59 * pulse(0, 0.12, 0.16, 0.31, t)
+      copy.quaternion.slerpQuaternions(fromRot, rot, reach * 0.82)
+      if (t < 0.36) return
+      toss.release = copy.position.clone()
+      toss.releaseRot = copy.quaternion.clone()
+      const [, , dx, dz] = track.point(d)
+      toss.land = dropSite(d, track, kind === 'board' ? 0.7 : 0.48)
+      toss.targetRot = new T.Quaternion().setFromEuler(
+        new T.Euler(
+          kind === 'board' ? 0.04 : 1.25,
+          Math.atan2(dx, dz) + 0.52,
+          kind === 'board' ? 0.04 : 0.25,
+          'YXZ',
+        ),
+      )
+      copy.quaternion.copy(toss.targetRot)
+      copy.position.set(0, 0, 0)
+      copy.updateWorldMatrix(true, true)
+      toss.land.y = -0.072 - new T.Box3().setFromObject(copy, true).min.y
+    }
+    const u = clamp((t - 0.36) / 0.54)
+    copy.position.lerpVectors(toss.release, toss.land, u)
+    copy.position.y += 0.83 * 4 * u * (1 - u)
+    copy.quaternion.slerpQuaternions(toss.releaseRot, toss.targetRot, smooth(0, 1, u))
+    copy.rotateZ(0.65 * Math.sin(PI * u))
+    if (t >= 0.9) {
+      const k = clamp((t - 0.9) / 0.14)
+      copy.position.y += 0.063 * Math.sin(PI * k)
+      if (!toss.impact) {
+        toss.impact = true
+        copy.traverse((o) => {
+          if (o.material === M.cyan || o.material === M.light) o.material = M.gun
+        })
+        burst('smoke', copy.position, 4, 0.26)
+      }
+    }
+  }
+  function reset() {
+    toss = null
+    spent.clear()
+    emitters.reset()
+    previous = ''
+    age = beat = 0
+    warning.visible = false
+    for (const o of Object.values(held)) o.visible = false
+  }
+  function update({ state, p, time, dt, distance, track, discardTime, socket, pixels, dropSite }) {
+    const phase = state.phase,
+      id = phase === 'cross' ? state.active.kind : null,
+      stop = track.stations[state.station],
+      center = stop?.center ?? 0
+    const [x, z, dx, dz] = track.point(distance),
+      base = track.walkHeight(distance)
+    if (previous !== phase) {
+      age = beat = 0
+      previous = phase
+    }
+    age += dt
+    robot.root.updateWorldMatrix(true, true)
+    const reveal = smooth(0, 0.1, p)
     for (const [key, o] of Object.entries(held)) {
-      o.visible = id === key && reveal > 0.004
+      o.visible = id === key
       if (o.visible) o.scale.setScalar(o.userData.restScale * reveal)
     }
-    if (id === 'cell' && socket) {
-      const cell = held.cell
-      cell.visible = p < 0.4 && reveal > 0.004
-      if (cell.visible) {
-        const insert = smooth(0.16, 0.38, p)
-        socket.getWorldPosition(end)
-        cell.parent.worldToLocal(end)
-        cell.position.set(0, -0.49, 0.055).lerp(end, insert)
-        cell.parent.getWorldQuaternion(handRotation)
-        socket.getWorldQuaternion(socketRotation)
-        cell.rotation.set(0.58, 0, 0)
-        cell.quaternion.slerp(handRotation.invert().multiply(socketRotation), insert)
+    const fire = id === 'jet' ? pulse(0.09, 0.22, 0.73, 0.86, p) : 0
+    thrust(time, fire)
+    if (fire > 0.02)
+      emitters.stream('jet', 75 * fire, dt, () => {
+        const n = nozzles[Math.random() < 0.5 ? 0 : 1]
+        n.getWorldPosition(end)
+        emitters.emit(
+          'smoke',
+          end.x + rnd() * 0.14,
+          end.y - 0.72 * fire,
+          end.z + rnd() * 0.14,
+          -dx * 0.75 + rnd() * 0.68,
+          -1.6 + rnd() * 0.75,
+          -dz * 0.75 + rnd() * 0.68,
+          0.26,
+          0.95 + Math.random() * 0.55,
+        )
+        if (Math.random() < 0.26)
+          emitters.emit(
+            'spark',
+            end.x,
+            end.y - 0.31,
+            end.z,
+            rnd() * 0.3,
+            -2.3,
+            rnd() * 0.3,
+            0.075,
+            0.29,
+          )
+      })
+    if (fire > 0.15 && (p < 0.28 || p > 0.73)) {
+      emitters.stream('groundWash', 42 * fire, dt, () => {
+        const a = Math.random() * PI * 2
+        emitters.emit(
+          'smoke',
+          x + Math.cos(a) * 0.25,
+          base + 0.04,
+          z + Math.sin(a) * 0.26,
+          Math.cos(a) * 1.55,
+          0.17 + Math.random() * 0.33,
+          Math.sin(a) * 1.55,
+          0.21,
+          0.58,
+        )
+      })
+    }
+    let wake = null
+    if (id === 'board') {
+      const b = held.board,
+        ride = boardRide(distance, center, stop.half, p),
+        [bx, bz] = track.point(center + ride.z),
+        deploy = smooth(0.035, 0.245, p)
+      palm.localToWorld(hand.set(0, -0.48, 0.06))
+      b.position.set(
+        bx - dz * 0.07 * Math.sin(p * 6.28),
+        track.heightAt(center) + waterLine - 0.119 + ride.heave,
+        bz + dx * 0.07 * Math.sin(p * 6.28),
+      )
+      b.position.lerp(hand, 1 - deploy)
+      b.position.y += 0.3 * Math.sin(Math.PI * deploy)
+      b.rotation.set(-0.69 * (1 - deploy), Math.atan2(dx, dz), ride.roll + 0.7 * (1 - deploy), 'YXZ')
+      wake = { z: ride.z, strength: ride.wet }
+      if ((beat === 0 && p >= 0.22) || (beat === 1 && p >= 0.35) || (beat === 2 && p >= 0.77)) {
+        anchor.set(bx, track.heightAt(center) + waterLine + 0.03, bz)
+        burst('spray', anchor, beat === 1 ? 21 : 13, beat === 1 ? 1.65 : 1.18)
+        beat++
       }
+      if (ride.wet > 0.03)
+        emitters.stream('water', 47 * ride.wet, dt, () => {
+          const s = Math.random() < 0.5 ? -1 : 1
+          emitters.emit(
+            'spray',
+            b.position.x + dz * s * 0.28 + dx * 0.17,
+            b.position.y + 0.16,
+            b.position.z - dx * s * 0.28 + dz * 0.17,
+            dz * s * (0.75 + Math.random()) - dx * 0.65,
+            0.48 + Math.random() * 0.98,
+            -dx * s * (0.75 + Math.random()) - dz * 0.65,
+            0.068 + 0.056 * Math.random(),
+            0.31 + Math.random() * 0.18,
+          )
+        })
+    }
+    if (id === 'cell' && socket) {
+      const cell = held.cell,
+        insert = smooth(0.15, 0.37, p) * (1 - smooth(0.5, 0.67, p))
+      cell.visible = p < 0.4 || p >= 0.5
+      socket.getWorldPosition(end)
+      palm.worldToLocal(end)
+      cell.position.set(0, -0.48, 0.065).lerp(end, insert)
+      palm.getWorldQuaternion(basis)
+      socket.getWorldQuaternion(rot)
+      cell.rotation.set(0.58, 0, 0)
+      cell.quaternion.slerp(basis.invert().multiply(rot), insert)
+      if (p > 0.33 && p < 0.5)
+        emitters.stream('charge', 36, dt, () => {
+          socket.getWorldPosition(end)
+          burst('arc', end, 1, 0.9)
+        })
     }
     for (const shoe of shoes) {
-      shoe.visible = id === 'boots' && reveal > 0.01
-      shoe.scale.setScalar(0.84 + 0.16 * reveal)
+      shoe.visible = id === 'boots'
+      shoe.scale.setScalar(0.85 + 0.15 * reveal)
     }
-    held.board.position.y = -0.39 - lift + 0.024 * Math.sin(p * PI * 4)
-    held.board.rotation.z = 0.047 * Math.sin(p * PI * 3) * reveal
-    jets.visible = id === 'jet' && p > 0.12 && p < 0.85
-    jets.scale.y = (1.05 + 0.19 * Math.sin(t * 31)) * pulse(0.1, 0.23, 0.73, 0.88, p)
-    claw.visible = cable.visible = id === 'rope' && p > 0.055 && p < 0.67
-    if (cable.visible) {
-      const [x, z] = point(center)
-      anchor.set(x, heightAt(center) + 1.68, z)
-
-      robot.arms[0].elbow.localToWorld(hand.set(0, -0.44, 0.04))
-      const cast = smooth(0.055, 0.2, p) * (1 - smooth(0.54, 0.67, p))
+    if (id === 'boots')
+      emitters.stream('wind', 27, dt, () => {
+        const lateral = -0.88 + Math.random() * 0.36,
+          offset = rnd() * 1.6
+        emitters.emit(
+          'gust',
+          x + dz * lateral + dx * offset,
+          base + 0.45 + Math.random() * 0.85,
+          z - dx * lateral + dz * offset,
+          dz * 2.15,
+          0.09,
+          -dx * 2.15,
+          0.23,
+          0.57,
+        )
+        if (Math.random() < 0.2) {
+          shoes[Math.random() < 0.5 ? 0 : 1].getWorldPosition(end)
+          burst('arc', end, 1, 0.48)
+        }
+      })
+    claw.visible = id === 'rope' && p > 0.04 && p < 0.7
+    if (claw.visible) {
+      const [ax, az] = track.point(center)
+      anchor.set(ax, track.heightAt(center) + 1.68, az)
+      palm.localToWorld(hand.set(0, -0.46, 0.05))
+      const cast = smooth(0.04, 0.18, p) * (1 - smooth(0.56, 0.7, p))
       anchor.lerpVectors(hand, anchor, cast)
-      anchor.y += 0.4 * Math.sin(PI * cast)
+      anchor.y += 0.33 * Math.sin(PI * cast)
       claw.position.copy(anchor)
       end.copy(anchor).sub(hand)
-      cable.position.copy(hand).addScaledVector(end, 0.5)
-      cable.scale.y = end.length()
-      cable.quaternion.setFromUnitVectors(V(0, 1, 0), end.normalize())
-    }
-    landing.visible = id === 'jet' && p > 0.83
-    if (landing.visible) {
-      const u = (p - 0.83) / 0.17,
-        [x, z] = point(center + (gear.jet.span + approach) * 0.75)
-      landing.position.set(x, heightAt(d) + 0.024, z)
-      landing.scale.setScalar(0.37 + u * 1.67)
-      dustMaterial.opacity = (1 - u) * 0.44
-    }
-    fog.visible = id === 'foam' && p > 0.13 && p < 0.54
-    if (fog.visible) {
-      const [x, z, dx, dz] = point(d)
-      // Emit from the visible canister towards the burner bank.
-      held.foam.localToWorld(hand.set(-0.2, 0.2, 0.16))
-      for (let i = 0; i < 47; i++) {
-        const a = (t * 1.8 + i * 0.618) % 1,
-          spread = 0.018 + a * 0.35
-        particle.set(
-          hand.x + dx * (0.1 + a * 1.85) - dz * Math.sin(i * 9.3) * spread,
-          hand.y - a * (hand.y - heightAt(d) - 0.13) + Math.cos(i * 7.2) * spread,
-          hand.z + dz * (0.1 + a * 1.85) + dx * Math.sin(i * 9.3) * spread,
-        )
-        dummy.position.copy(particle)
-        dummy.scale.setScalar((0.035 + 0.09 * a) * (1 - 0.35 * a))
-        dummy.updateMatrix()
-        fog.setMatrixAt(i, dummy.matrix)
+      claw.rotation.z = 0.38 * (1 - cast) * Math.sin(PI * cast * 2)
+      line(true, hand, anchor, smooth(0.7, 1, cast), time)
+      if (p > 0.155 && p < 0.21 && !beat) {
+        burst('spark', anchor, 8, 1.2)
+        beat++
       }
-      fog.instanceMatrix.needsUpdate = true
     }
-    ripples.forEach((o, i) => {
-      o.visible = id === 'board' && p > 0.24 && p < 0.85
-      if (!o.visible) return
-      const q = (p * 4 + i / 3) % 1,
-        [x, z, dx, dz] = point(d)
-      o.position.set(x - dx * (q * 0.85), heightAt(d) - 0.078, z - dz * (q * 0.85))
-      o.scale.set(0.56 + q * 0.94, 0.58 + q * 0.72, 1)
-    })
+    if (!claw.visible) line(false)
+    landing.visible = id === 'jet' && p > 0.81 && p < 0.99
+    if (landing.visible) {
+      let q = (p - 0.81) / 0.18
+      const [lx, lz] = track.point(center + stop.half + 0.14)
+      landing.position.set(lx, base + 0.025, lz)
+      landing.scale.setScalar(0.42 + 1.65 * q)
+      dustMat.opacity = (1 - q) * 0.46
+      if (!beat) {
+        burst('smoke', landing.position, 11, 0.68)
+        beat++
+      }
+    }
+    if (id === 'foam' && p > 0.12 && p < 0.55) {
+      held.foam.localToWorld(hand.set(-0.2, 0.2, 0.16))
+      const [fx, fz] = track.point(center)
+      emitters.stream('nozzle', 138, dt, () => {
+        const life = 0.32 + Math.random() * 0.13
+        emitters.emit(
+          'foam',
+          hand.x,
+          hand.y,
+          hand.z,
+          (fx - hand.x + rnd() * 0.95) / life,
+          (base + 0.22 - hand.y + rnd() * 0.42) / life,
+          (fz - hand.z + rnd() * 0.85) / life,
+          0.115 + 0.09 * Math.random(),
+          life + 0.1,
+        )
+      })
+      emitters.stream('steam', 34, dt, () =>
+        emitters.emit(
+          'steam',
+          fx + rnd() * 1.52,
+          base + 0.23,
+          fz + rnd() * 1.2,
+          rnd() * 0.44,
+          0.65 + Math.random() * 0.6,
+          rnd() * 0.44,
+          0.3,
+          1.22,
+        ),
+      )
+    }
+    if (id === 'striker') {
+      const tile = Math.min(8, Math.max(0, Math.floor((p - 0.16) / 0.045) + 1))
+      while (beat < tile) {
+        const [sx, sz, sDx, sDz] = track.point(center - stop.half + 0.25 + beat * 0.335)
+        end.set(sx - 0.55 * sDz, base + 0.17, sz + 0.55 * sDx)
+        burst('spark', end, 4, 0.72)
+        beat++
+      }
+    }
+    if (phase === 'discard') throwTool(discardTime, track, distance, dropSite)
+    warning.visible = phase === 'failed'
+    if (warning.visible) {
+      warning.position.set(x, base + 0.023, z)
+      warning.scale.setScalar(0.8 + 0.32 * ((age * 1.4) % 1))
+      faultLamp.opacity = 0.6 - 0.42 * ((age * 1.4) % 1)
+      if (age < 0.74 && beat < 3 && age > beat * 0.2) {
+        robot.head.getWorldPosition(end)
+        burst('arc', end, 7, 1.7)
+        beat++
+      }
+      emitters.stream('fault', age < 1.25 ? 18 : 3, dt, () =>
+        emitters.emit(
+          'smoke',
+          x,
+          base + 1.73,
+          z,
+          rnd() * 0.29,
+          0.52 + Math.random() * 0.32,
+          rnd() * 0.24,
+          0.19,
+          0.86,
+        ),
+      )
+    }
+    if (phase === 'won' && beat < 3 && age >= beat * 0.37) {
+      const palette = [0xe68943, 0x2cae9c, 0xf1c44d, 0x718ed7, 0xf0ddad]
+      for (const s of [-1, 1])
+        for (let j = 0; j < 33; j++)
+          emitters.emit(
+            'paper',
+            x + dz * s * 0.98,
+            base + 0.24,
+            z - dx * s * 0.98,
+            dz * s * (0.25 + Math.random() * 1.22) + rnd() * 2.1,
+            3.3 + Math.random() * 2.2,
+            -dx * s * 0.8 + rnd() * 2.45,
+            0.1 + Math.random() * 0.13,
+            1.65 + Math.random() * 0.77,
+            palette[j % palette.length],
+          )
+      beat++
+    }
+    emitters.draw(dt, pixels)
+    return { wake, age }
   }
+  return { update, beginDiscard, reset }
 }

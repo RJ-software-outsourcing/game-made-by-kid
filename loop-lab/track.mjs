@@ -12,7 +12,10 @@ export function makeTrack(level, choice = 0) {
   const turns = points.map((p, i) => {
     const a = points[(i + n - 1) % n],
       b = points[(i + 1) % n]
-    const radius = i === 0 ? 0 : Math.min(1.32, dist(p, a) * 0.25, dist(p, b) * 0.25)
+    const radius =
+      i === 0 || keys[i] === 'fork' || keys[i] === 'merge'
+        ? 0
+        : Math.min(1.32, dist(p, a) * 0.25, dist(p, b) * 0.25)
     return { enter: lerp(p, a, radius / dist(p, a)), exit: lerp(p, b, radius / dist(p, b)) }
   })
   const samples = [{ p: turns[0].exit, d: 0 }],
