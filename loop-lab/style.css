@@ -289,62 +289,28 @@ header button {
   position: relative;
   isolation: isolate;
   margin: 0 0 clamp(7px, 1.3vh, 15px) clamp(10px, 1.6vw, 24px);
-  padding: 14px 9px 9px;
+  padding: 0 13px 20px;
   z-index: 2;
   pointer-events: none;
-  border: 2px solid #737b72;
-  border-top-color: transparent;
-  border-radius: 15% 15% 20px 20px / 17px 17px 21px 21px;
-  box-shadow:
-    inset 2px 0 #d4d6ca88,
-    inset -2px -2px #78807550;
 }
-.carry-loop {
+.bag-shell {
   position: absolute;
-  left: 34%;
-  right: 34%;
-  top: -16px;
-  height: 17px;
-  border: 3px solid #636e67;
-  border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-  transform: rotate(-3deg);
+  inset: 23px 0 0;
+  width: 100%;
+  height: calc(100% - 23px);
+  z-index: -1;
+}
+.bag-crown {
+  position: relative;
+  display: block;
+  margin: 0 -13px 2px;
+  width: calc(100% + 26px);
+  height: 38px;
 }
 .bag-mouth {
   position: absolute;
-  left: 1px;
-  right: 1px;
-  top: -6px;
-  height: 19px;
-  border-radius: 48% / 48%;
-  border: 2px solid #656d65;
-  border-bottom: 3px solid #979c8e;
-  background: linear-gradient(#424d46c9, #626c617a 65%, #9ca49455);
-  box-shadow: inset 0 2px 1px #19281c50;
-}
-#packs::before,
-#packs::after {
-  content: '';
-  position: absolute;
-  top: 52%;
-  bottom: 11%;
-  width: 4px;
-  border: 1px solid #7b8479;
-  background: #98a39642;
-}
-#packs::before {
-  left: -5px;
-  border-radius: 5px 0 0 5px;
-}
-#packs::after {
-  right: -5px;
-  border-radius: 0 5px 5px 0;
-}
-.bag-seam {
-  position: absolute;
-  inset: auto 12% 3px;
-  height: 4px;
-  border-top: 1px dashed #859080;
+  inset: 22px 8% auto;
+  height: 15px;
 }
 #compartments {
   display: flex;
@@ -388,7 +354,8 @@ header button {
   --wash: #d9eeea;
 }
 .pack-unit h2 {
-  font-size: 13px;
+  font-size: 12px;
+  white-space: nowrap;
   margin: 0;
   display: flex;
   align-items: center;
@@ -396,7 +363,7 @@ header button {
   gap: 4px;
 }
 .pack-unit h2 small {
-  font: 600 10px var(--mono);
+  font: 600 9px var(--mono);
   color: #59645c;
 }
 .pack-top {
@@ -713,7 +680,7 @@ dialog::backdrop {
 @media (max-width: 600px) and (min-height: 501px) {
   #packs {
     margin-left: 7px;
-    padding: 11px 6px 8px;
+    padding: 0 12px 20px;
   }
   #compartments {
     gap: 3px;
@@ -880,12 +847,12 @@ dialog::backdrop {
 
 @media (max-height: 500px) {
   #packs {
-    padding: 9px 6px 6px;
+    padding: 0 12px 15px;
     margin-bottom: 4px;
   }
-  .bag-mouth {
-    height: 13px;
-  }
+  .bag-crown { height: 27px;}
+  .bag-mouth { top: 15px; height: 12px;}
+  .bag-shell { top: 16px; height: calc(100% - 16px); }
 }
 @media (pointer: coarse) and (min-width: 601px) and (min-height: 501px) {
   header button,

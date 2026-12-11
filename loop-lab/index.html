@@ -16,7 +16,39 @@
     <button id="choose" aria-label="Choose course" aria-haspopup="dialog"><span id="number">01 / 05</span><strong id="title">First Flight</strong><span data-icon="chevron"></span></button>
     <div class="controls"><button id="sound" title="Enable sound" aria-label="Enable sound"></button><button id="help" title="Field guide" aria-label="Field guide"></button></div>
   </header>
-  <aside id="packs" aria-label="Backpack"><div class="carry-loop" aria-hidden="true"></div><div class="bag-mouth" aria-hidden="true"></div><div id="compartments"></div><div class="bag-seam" aria-hidden="true"></div></aside>
+  <aside id="packs" aria-label="Backpack">
+    <svg class="bag-shell" viewBox="0 0 200 176" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="webbing"><stop stop-color="#69706a"/><stop offset=".55" stop-color="#a5a99c"/><stop offset="1" stop-color="#565e58"/></linearGradient>
+        <linearGradient id="piping" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#aab0a0"/><stop offset="1" stop-color="#6a7369"/></linearGradient>
+      </defs>
+      <g fill="url(#webbing)" stroke="#545e55" stroke-width="1.2">
+        <path d="M24 6 Q7 2 5 23 L1 88 Q0 109 9 119 L16 112 Q9 103 10 88 L15 27 Q16 19 23 20Z"/>
+        <path d="M176 6 Q193 2 195 23 L199 88 Q200 109 191 119 L184 112 Q191 103 190 88 L185 27 Q184 19 177 20Z"/>
+      </g>
+      <path d="M20 8 Q12 13 12 32 L7 143 Q6 162 17 168 Q25 175 46 174 L154 174 Q175 175 183 168 Q194 162 193 143 L188 32 Q188 13 180 8Z" fill="#abb19b" fill-opacity=".10" stroke="#687369" stroke-width="2"/>
+      <path d="M15 32 L12 142 Q10 165 33 167 L167 167 Q190 165 188 142 L185 32" fill="none" stroke="#929985" stroke-width="1" stroke-dasharray="3 2"/>
+      <path d="M8 121 L16 129 L15 147 Q15 156 24 163 L34 171 Q7 171 7 149Z M192 121 L184 129 L185 147 Q185 156 176 163 L166 171 Q193 171 193 149Z" fill="url(#piping)"/>
+      <g fill="#b78b60" stroke="#75583d" stroke-width=".9"><path d="M3 79L12 81L12 94L2 92Z"/><path d="M197 79L188 81L188 94L198 92Z"/></g>
+      <g stroke="#ecce9c" stroke-width="1.4"><path d="M3 83L11 85M189 85L197 83"/></g>
+      <path d="M28 158 Q90 163 172 158" fill="none" stroke="#5b655b" stroke-width="3"/>
+      <path d="M28 158 Q90 163 172 158" fill="none" stroke="#d9d8c5" stroke-dasharray="1 2" stroke-width="1.1"/>
+      <path d="M143 160 l-3 7 q-2 2-4 0 l3-7z" fill="#c38b4f" stroke="#765a3c" stroke-width="1"/>
+    </svg>
+    <svg class="bag-crown" viewBox="0 0 200 47" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="M77 14 Q78 2 89 2 H111 Q122 2 123 14" fill="none" stroke="#535c54" stroke-width="4"/>
+      <path d="M27 32 Q20 22 34 13 Q44 8 59 8 H141 Q157 8 166 13 Q180 22 173 32Z" fill="#879082" stroke="#525d52" stroke-width="1.6"/>
+      <path d="M34 27 Q32 17 50 13 H149 Q166 15 167 27" fill="none" stroke="#d1d2bb" stroke-dasharray="3 2"/>
+      <g fill="#be8d5d" stroke="#795c40"><path d="M51 9 l10 -1 -1 14 -11 1Z"/><path d="M139 8 l10 1 2 14 -11-1Z"/></g>
+      <g fill="none" stroke="#474d44" stroke-width="2"><rect x="49" y="17" width="13" height="5" rx="1"/><rect x="138" y="17" width="13" height="5" rx="1"/></g>
+      <path d="M16 32 Q24 23 51 24 Q92 27 147 24 Q175 23 184 32 L178 39 Q152 46 100 46 Q48 46 22 39Z" fill="#59625a" stroke="#5e685d" stroke-width="2"/>
+      <path d="M22 32 Q61 24 100 28 Q139 24 178 32 Q143 41 100 40 Q57 41 22 32Z" fill="#303b35"/>
+      <path d="M19 33 Q48 42 100 42 Q152 42 181 33" fill="none" stroke="#a7ac98" stroke-width="4" stroke-linecap="round"/>
+      <path d="M24 35 Q57 43 100 43 Q143 43 176 35" fill="none" stroke="#e1debd" stroke-width="1" stroke-dasharray="3 2"/>
+    </svg>
+    <div class="bag-mouth" aria-hidden="true"></div>
+    <div id="compartments"></div>
+  </aside>
   <div id="loose-tools" aria-label="Tools on the field"></div>
   <section id="stage" aria-label="Course"><div id="world" aria-label="Interactive 3D field"></div>
     <svg id="leaders" aria-hidden="true"></svg><div id="pins"></div>

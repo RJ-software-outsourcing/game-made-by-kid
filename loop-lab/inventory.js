@@ -229,7 +229,7 @@ export function inventory(packs, tray, field, { drop, remove, select }) {
           bagName(b) +
           '<small>' +
           spaceUsed(state, b) +
-          ' / ' +
+          '/' +
           cap +
           '</small></h2><span class="pack-top">' +
           (planning ? 'LOAD ↓' : 'DRAW ↑') +
