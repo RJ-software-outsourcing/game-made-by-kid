@@ -138,6 +138,29 @@ export function actionAt(kind, p) {
 export const approach = 0.64
 export const pickupSeconds = { rope: 0.61, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
 export const throwTiming = { release: 0.36, landing: 0.9, settled: 1.04 }
+export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime) {
+  const rest = 0.2
+  if (mode === 'draw') {
+    const grasp = hand === sourceBag ? smooth(0.16, 0.32, pickup) : 0
+    const handoff = smooth(0.61, 0.79, pickup)
+    return rest + 0.78 * (sourceBag === 1 ? (hand === 1 ? grasp * (1 - handoff) : handoff) : grasp)
+  }
+  if (mode === 'discard') {
+    if (hand === 1) return rest
+    const reach =
+      kind === 'board' || kind === 'jet' || kind === 'boots' ? smooth(0.08, 0.25, discardTime) : 1
+    const open = smooth(throwTiming.release - 0.035, throwTiming.release + 0.038, discardTime)
+    return (rest + 0.78 * reach) * (1 - open) + rest * smooth(0.54, 0.83, discardTime)
+  }
+  if (hand === 1) {
+    if (mode === 'foam') return rest + 0.76 * pulse(0.015, 0.085, 0.56, 0.67, p)
+    if (mode === 'rope') return rest * (1 - pulse(0.18, 0.27, 0.41, 0.49, p))
+    return mode === 'won' ? 0.01 : rest
+  }
+  if (mode === 'board') return rest + 0.78 * (1 - smooth(0.053, 0.17, p))
+  if (mode === 'cell') return 0.98 - 0.8 * pulse(0.38, 0.413, 0.477, 0.511, p)
+  return ['rope', 'foam', 'striker'].includes(mode) ? 0.98 : rest
+}
 // Place the rubber outsole on the ramp in world space, then solve back into the tilted hip frame.
 export function rampAnkle(ground, lateral, stride, toe, lift) {
   const { heightAt, distance, base, forward, sideways, tilt } = ground

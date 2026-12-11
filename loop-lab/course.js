@@ -256,10 +256,10 @@ function buildStation(fixed, moving, kit, stop, level) {
     }
   }
   if (kind === 'board') {
-    plate(f, 0, -0.224, 0, 2.1, 0.1, 2 * h + 0.045, 0.15, M.teal)
+    plate(f, 0, -0.515, 0, 2.1, 0.06, 2 * h + 0.045, 0.15, M.teal)
     water = waterBath(anim, h)
     for (const s of [-1, 1]) {
-      plate(f, s * 1.051, -0.098, 0, 0.137, 0.31, 2 * h, 0.045, base)
+      plate(f, s * 1.051, -0.22, 0, 0.137, 0.554, 2 * h, 0.045, base)
       for (const z of [-h + 0.16, h - 0.16]) {
         plate(f, s * 1.061, 0.092, z, 0.16, 0.12, 0.23, 0.04, M.gun)
         box(f, s * 1.061, 0.16, z, 0.104, 0.022, 0.116, M.gold)
@@ -422,7 +422,7 @@ function buildStation(fixed, moving, kit, stop, level) {
       if (heat > 0.001) firelight.position.set(x / heat, 0.46, z / heat)
       firelight.intensity = (heat / burnerPorts.length) * 7.2 * flicker
     }
-    if (water) water(t, wake?.z ?? -20, wake?.strength ?? 0, wake?.hit, p)
+    if (water) water(t, wake, p)
   }
   return { animate, socket }
 }

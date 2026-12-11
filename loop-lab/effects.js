@@ -387,20 +387,21 @@ export function effects(scene, robot) {
     if (id === 'board') {
       const b = held.board,
         ride = boardRide(distance, center, stop.half, p),
+        carve = -ride.wet * 0.07 * Math.sin(p * 6.28),
         [bx, bz] = track.point(center + ride.z),
         deploy = smooth(0.035, 0.245, p)
       palm.localToWorld(hand.set(0, -0.48, 0.06))
       b.position.set(
-        bx - dz * 0.07 * Math.sin(p * 6.28),
+        bx + dz * carve,
         track.heightAt(center) + waterLine - 0.119 + ride.heave,
-        bz + dx * 0.07 * Math.sin(p * 6.28),
+        bz - dx * carve,
       )
       b.position.lerp(hand, 1 - deploy)
       b.position.y += 0.3 * Math.sin(Math.PI * deploy)
       b.rotation.set(-0.69 * (1 - deploy), Math.atan2(dx, dz), ride.roll + 0.7 * (1 - deploy), 'YXZ')
-      wake = { z: ride.z, strength: ride.wet }
+      wake = { x: carve, z: ride.z, strength: ride.wet }
       if ((beat === 0 && p >= 0.22) || (beat === 1 && p >= 0.35) || (beat === 2 && p >= 0.77)) {
-        anchor.set(bx, track.heightAt(center) + waterLine + 0.03, bz)
+        anchor.set(b.position.x, track.heightAt(center) + waterLine + 0.03, b.position.z)
         burst('spray', anchor, beat === 1 ? 21 : 13, beat === 1 ? 1.65 : 1.18)
         wake.hit = beat++
       }

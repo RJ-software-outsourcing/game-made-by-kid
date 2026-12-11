@@ -506,6 +506,9 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     const onRamp = phase === 'run' && distance > track.rise[0] - 0.7 && distance < track.rise[1] + 0.7
     robot.pose(time, {
       mode: getting ? 'draw' : (id ?? (planning ? 'idle' : phase)),
+      tool: state.active?.kind,
+      sourceBag: state.active?.bag,
+      pickup,
       p,
       distance,
       walk,

@@ -1,4 +1,4 @@
-import { clamp, smooth, pulse, legAngles, rampAnkle } from './motion.mjs'
+import { clamp, smooth, pulse, legAngles, rampAnkle, gripPressure } from './motion.mjs'
 import {
   T,
   PI,
@@ -274,14 +274,25 @@ export function buildRobot(parent) {
       box(fore, -s * 0.031, -0.11 - i * 0.039, 0.095, 0.074, 0.013, 0.013, M.gun)
     joint(fore, 0.003, -0.348, 0, 0.055, 0.096)
     plate(fore, 0, -0.409, 0.012, 0.148, 0.12, 0.1, 0.027, M.dark)
+    bake(fore)
+    const fingers = group(elbow, 0, -0.446, 0.004)
+    const knuckles = group(fingers),
+      tips = group(fingers, 0, -0.069, 0.017)
+    const thumb = group(elbow, -s * 0.068, -0.396, 0.021)
     for (let i = 0; i < 3; i++) {
       const x = (i - 1) * 0.045
-      rod(fore, [x, -0.446, 0.004], [x, -0.515, 0.021], 0.019, M.pearl)
-      rod(fore, [x, -0.515, 0.021], [x, -0.539, 0.056], 0.014, M.gun)
+      rod(knuckles, [x, 0, 0], [x, -0.069, 0.017], 0.019, M.pearl)
+      axle(knuckles, x, -0.069, 0.017, 0.019, 0.035, M.gun, 'x', 10)
+      rod(tips, [x, 0, 0], [x, -0.026, 0.037], 0.015, M.gun)
+      oval(tips, x, -0.025, 0.039, 0.016, 0.013, 0.016, M.rubber)
     }
-    rod(fore, [-s * 0.068, -0.396, 0.021], [-s * 0.083, -0.442, 0.072], 0.023, M.pearl)
-    bake(fore)
-    arms.push({ s, shoulder, elbow })
+    rod(thumb, [0, 0, 0], [-s * 0.015, -0.046, 0.051], 0.023, M.pearl)
+    rod(thumb, [-s * 0.015, -0.046, 0.051], [s * 0.007, -0.062, 0.073], 0.017, M.gun)
+    bake(knuckles)
+    bake(tips)
+    bake(thumb)
+    fingers.name = s < 0 ? 'Left fingers' : 'Right fingers'
+    arms.push({ s, shoulder, elbow, fingers, tips, thumb })
     const hip = group(root, s * 0.159, 0.929, 0),
       thigh = group(hip)
     thigh.scale.y = 0.88
@@ -331,6 +342,9 @@ export function buildRobot(parent) {
       discardTime = 0,
       faultTime = 0,
       ground,
+      tool,
+      sourceBag = 0,
+      pickup = 1,
     } = {},
   ) {
     const shorted = mode === 'failed',
@@ -401,7 +415,12 @@ export function buildRobot(parent) {
       body.rotation.x += 0.3 * drop
       body.rotation.z += 0.07 * twitch
     }
-    for (const { s, shoulder, elbow } of arms) {
+    for (const { s, shoulder, elbow, fingers, tips, thumb } of arms) {
+      const grip = gripPressure(tool, mode, s > 0 ? 1 : 0, sourceBag, pickup, p, discardTime)
+      fingers.rotation.x = 0.07 - 0.69 * grip
+      tips.rotation.x = 0.15 - 1.07 * grip
+      thumb.rotation.z = s * (-0.19 + 0.83 * grip)
+      thumb.rotation.y = s * (0.12 + 0.43 * grip)
       let ax = -0.12 + s * step * 0.7 * walk,
         az = s * 0.12,
         ex = -0.37 - 0.4 * Math.max(0, -s * step) * walk

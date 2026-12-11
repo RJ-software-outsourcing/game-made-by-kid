@@ -24,6 +24,8 @@ import {
   boardRide,
   legAngles,
   rampAnkle,
+  gripPressure,
+  throwTiming,
   burnerPorts,
   quenchTime,
   foamFlight,
@@ -247,4 +249,15 @@ test('ramp foot placement keeps contact through a steep approach and a rounded c
       assert.ok(contact > -0.006 && contact < 0.012, 'ground contact at ' + d + ' / ' + z)
     }
   }
+})
+
+test('the drawing hand passes the grip to the working hand and opens when the tool is released', () => {
+  const draw = (hand, pickup) => gripPressure('cell', 'draw', hand, 1, pickup, 0, 0)
+  assert.ok(draw(1, 0.4) > 0.9 && draw(0, 0.4) < 0.25)
+  assert.ok(draw(0, 0.84) > 0.9 && draw(1, 0.84) < 0.25)
+  const discard = (t) => gripPressure('cell', 'discard', 0, 1, 1, 1, t)
+  assert.ok(discard(throwTiming.release - 0.04) > 0.9)
+  assert.ok(discard(throwTiming.release + 0.04) < 0.05)
+  assert.ok(gripPressure('cell', 'cell', 0, 1, 1, 0.45, 0) < 0.25)
+  assert.ok(gripPressure('cell', 'cell', 0, 1, 1, 0.54, 0) > 0.9)
 })

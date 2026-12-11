@@ -7,20 +7,73 @@ float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h
 float fbm(vec2 p){return .52*noise2(p)+.27*noise2(p*2.07+3.1)+.14*noise2(p*4.17-2.1)+.07*noise2(p*8.37);}
 `
 export const waterLine = -0.135
+
+function splashCrowns(parent, uniforms) {
+  const vertices = [],
+    indices = []
+  const segments = 64
+  for (let event = 0; event < 3; event++) {
+    for (let j = 0; j <= segments; j++) {
+      const k = vertices.length / 3
+      for (const height of [0, 0.55, 1]) vertices.push(j / segments, height, event)
+      if (j < segments)
+        indices.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5)
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geometry.setIndex(indices)
+  const material = new T.ShaderMaterial({
+    uniforms,
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `uniform float clock; uniform vec3 impacts[3];
+    varying float edge,age,variation;
+    void main(){
+      int i=int(position.z+.5); vec3 hit=impacts[i];
+      age=(clock-hit.x)/.52; float u=clamp(age,0.,1.), a=position.x*6.283185, h=position.y;
+      float key=position.z*2.41;
+      variation=.5+.5*sin(a*9.+key+1.4*sin(a*3.-key));
+      float lift=sin(3.14159*pow(u,.74))*(.19+.12*variation*variation);
+      float radius=.14+.42*u+h*(.063+.049*variation)*sin(3.14159*u);
+      vec3 q=vec3(hit.z+cos(a)*radius,h*lift*(i==1?1.17:.83),hit.y+sin(a)*radius*.82);
+      edge=h; gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
+    }`,
+    fragmentShader: `varying float edge,age,variation;
+    void main(){
+      if(age<0. || age>=1.) discard;
+      float lip=smoothstep(.72,.99,edge), crest=lip*(.5+.5*variation);
+      float breakup=1.-smoothstep(.42,.95,age)*smoothstep(.2,.8,edge)*(1.-variation);
+      float alpha=sin(3.14159*age)*(.43+.48*lip)*breakup;
+      gl_FragColor=vec4(mix(vec3(.105,.60,.65),vec3(.87,1.,.99),min(1.,crest+.18)),alpha);
+      #include <colorspace_fragment>
+    }`,
+  })
+  const crowns = mesh(parent, geometry, material, 0, waterLine + 0.008, 0)
+  crowns.name = 'Impact crowns'
+  crowns.visible = crowns.castShadow = crowns.receiveShadow = false
+  crowns.frustumCulled = false
+  crowns.renderOrder = 2
+  crowns.userData.ownFx = true
+  return crowns
+}
 export function waterBath(parent, half) {
   const uniforms = {
     clock: { value: 0 },
     runner: { value: -20 },
     wake: { value: 0 },
     extent: { value: half },
-    impacts: { value: Array.from({ length: 3 }, () => new T.Vector2(-20, 0)) },
+    impacts: { value: Array.from({ length: 3 }, () => new T.Vector3(-20, 0, 0)) },
+    trail: { value: Array.from({ length: 8 }, () => new T.Vector3(-20, 0, 0)) },
+    carve: { value: 0 },
   }
   const mat = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
- uniform float clock,runner,wake; varying vec3 spot; varying vec3 eye; varying vec3 sun;
+ uniform float clock,runner,wake,carve; varying vec3 spot; varying vec3 eye; varying vec3 sun;
  void main(){vec3 q=position; q.y+=.009*sin(q.x*8.+q.z*3.7-clock*2.1)+.005*sin(q.z*11.-clock*3.+q.x);
- float dz=runner-q.z,spread=abs(abs(q.x)-(.23+.36*max(0.,dz)));q.y+=wake*.025*exp(-32.*spread)*exp(-1.7*abs(dz))-.012*wake*exp(-3.*length(vec2(q.x*2.1,dz)));
+ float dz=runner-q.z,spread=abs(abs(q.x-carve)-(.23+.36*max(0.,dz)));q.y+=wake*.025*exp(-32.*spread)*exp(-1.7*abs(dz))-.012*wake*exp(-3.*length(vec2((q.x-carve)*2.1,dz)));
  spot=q;
  // The orthographic eye and the studio key are expressed in the basin's own axes.
  mat3 axes=mat3(modelMatrix);
@@ -28,21 +81,18 @@ export function waterBath(parent, half) {
  sun=normalize(vec3(-.5,1.,.5))*axes;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
     fragmentShader:
-      `uniform float clock,runner,wake,extent; uniform vec2 impacts[3]; varying vec3 spot; varying vec3 eye; varying vec3 sun;
+      `uniform float clock,runner,wake,extent,carve; uniform vec3 impacts[3],trail[8]; varying vec3 spot; varying vec3 eye; varying vec3 sun;
  ` +
       noise +
       `
  void main(){vec2 p=spot.xz;float t=clock;
- float ripple=fbm(p*5.5+vec2(.35*t,-.51*t)),farSide=clamp(.9-abs(p.x)*.72,0.,1.);
- vec3 col=mix(vec3(.18,.66,.65),vec3(.018,.31,.36),farSide);
- float network=abs(sin(9.*p.x+3.0*ripple+1.6*sin(p.y*5.-t))+sin(7.*p.y-1.3*t+3.7*ripple));
- col+=vec3(.12,.24,.18)*pow(1.-smoothstep(.02,.30,network),1.8);
+ float ripple=fbm(p*5.5+vec2(.35*t,-.51*t));
  vec3 N=normalize(vec3(-.12*cos(p.x*8.+p.y*3.7-2.1*t)-.18*(ripple-.5),1.,-.12*cos(p.y*11.-t*3.+p.x)));
  float crests=0.;
  for(int i=0;i<3;i++){
    float age=t-impacts[i].x;
    if(age>=0. && age<1.9){
-     vec2 r=p-vec2(0.,impacts[i].y);
+     vec2 r=p-impacts[i].zy;
      float d=length(r), front=d-1.48*age;
      float envelope=exp(-front*front*26.-age*1.7)*smoothstep(0.,.09,age);
      float wave=cos(25.*front);
@@ -51,15 +101,41 @@ export function waterBath(parent, half) {
    }
  }
  N=normalize(N);vec3 E=normalize(eye),L=normalize(sun);
+ // Refract the eye ray onto the lined floor. The drain and seams stay beneath the moving surface.
+ vec3 into=refract(-E,N,1./1.333);
+ float margin=min(1.-abs(p.x),extent-abs(p.y));
+ float path=(.12+.23*smoothstep(.0,.48,margin))/max(.35,-into.y);
+ vec2 floorUV=p+into.xz*path;
+ vec2 seam=abs(fract(floorUV*vec2(2.,1.5)+.5)-.5);
+ float joint=1.-smoothstep(.006,.032,min(seam.x,seam.y));
+ vec3 lining=mix(vec3(.29,.58,.54),vec3(.16,.39,.39),joint*.7);
+ float drain=1.-smoothstep(.006,.032,length(max(abs(floorUV-vec2(.57,.61))-vec2(.095,.38),0.)));
+ float slots=smoothstep(.1,.32,abs(fract(floorUV.y*13.)-.5));
+ lining=mix(lining,mix(vec3(.09,.26,.26),vec3(.19,.38,.36),slots),drain);
+ float network=abs(sin(8.*floorUV.x+2.4*ripple+1.35*sin(floorUV.y*4.5-.7*t))+sin(6.3*floorUV.y-.95*t+2.5*ripple));
+ lining+=vec3(.11,.16,.11)*pow(1.-smoothstep(.015,.36,network),1.55);
+ vec3 transmission=exp(-vec3(3.7,1.28,.98)*path);
+ vec3 col=lining*transmission+vec3(.012,.21,.255)*(1.-transmission);
  float glint=pow(max(dot(N,normalize(E+L)),0.),88.);
  float fresnel=.022+.62*pow(1.-clamp(dot(N,E),0.,1.),4.);
  col=mix(col,vec3(.87,.95,1.),fresnel)+vec3(.68,.79,.72)*glint+vec3(.08,.13,.12)*crests;
- vec2 hull=p-vec2(.05,runner-.035);float contact=exp(-4.*dot(hull*vec2(2.7,1.55),hull*vec2(2.7,1.55)));col*=1.-.38*contact*wake;
- float behind=runner-p.y;float channel=abs(abs(p.x)-(.25+.36*max(0.,behind)));
+ vec2 hull=p-vec2(carve,runner-.035);float contact=exp(-4.*dot(hull*vec2(2.7,1.55),hull*vec2(2.7,1.55)));col*=1.-.38*contact*wake;
+ float behind=runner-p.y;float channel=abs(abs(p.x-carve)-(.25+.36*max(0.,behind)));
  float v=(1.-smoothstep(.025,.13,channel))*(1.-smoothstep(.15,1.8,behind))*smoothstep(-.15,.08,behind);
- float bow=abs(length(vec2(p.x*1.6,(p.y-runner)*.82))-.53);
+ float bow=abs(length(vec2((p.x-carve)*1.6,(p.y-runner)*.82))-.53);
  float edge=min(1.-abs(p.x),extent-abs(p.y));float froth=(v+.62*(1.-smoothstep(.02,.13,bow)))*wake;
- froth+=.22*(1.-smoothstep(.006,.06,edge));col=mix(col,vec3(.89,1.,.95),clamp(froth*(.65+.55*ripple),0.,.93));
+ float bubbles=0.;
+ for(int i=0;i<8;i++){
+   float a=t-trail[i].x;
+   if(a>=0. && a<1.65){
+     vec2 offset=p-trail[i].zy;
+     float side=abs(offset.x)-(.21+.29*a+.037*sin(13.*offset.y+3.*a));
+     float streak=exp(-side*side*125.-offset.y*offset.y*22.);
+     bubbles=max(bubbles,streak*(1.-smoothstep(.08,1.65,a)));
+   }
+ }
+ froth+=.64*bubbles*smoothstep(.20,.82,ripple)+.22*(1.-smoothstep(.006,.06,edge));
+ col=mix(col,vec3(.89,1.,.95),clamp(froth*(.65+.55*ripple),0.,.93));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,
@@ -69,12 +145,27 @@ export function waterBath(parent, half) {
   const water = mesh(parent, g, mat, 0, waterLine, 0)
   water.castShadow = false
   water.userData.ownFx = true
-  let previousProgress = 0
-  return (t, z, strength, hit, progress) => {
-    if (progress < previousProgress) for (const impact of uniforms.impacts.value) impact.set(-20, 0)
+  const crowns = splashCrowns(parent, uniforms)
+  let previousProgress = 0,
+    nextTrail = 0,
+    lastTrailZ = -20
+  return (t, wake, progress) => {
+    if (progress < previousProgress) {
+      for (const entry of [...uniforms.impacts.value, ...uniforms.trail.value]) entry.set(-20, 0, 0)
+      lastTrailZ = -20
+      nextTrail = 0
+    }
     previousProgress = progress
-    if (hit !== undefined) uniforms.impacts.value[hit].set(t, z)
+    const { z = -20, x = 0, strength = 0, hit } = wake ?? {}
+    if (hit !== undefined) uniforms.impacts.value[hit].set(t, z, x)
+    crowns.visible = uniforms.impacts.value.some((event) => t >= event.x && t - event.x < 0.52)
+    if (strength > 0.55 && Math.abs(z - lastTrailZ) >= 0.17) {
+      uniforms.trail.value[nextTrail].set(t, z - 0.2, x)
+      nextTrail = (nextTrail + 1) % uniforms.trail.value.length
+      lastTrailZ = z
+    }
     uniforms.clock.value = t
+    uniforms.carve.value = x
     uniforms.runner.value = z
     uniforms.wake.value = strength
   }
