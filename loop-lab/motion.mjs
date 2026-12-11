@@ -1,0 +1,143 @@
+export const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
+export function smooth(lo, hi, x) {
+  const t = clamp((x - lo) / (hi - lo))
+  return t * t * (3 - 2 * t)
+}
+export function pulse(a, b, c, d, p) {
+  return smooth(a, b, p) * (1 - smooth(c, d, p))
+}
+// Monotone cubic interpolation preserves planted pauses and carries velocity through moving keys.
+function curve(keys, p) {
+  if (p <= 0) return keys[0][1]
+  const last = keys.length - 1
+  if (p >= 1) return keys[last][1]
+  const slope = (i) => (keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0])
+  function tangent(i) {
+    if (i === 0) return slope(0)
+    if (i === last) return slope(last - 1)
+    const a = slope(i - 1),
+      b = slope(i)
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
+  }
+  let i = 0
+  while (i < last - 1 && keys[i + 1][0] < p) i++
+  const [x, y] = keys[i],
+    [nx, ny] = keys[i + 1],
+    h = nx - x,
+    t = (p - x) / h
+  return (
+    (1 + 2 * t) * (1 - t) ** 2 * y +
+    t * (1 - t) ** 2 * h * tangent(i) +
+    t * t * (3 - 2 * t) * ny +
+    t * t * (t - 1) * h * tangent(i + 1)
+  )
+}
+export const durations = {
+  jet: 2.05,
+  rope: 3.35,
+  board: 2.95,
+  foam: 2.75,
+  cell: 2.68,
+  boots: 2.85,
+  striker: 3.14,
+}
+const travelKeys = {
+  jet: [
+    [0, 0],
+    [0.16, 0.07],
+    [0.26, 0.17],
+    [0.75, 0.81],
+    [0.85, 0.91],
+    [1, 1],
+  ],
+  rope: [
+    [0, 0],
+    [0.2, 0.23],
+    [0.36, 0.36],
+    [0.51, 0.42],
+    [0.66, 0.58],
+    [0.83, 0.78],
+    [1, 1],
+  ],
+  board: [
+    [0, 0],
+    [0.2, 0.09],
+    [0.33, 0.21],
+    [0.75, 0.79],
+    [0.87, 0.91],
+    [1, 1],
+  ],
+  foam: [
+    [0, 0],
+    [0.14, 0.065],
+    [0.45, 0.07],
+    [0.56, 0.16],
+    [0.87, 0.78],
+    [1, 1],
+  ],
+  cell: [
+    [0, 0],
+    [0.2, 0.13],
+    [0.37, 0.14],
+    [0.5, 0.21],
+    [0.85, 0.78],
+    [1, 1],
+  ],
+  boots: [
+    [0, 0],
+    [0.19, 0.12],
+    [0.42, 0.34],
+    [0.63, 0.55],
+    [0.85, 0.82],
+    [1, 1],
+  ],
+  striker: [
+    [0, 0],
+    [0.14, 0.078],
+    [0.48, 0.085],
+    [0.63, 0.19],
+    [0.88, 0.78],
+    [1, 1],
+  ],
+}
+const climb = [
+  [0, 0],
+  [0.16, 0],
+  [0.32, 0.45],
+  [0.36, 0.49],
+  [0.49, 1.49],
+  [0.57, 1.7],
+  [0.66, 1.72],
+  [0.75, 1.31],
+  [0.89, 0],
+  [1, 0],
+]
+export function actionAt(kind, p) {
+  const release = { foam: [0.45, 0.64], cell: [0.4, 0.6], striker: [0.49, 0.67] }[kind]
+  const w = pulse(0, 0.17, release?.[0] ?? 0.85, release?.[1] ?? 1, p)
+  let lift = 0,
+    crouch = 0
+  if (kind === 'jet') {
+    const u = clamp((p - 0.19) / 0.63)
+    lift = 1.82 * 4 * u * (1 - u)
+    crouch = 0.85 * pulse(0.01, 0.12, 0.14, 0.23, p) + 0.91 * pulse(0.76, 0.855, 0.87, 0.99, p)
+  } else if (kind === 'rope') {
+    lift = curve(climb, p)
+    crouch = 0.53 * pulse(0.05, 0.19, 0.23, 0.37, p) + 0.81 * pulse(0.8, 0.9, 0.92, 1, p)
+  } else if (kind === 'board') {
+    lift = 0.17 * pulse(0.12, 0.23, 0.25, 0.36, p) + 0.14 * pulse(0.75, 0.84, 0.86, 0.96, p)
+    crouch = 0.58 * w
+  } else if (kind === 'boots') crouch = 0.49 * w
+  else crouch = 0.42 * pulse(0.015, 0.18, 0.43, 0.63, p)
+  return { travel: curve(travelKeys[kind], p), lift, crouch, w }
+}
+export const approach = 0.64
+export function legAngles(z, ankleY, hipY) {
+  const a = 0.438 * 0.88,
+    b = 0.432 * 0.88,
+    dy = hipY - ankleY,
+    d = clamp(Math.hypot(dy, z), 0.04, a + b - 0.0001)
+  const hip = -Math.atan2(z, dy) - Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
+  const knee = Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))
+  return { hip, knee }
+}

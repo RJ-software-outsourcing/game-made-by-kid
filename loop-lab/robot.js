@@ -1,0 +1,462 @@
+import { clamp, smooth, pulse, legAngles } from './motion.mjs'
+import {
+  T,
+  PI,
+  V,
+  M,
+  group,
+  mesh,
+  box,
+  oval,
+  cyl,
+  axle,
+  torus,
+  plate,
+  tube,
+  rod,
+  print,
+  bake,
+} from './model-kit.js'
+
+function joint(p, x, y, z, r, w) {
+  axle(p, x, y, z, r, w, M.rubber)
+  for (const s of [-1, 1]) {
+    axle(p, x + s * w * 0.48, y, z, r * 0.93, w * 0.12, M.gun)
+    axle(p, x + s * w * 0.55, y, z, r * 0.64, w * 0.055, M.steel)
+    axle(p, x + s * w * 0.6, y, z, r * 0.28, w * 0.055, M.joint, 'x', 6)
+  }
+}
+function screw(p, x, y, z, r = 0.019) {
+  axle(p, x, y, z, r, 0.012, M.gun, 'z', 12)
+  box(p, x, y, z + 0.008, r * 0.95, r * 0.19, 0.005, M.joint).rotation.z = -0.56
+}
+function ribs(p, x, y, z, r, h, count, m = M.rubber) {
+  for (let i = 0; i < count; i++) cyl(p, x, y + (h * i) / count, z, r, r, 0.016, m, 20)
+}
+const opticCover = new T.MeshPhysicalMaterial({
+  color: 0xa1e4ee,
+  metalness: 0.16,
+  roughness: 0.09,
+  clearcoat: 1,
+  clearcoatRoughness: 0.08,
+  transparent: true,
+  opacity: 0.18,
+  depthWrite: false,
+})
+function optic(p, x, y, z, r) {
+  const lens = group(p, x, y, z)
+  lens.rotation.y = x * 0.2
+  for (const [i, ratio, depth, material] of [
+    [0, 1.18, 0.16, M.white],
+    [1, 1.04, 0.12, M.joint],
+    [2, 0.92, 0.07, M.gun],
+    [3, 0.8, 0.048, M.steel],
+    [4, 0.73, 0.04, M.joint],
+  ]) {
+    axle(lens, 0, 0, i * 0.027, r * ratio, depth, material, 'z')
+  }
+  torus(lens, 0, 0, 0.135, r * 0.67, r * 0.045, M.teal)
+  oval(lens, 0, 0, 0.127, r * 0.6, r * 0.6, r * 0.22, M.glass)
+  torus(lens, 0, 0, 0.152, r * 0.37, r * 0.025, M.cyan)
+  oval(lens, -r * 0.16, r * 0.17, 0.161, r * 0.16, r * 0.09, 0.012, M.cyan)
+  for (let j = 0; j < 8; j++) {
+    const a = (j * PI) / 4,
+      blade = box(
+        lens,
+        Math.cos(a) * r * 0.41,
+        Math.sin(a) * r * 0.41,
+        0.15,
+        r * 0.048,
+        r * 0.23,
+        0.004,
+        M.gun,
+      )
+    blade.rotation.z = a + 0.62
+  }
+  oval(lens, 0, 0, 0.143, r * 0.63, r * 0.63, r * 0.22, opticCover)
+  for (let i = 0; i < 8; i++) {
+    const a = (i * PI) / 4
+    const mark = box(
+      lens,
+      Math.cos(a) * r * 0.87,
+      Math.sin(a) * r * 0.87,
+      0.107,
+      0.017,
+      0.007,
+      0.008,
+      M.rubber,
+    )
+    mark.rotation.z = a
+  }
+}
+function chestPanel(parent, startAngle, endAngle, profile, material) {
+  const pos = [],
+    uv = [],
+    idx = [],
+    steps = 22
+  for (const [j, [y, rx, rz, oz]] of profile.entries()) {
+    for (let i = 0; i <= steps; i++) {
+      const a = startAngle + ((endAngle - startAngle) * i) / steps
+      pos.push(Math.sin(a) * rx, y, oz + Math.cos(a) * rz)
+      uv.push(i / steps, j / (profile.length - 1))
+      if (i > 0 && j > 0) {
+        const k = j * (steps + 1) + i
+        idx.push(k - steps - 2, k - steps - 1, k, k - steps - 2, k, k - 1)
+      }
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  mesh(parent, g, material)
+}
+export function buildRobot(parent) {
+  const root = group(parent),
+    body = group(root, 0, 1.02, 0),
+    hull = group(body)
+  // Floating rib armour wraps a narrow, articulated graphite core.
+  oval(hull, 0, 0.17, -0.025, 0.26, 0.31, 0.193, M.joint)
+  for (let i = 0; i < 4; i++)
+    plate(hull, 0, 0.07 + i * 0.073, 0.033, 0.45 + i * 0.035, 0.043, 0.325 + i * 0.016, 0.1, M.gun)
+  oval(hull, 0, 0.52, 0, 0.4, 0.38, 0.235, M.dark)
+  const breastplate = [
+    [0.33, 0.245, 0.198, 0.042],
+    [0.346, 0.285, 0.22, 0.04],
+    [0.43, 0.338, 0.248, 0.04],
+    [0.6, 0.412, 0.254, 0.036],
+    [0.7, 0.392, 0.222, 0.029],
+    [0.776, 0.305, 0.172, 0.012],
+    [0.797, 0.253, 0.157, 0.008],
+  ]
+  chestPanel(hull, -1.05, 1.05, breastplate, M.white)
+  chestPanel(hull, -2.84, -1.09, breastplate, M.pearl)
+  chestPanel(hull, 1.09, 2.84, breastplate, M.pearl)
+  for (const s of [-1, 1]) {
+    tube(
+      hull,
+      [
+        [s * 0.035, 0.81, 0.1],
+        [s * 0.19, 0.82, 0.085],
+        [s * 0.36, 0.69, 0.1],
+      ],
+      0.019,
+      M.steel,
+    )
+    rod(hull, [s * 0.16, 0.07, 0.16], [s * 0.26, 0.32, 0.14], 0.024, M.steel)
+    screw(hull, s * 0.245, 0.62, 0.241)
+    screw(hull, s * 0.151, 0.376, 0.238, 0.013)
+  }
+  plate(hull, 0, 0.59, 0.292, 0.2, 0.078, 0.023, 0.009, M.gun)
+  print(hull, 'K–07', 0, 0.591, 0.307, 0.157, 0.047)
+  for (let i = 0; i < 5; i++)
+    box(hull, -0.068 + i * 0.034, 0.446, 0.286, 0.019, 0.021, 0.012, i === 0 ? M.orange : M.joint)
+  cyl(hull, 0, 0.9, 0, 0.1, 0.126, 0.18, M.gun)
+  ribs(hull, 0, 0.83, 0, 0.128, 0.15, 5)
+  for (const s of [-1, 1])
+    tube(
+      hull,
+      [
+        [s * 0.16, 0.77, 0.07],
+        [s * 0.103, 0.91, 0.113],
+        [s * 0.15, 1.0, 0.055],
+      ],
+      0.025,
+      M.joint,
+    )
+  for (let i = 0; i < 3; i++) {
+    tube(
+      hull,
+      [
+        [-0.11 + i * 0.038, 0.814, -0.016],
+        [-0.148 + i * 0.043, 0.9, 0.056],
+        [-0.06 + i * 0.041, 1.081, 0.039],
+      ],
+      0.013,
+      i === 1 ? M.brass : M.gun,
+    )
+  }
+  cyl(hull, 0, 0.983, -0.016, 0.088, 0.092, 0.254, M.joint)
+  ribs(hull, 0, 0.928, -0.016, 0.098, 0.115, 4, M.steel)
+  plate(hull, 0, 0.46, -0.24, 0.46, 0.45, 0.2, 0.06, M.gun)
+  plate(hull, 0, 0.48, -0.35, 0.36, 0.37, 0.065, 0.025, M.pearl)
+  for (const s of [-1, 1]) {
+    box(hull, s * 0.13, 0.48, -0.389, 0.025, 0.31, 0.015, M.orange)
+    screw(hull, s * 0.12, 0.36, 0.266)
+  }
+  bake(hull)
+
+  const head = group(body, 0, 1.17, 0),
+    shell = group(head)
+  oval(shell, 0, 0.08, -0.012, 0.375, 0.293, 0.304, M.gun)
+  // Separate crown, side cups, face gasket and chin leave legible panel seams.
+  const crown = mesh(
+    shell,
+    new T.SphereGeometry(1, 48, 24, 0, 2 * PI, 0, PI * 0.56),
+    M.ceramic,
+    0,
+    0.089,
+    -0.021,
+  )
+  crown.scale.set(0.397, 0.3, 0.315)
+  oval(shell, 0, 0.054, 0.166, 0.343, 0.202, 0.158, M.joint)
+  oval(shell, 0, -0.079, 0.103, 0.234, 0.139, 0.174, M.dark)
+  plate(shell, 0, -0.108, 0.237, 0.278, 0.075, 0.065, 0.025, M.pearl)
+  for (let i = 0; i < 5; i++) box(shell, -0.079 + i * 0.04, -0.104, 0.274, 0.018, 0.02, 0.013, M.rubber)
+  optic(shell, -0.164, 0.071, 0.253, 0.121)
+  optic(shell, 0.154, 0.073, 0.253, 0.143)
+  for (const s of [-1, 1]) {
+    joint(shell, s * 0.346, 0.071, -0.015, 0.195, 0.11)
+    axle(shell, s * 0.407, 0.071, -0.015, 0.174, 0.046, M.white)
+    torus(shell, s * 0.435, 0.071, -0.015, 0.12, 0.02, M.gun, 'x')
+    axle(shell, s * 0.442, 0.071, -0.015, 0.097, 0.018, M.dark)
+    for (let i = 0; i < 8; i++) {
+      const a = (i * PI) / 4
+      const vane = box(
+        shell,
+        s * 0.455,
+        0.071 + Math.sin(a) * 0.07,
+        -0.015 + Math.cos(a) * 0.07,
+        0.015,
+        0.021,
+        0.06,
+        M.gun,
+      )
+      vane.rotation.x = -a + 0.42
+    }
+    const feeler = group(shell, s * 0.216, 0.335, -0.083)
+    feeler.rotation.z = -s * 0.38
+    cyl(feeler, 0, 0.027, 0, 0.03, 0.037, 0.081, M.steel)
+    oval(feeler, 0, 0.082, 0, 0.069, 0.066, 0.062, M.joint)
+    oval(feeler, 0, 0.103, 0.026, 0.051, 0.04, 0.043, M.glass)
+    screw(shell, s * 0.294, 0.199, 0.197, 0.015)
+    tube(
+      shell,
+      [
+        [s * 0.068, 0.379, -0.02],
+        [s * 0.075, 0.35, 0.12],
+        [s * 0.085, 0.29, 0.19],
+        [s * 0.11, 0.24, 0.227],
+      ],
+      0.006,
+      M.gun,
+    )
+  }
+  rod(shell, [-0.3, 0.23, -0.16], [-0.33, 0.433, -0.18], 0.014, M.gun)
+  oval(shell, -0.33, 0.433, -0.18, 0.027, 0.026, 0.027, M.orange)
+  for (let i = 0; i < 3; i++) box(shell, -0.048 + i * 0.045, 0.205, 0.256, 0.018, 0.025, 0.017, M.brass)
+  bake(shell)
+  head.scale.setScalar(1.105)
+
+  const arms = [],
+    legs = []
+  for (const s of [-1, 1]) {
+    const shoulder = group(body, s * 0.444, 0.647, 0),
+      upper = group(shoulder)
+    joint(upper, 0, 0, 0, 0.134, 0.19)
+    const cap = oval(upper, s * 0.01, 0.057, 0, 0.174, 0.137, 0.175, M.white)
+    cap.rotation.z = -0.24 * s
+    box(upper, s * 0.14, 0.061, 0.057, 0.026, 0.054, 0.09, s === 1 ? M.orange : M.gun)
+    rod(upper, [0, -0.02, 0], [s * 0.043, -0.355, 0.015], 0.065, M.joint)
+    rod(upper, [s * 0.05, -0.1, 0.052], [s * 0.076, -0.309, 0.06], 0.024, M.steel)
+    oval(upper, s * 0.042, -0.211, -0.015, 0.088, 0.14, 0.09, M.pearl)
+    bake(upper)
+    const elbow = group(shoulder, s * 0.042, -0.35, 0.02),
+      fore = group(elbow)
+    joint(fore, 0, 0, 0, 0.093, 0.159)
+    oval(fore, s * 0.008, -0.171, 0.013, 0.095, 0.173, 0.105, M.white)
+    rod(fore, [s * 0.008, -0.03, -0.043], [s * 0.012, -0.348, -0.03], 0.046, M.gun)
+    for (let i = 0; i < 3; i++)
+      box(fore, -s * 0.031, -0.11 - i * 0.039, 0.095, 0.074, 0.013, 0.013, M.gun)
+    joint(fore, 0.003, -0.348, 0, 0.055, 0.096)
+    plate(fore, 0, -0.409, 0.012, 0.148, 0.12, 0.1, 0.027, M.dark)
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 0.045
+      rod(fore, [x, -0.446, 0.004], [x, -0.515, 0.021], 0.019, M.pearl)
+      rod(fore, [x, -0.515, 0.021], [x, -0.539, 0.056], 0.014, M.gun)
+    }
+    rod(fore, [-s * 0.068, -0.396, 0.021], [-s * 0.083, -0.442, 0.072], 0.023, M.pearl)
+    bake(fore)
+    arms.push({ s, shoulder, elbow })
+    const hip = group(root, s * 0.159, 0.929, 0),
+      thigh = group(hip)
+    thigh.scale.y = 0.88
+    joint(thigh, 0, 0, 0, 0.115, 0.18)
+    rod(thigh, [0, -0.01, 0], [0, -0.439, 0.01], 0.073, M.dark)
+    oval(thigh, 0, -0.203, 0.018, 0.129, 0.211, 0.136, M.white)
+    rod(thigh, [s * 0.089, -0.1, -0.042], [s * 0.079, -0.394, -0.023], 0.027, M.steel)
+    bake(thigh)
+    const knee = group(hip, 0, -0.438 * 0.88, 0),
+      shin = group(knee)
+    shin.scale.y = 0.88
+    joint(shin, 0, 0, 0, 0.106, 0.206)
+    oval(shin, 0, -0.013, 0.069, 0.106, 0.102, 0.073, M.pearl)
+    rod(shin, [0, -0.03, 0], [0, -0.429, -0.018], 0.06, M.joint)
+    oval(shin, 0, -0.226, 0.022, 0.099, 0.175, 0.102, M.white)
+    rod(shin, [s * 0.074, -0.075, -0.037], [s * 0.068, -0.382, -0.045], 0.02, M.steel)
+    bake(shin)
+    const foot = group(knee, 0, -0.432 * 0.88, 0),
+      boot = group(foot)
+    joint(boot, 0, 0, 0, 0.073, 0.135)
+    plate(boot, 0, -0.109, 0.061, 0.215, 0.093, 0.379, 0.07, M.rubber)
+    oval(boot, 0, -0.066, 0.077, 0.11, 0.078, 0.181, M.pearl)
+    box(boot, 0, -0.062, 0.224, 0.083, 0.021, 0.025, M.orange)
+    bake(boot)
+    legs.push({ s, hip, knee, foot })
+  }
+  const waist = group(root, 0, 0.946, 0)
+  oval(waist, 0, 0, 0, 0.267, 0.139, 0.189, M.dark)
+  plate(waist, 0, 0.042, 0.063, 0.434, 0.104, 0.269, 0.072, M.pearl)
+  bake(waist)
+  const mix = (a, b, w) => a + (b - a) * w
+  function pose(
+    t,
+    {
+      mode = 'idle',
+      p = 0,
+      distance = 0,
+      walk = 0,
+      w = 0,
+      crouch = 0,
+      turn = 0,
+      attention = 0,
+      lift = 0,
+      wallAhead = 0,
+      celebration = 0,
+    } = {},
+  ) {
+    const phase = distance / 1.48,
+      cycle = phase * 2 * PI,
+      step = Math.sin(cycle)
+    const idle = Math.sin(t * 2.3),
+      gait = walk * (1 - w),
+      sway = step * 0.034 * gait
+    const hipY = 0.91 - 0.077 * walk + 0.031 * Math.cos(2 * cycle) * gait - 0.207 * crouch
+    waist.position.set(sway, hipY + 0.024, 0)
+    body.position.set(sway, hipY - 0.026 + 0.013 * idle * (1 - gait), 0)
+    const reach = pulse(0.04, 0.22, 0.43, 0.66, p),
+      swing = pulse(0.1, 0.22, 0.37, 0.58, p)
+    body.rotation.set(
+      0.12 * gait +
+        0.21 * crouch +
+        (mode === 'rope' ? 0.29 * w : mode === 'jet' ? 0.31 * Math.sin(PI * p) * w : 0),
+      -0.12 * step * gait + (mode === 'striker' ? 0.43 * Math.sin(PI * 2 * p) * w : 0),
+      -turn * 0.12 +
+        (mode === 'boots' ? -0.25 * w : mode === 'board' ? 0.085 * Math.sin(9 * p) * w : 0),
+    )
+    head.rotation.set(
+      -body.rotation.x * 0.48 + 0.03 * idle + (mode === 'failed' ? 0.21 : 0),
+      mode === 'idle'
+        ? -0.65 + Math.sin(t * 0.72) * 0.13 - attention * 0.17
+        : turn * 0.32 + 0.042 * step * gait,
+      -body.rotation.z * 0.6 - 0.024,
+    )
+    for (const { s, shoulder, elbow } of arms) {
+      let ax = -0.12 + s * step * 0.7 * walk,
+        az = s * 0.12,
+        ex = -0.37 - 0.4 * Math.max(0, -s * step) * walk
+      let actionX = ax,
+        actionZ = az,
+        actionElbow = ex
+      if (mode === 'jet') {
+        actionX = 0.58 * crouch - 0.32 + s * 1.08 * Math.sin(PI * p)
+        actionZ = s * (0.28 + 0.59 * Math.sin(PI * p))
+        actionElbow = -0.54 + 0.29 * Math.sin(PI * p)
+      }
+      if (mode === 'rope') {
+        const pull = Math.sin((p - 0.14) * PI * 4 + s * 0.94)
+        actionX = -1.7 - 0.72 * pull
+        actionElbow = -0.7 + 0.46 * pull
+        actionZ = s * 0.2
+        // The hand changes from pulling the line to pressing on the ledge as the body rises.
+        const brace = pulse(0.17, 0.32, 0.55, 0.7, p)
+        const down = lift + hipY + 0.62 - 1.64,
+          forward = wallAhead - 0.09
+        const d = clamp(Math.hypot(down, forward), 0.16, 0.828),
+          upper = 0.35,
+          fore = 0.48
+        const goal =
+          -Math.atan2(forward, down) +
+          Math.acos(clamp((upper * upper + d * d - fore * fore) / (2 * upper * d), -1, 1))
+        actionX = mix(actionX, goal, brace)
+        actionElbow = mix(
+          actionElbow,
+          -PI + Math.acos(clamp((upper * upper + fore * fore - d * d) / (2 * upper * fore), -1, 1)),
+          brace,
+        )
+        const vault = smooth(0.59, 0.73, p)
+        actionX = mix(actionX, -0.31 + s * 0.38, vault)
+        actionZ = mix(actionZ, s * 0.72, vault)
+      }
+      if (mode === 'board') {
+        actionZ = s * (0.76 + 0.24 * Math.sin(p * 9 + s))
+        actionX = -0.22 + 0.36 * s * Math.sin(6 * p)
+        actionElbow = -0.29
+      }
+      if (mode === 'foam' || mode === 'cell') {
+        actionX = s < 0 ? -1.38 - 0.12 * Math.sin(13 * p) : -0.56
+        actionZ = s * 0.19
+        actionElbow = s < 0 ? -0.32 : -0.83
+      }
+      if (mode === 'boots') {
+        actionX = -0.65 + s * 0.38 * step
+        actionZ = s * 0.51
+        actionElbow = -0.67
+      }
+      if (mode === 'striker') {
+        actionX = s < 0 ? -1.92 + 1.83 * smooth(0.13, 0.23, p) : -0.68
+        actionElbow = s < 0 ? -0.93 + 0.7 * swing : -0.48
+      }
+      shoulder.rotation.set(mix(ax, actionX, w), 0, mix(az, actionZ, w))
+      elbow.rotation.x = mix(ex, actionElbow, w)
+      if (mode === 'won' && s === 1) {
+        shoulder.rotation.z = mix(shoulder.rotation.z, 2.36 + 0.17 * Math.sin(t * 6), celebration)
+        elbow.rotation.x = mix(elbow.rotation.x, -0.67, celebration)
+      }
+    }
+    for (const { s, hip, knee, foot } of legs) {
+      const u = (phase + (s < 0 ? 0.5 : 0)) % 1,
+        stance = u < 0.53,
+        flight = clamp((u - 0.53) / 0.47)
+      let z = stance ? 0.39 - (0.78 * u) / 0.53 : -0.39 + 0.78 * smooth(0, 1, flight)
+      let lift = stance ? 0 : 0.23 * Math.sin(PI * flight) ** 1.35
+      z = z * walk + s * 0.047 * (1 - walk)
+      lift *= walk
+      let az = s * 0.11,
+        al = 0
+      if (mode === 'jet') {
+        const air = pulse(0.17, 0.35, 0.69, 0.85, p)
+        az = s * (0.16 + 0.35 * air)
+        al = air * (s === 1 ? 0.17 : 0.47)
+      }
+      if (mode === 'rope') {
+        const a = Math.sin((p - 0.1) * PI * 4 + s * PI * 0.5)
+        az = 0.13 + a * 0.2
+        al = 0.08 + 0.24 * (1 + a) * 0.5
+      }
+      if (mode === 'board') {
+        az = s * 0.21
+        al = 0
+      }
+      if (mode === 'boots') {
+        az = z * 0.8
+        al = lift * 0.7
+      }
+      if (mode === 'cell' || mode === 'foam' || mode === 'striker') {
+        az = s * 0.16 + 0.075 * reach
+      }
+      const toe = stance ? 0.19 * smooth(0.36, 0.53, u) : -0.19 * Math.sin(PI * flight)
+      const pitch =
+        toe * gait + (mode === 'jet' ? pulse(0.18, 0.33, 0.69, 0.84, p) * (s === 1 ? -0.22 : 0.72) : 0)
+      const sole = 0.1555 * Math.cos(pitch) + Math.max(0.25 * Math.sin(pitch), -0.13 * Math.sin(pitch))
+      const angles = legAngles(mix(z, az, w), sole + mix(lift, al, w), hipY)
+      hip.position.set(s * 0.159 + s * 0.045 * w, hipY, 0)
+      hip.rotation.x = angles.hip
+      knee.rotation.x = angles.knee
+      foot.rotation.x = -angles.hip - angles.knee + pitch
+    }
+  }
+  pose(0)
+  return { root, body, head, arms, legs, pose }
+}

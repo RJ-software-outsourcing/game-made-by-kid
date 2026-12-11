@@ -1,6 +1,15 @@
 {
   "games": [
     {
+      "id": "loop-lab",
+      "title": "Loop Lab",
+      "description": "Pack KIP for five mechanical obstacle courses. Set the switch, start the run and bring the little robot home.",
+      "path": "loop-lab/",
+      "iconImage": "loop-lab/art/mark.svg",
+      "colors": ["#5c665e", "#8e4a32"],
+      "controls": "Drag tools onto KIP · Drag the field to rotate"
+    },
+    {
       "id": "robot-rally",
       "title": "Bolt Cup · Robot Rally",
       "description": "Build a steel fighter, choose its fight style and enter the ring.",
