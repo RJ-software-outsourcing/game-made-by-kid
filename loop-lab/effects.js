@@ -1,11 +1,12 @@
 import { T, PI, V, M, group, box, plate, bake, torus, tube } from './model-kit.js'
 import { smooth, pulse, clamp, boardRide } from './motion.mjs'
 import { waterLine, flameBank, grappleLine } from './optics.js'
-import { particlePool } from './particles.js'
+import { particlePool, finishRibbons } from './particles.js'
 import { buildGear } from './gear.js'
 
 export function effects(scene, robot) {
   const emitters = particlePool(scene),
+    ribbons = finishRibbons(scene),
     spent = group(scene),
     hand = V(),
     anchor = V(),
@@ -38,6 +39,8 @@ export function effects(scene, robot) {
     obj.userData.restScale = obj.scale.x
   }
   const nozzles = [-0.25, 0.25].map((x) => group(held.jet, x, 0.114, 0.019))
+  const exhaustTips = nozzles.map(() => ({ last: V(), now: V(), axis: V() }))
+  let venting = false
   const thrust = flameBank(
     held.jet,
     nozzles.map((n) => ({
@@ -170,6 +173,7 @@ export function effects(scene, robot) {
   }
   function reset() {
     toss = null
+    venting = false
     spent.clear()
     emitters.reset()
     previous = ''
@@ -197,34 +201,31 @@ export function effects(scene, robot) {
     }
     const fire = id === 'jet' ? pulse(0.09, 0.22, 0.73, 0.86, p) : 0
     thrust(time, fire)
-    if (fire > 0.02)
-      emitters.stream('jet', 75 * fire, dt, () => {
-        const n = nozzles[Math.random() < 0.5 ? 0 : 1]
-        n.getWorldPosition(end)
-        emitters.emit(
-          'smoke',
-          end.x + rnd() * 0.14,
-          end.y - 0.72 * fire,
-          end.z + rnd() * 0.14,
-          -dx * 0.75 + rnd() * 0.68,
-          -1.6 + rnd() * 0.75,
-          -dz * 0.75 + rnd() * 0.68,
-          0.26,
-          0.95 + Math.random() * 0.55,
-        )
-        if (Math.random() < 0.26)
+    if (fire > 0.02) {
+      nozzles.forEach((n, i) => {
+        const tip = exhaustTips[i]
+        n.getWorldQuaternion(basis)
+        tip.axis.set(0, -1, 0).applyQuaternion(basis)
+        n.getWorldPosition(tip.now).addScaledVector(tip.axis, 0.71 * fire)
+        if (!venting) tip.last.copy(tip.now)
+        emitters.stream('exhaust' + i, 55 * fire, dt, (fraction) => {
+          end.lerpVectors(tip.last, tip.now, fraction)
           emitters.emit(
-            'spark',
-            end.x,
-            end.y - 0.31,
-            end.z,
-            rnd() * 0.3,
-            -2.3,
-            rnd() * 0.3,
-            0.075,
-            0.29,
+            'exhaust',
+            end.x + rnd() * 0.08,
+            end.y,
+            end.z + rnd() * 0.08,
+            tip.axis.x * 1.2 - dx * 0.42 + rnd() * 0.52,
+            tip.axis.y * 1.3 + rnd() * 0.48,
+            tip.axis.z * 1.2 - dz * 0.42 + rnd() * 0.52,
+            0.25 + Math.random() * 0.13,
+            0.74 + Math.random() * 0.5,
           )
+        })
+        tip.last.copy(tip.now)
       })
+    }
+    venting = fire > 0.02
     if (fire > 0.15 && (p < 0.28 || p > 0.73)) {
       emitters.stream('groundWash', 42 * fire, dt, () => {
         const a = Math.random() * PI * 2
@@ -260,7 +261,7 @@ export function effects(scene, robot) {
       if ((beat === 0 && p >= 0.22) || (beat === 1 && p >= 0.35) || (beat === 2 && p >= 0.77)) {
         anchor.set(bx, track.heightAt(center) + waterLine + 0.03, bz)
         burst('spray', anchor, beat === 1 ? 21 : 13, beat === 1 ? 1.65 : 1.18)
-        beat++
+        wake.hit = beat++
       }
       if (ride.wet > 0.03)
         emitters.stream('water', 47 * ride.wet, dt, () => {
@@ -414,6 +415,7 @@ export function effects(scene, robot) {
         ),
       )
     }
+    ribbons(phase === 'won' ? age : 0, x, base, z, dx, dz)
     if (phase === 'won' && beat < 3 && age >= beat * 0.37) {
       const palette = [0xe68943, 0x2cae9c, 0xf1c44d, 0x718ed7, 0xf0ddad]
       for (const s of [-1, 1])
@@ -426,7 +428,7 @@ export function effects(scene, robot) {
             dz * s * (0.25 + Math.random() * 1.22) + rnd() * 2.1,
             3.3 + Math.random() * 2.2,
             -dx * s * 0.8 + rnd() * 2.45,
-            0.1 + Math.random() * 0.13,
+            0.15 + Math.random() * 0.16,
             1.65 + Math.random() * 0.77,
             palette[j % palette.length],
           )

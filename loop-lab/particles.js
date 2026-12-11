@@ -1,6 +1,7 @@
 import { T } from './model-kit.js'
 // One dynamic draw call for world-space exhaust, droplets, sparks and foil. A fixed pool bounds long runs.
 const styles = {
+  exhaust: { t: 0, c: 0xa7b3ae, g: 1.44, expand: 2.46, a: 0.32 },
   smoke: { t: 0, c: 0x707a77, g: 0.73, expand: 1.85, a: 0.42 },
   steam: { t: 0, c: 0xb7c7c3, g: 1.3, expand: 1.4, a: 0.5 },
   foam: { t: 0, c: 0xe3f1e9, g: -1.8, expand: 0.51, a: 0.95 },
@@ -66,12 +67,11 @@ export function particlePool(scene, capacity = 340) {
     p.c.setHex(color ?? style.c)
   }
   function stream(name, rate, dt, make) {
-    let amt = (budgets.get(name) ?? 0) + rate * dt
-    while (amt >= 1) {
-      make()
-      amt--
-    }
-    budgets.set(name, amt)
+    const carry = budgets.get(name) ?? 0,
+      produced = rate * dt
+    const count = Math.floor(carry + produced)
+    for (let i = 0; i < count; i++) make((i + 1 - carry) / produced)
+    budgets.set(name, carry + produced - count)
   }
   function draw(dt, pixels) {
     let n = 0
@@ -125,5 +125,65 @@ export function particlePool(scene, capacity = 340) {
       budgets.clear()
       geom.setDrawRange(0, 0)
     },
+  }
+}
+
+// Two finish-line launchers unfurl foil strips. Reuse one mesh across every replay.
+export function finishRibbons(scene) {
+  const count = 8,
+    segments = 20,
+    positions = new Float32Array(count * (segments + 1) * 6)
+  const colors = [],
+    indices = [],
+    tint = new T.Color()
+  const palette = [0x139897, 0xe57831, 0xe1ac39, 0x5886a6]
+  for (let i = 0; i < count; i++) {
+    tint.setHex(palette[(i + Math.floor(i / 4)) % 4])
+    for (let j = 0; j <= segments; j++) {
+      for (const shade of [0.68, 1.0]) colors.push(tint.r * shade, tint.g * shade, tint.b * shade)
+      if (j === segments) continue
+      const at = (i * (segments + 1) + j) * 2
+      indices.push(at, at + 1, at + 2, at + 2, at + 1, at + 3)
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setIndex(indices)
+  geometry.setAttribute('position', new T.BufferAttribute(positions, 3).setUsage(T.DynamicDrawUsage))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const ribbon = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+  )
+  ribbon.frustumCulled = false
+  ribbon.visible = false
+  scene.add(ribbon)
+  return (age, x, y, z, dx, dz) => {
+    ribbon.visible = age > 0 && age < 2.7
+    if (!ribbon.visible) return
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 ? 1 : -1,
+        variation = Math.floor(i / 2)
+      const t = age - variation * 0.13
+      for (let j = 0; j <= segments; j++) {
+        const u = j / segments,
+          flight = Math.max(0, t - u * 0.28)
+        const curl = flight * 9.1 + i * 1.23 + u * 5.1
+        const decay = Math.max(0, Math.min(1, (2.18 - t) * 3))
+        const spread = 1 - Math.exp(-flight * 1.26)
+        const a = side * (0.87 + spread * (0.88 + variation * 0.4)) + 0.15 * Math.sin(curl) * spread
+        const b = spread * (variation - 1.5) * 1.38 + 0.17 * Math.cos(curl) * spread
+        const h = Math.max(0.08, 0.16 + flight * (6.2 + variation * 0.47 - 4.75 * flight))
+        const width =
+          0.058 * decay * (0.63 + 0.37 * Math.sin(Math.PI * u)) * Math.min(1, Math.max(0, flight * 11))
+        for (let edge = 0; edge < 2; edge++) {
+          const k = ((i * (segments + 1) + j) * 2 + edge) * 3,
+            offset = (edge * 2 - 1) * width
+          positions[k] = x + dz * a + dx * b + offset * (dz * Math.cos(curl) + dx * Math.sin(curl))
+          positions[k + 1] = y + h + offset * 0.58 * Math.sin(curl)
+          positions[k + 2] = z - dx * a + dz * b + offset * (-dx * Math.cos(curl) + dz * Math.sin(curl))
+        }
+      }
+    }
+    geometry.attributes.position.needsUpdate = true
   }
 }

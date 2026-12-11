@@ -142,6 +142,12 @@ header {
   display: block;
   cursor: grab;
 }
+#fit {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  background: #fffffff2;
+}
 #world canvas:active {
   cursor: grabbing;
 }
@@ -221,8 +227,41 @@ header {
 .failed .lamp {
   background: #dd694b;
 }
+.won #readout {
+  top: clamp(6px, 3vh, 30px);
+  bottom: auto;
+  border-color: #bbd8c8;
+  padding: 9px 15px 9px 10px;
+  gap: 10px;
+  animation: finish-card 0.46s ease-out both;
+}
 .won .lamp {
-  background: #43a76a;
+  width: 28px;
+  height: 28px;
+  background: #257653;
+  display: grid;
+  place-items: center;
+}
+.won .lamp::before {
+  content: '';
+  width: 11px;
+  height: 6px;
+  border-left: 2px solid white;
+  border-bottom: 2px solid white;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.won #headline {
+  font-size: clamp(15px, 2vw, 20px);
+}
+@keyframes finish-card {
+  from {
+    transform: translate(-50%, -8px);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
 }
 #headline {
   display: block;

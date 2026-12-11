@@ -323,7 +323,8 @@ export function buildRobot(parent) {
       w = 0,
       crouch = 0,
       turn = 0,
-      attention = 0,
+      departure = 1,
+      glance = 0,
       lift = 0,
       wallAhead = 0,
       celebration = 0,
@@ -352,14 +353,13 @@ export function buildRobot(parent) {
         0.21 * crouch +
         (mode === 'rope' ? 0.29 * w : mode === 'jet' ? 0.31 * Math.sin(PI * p) * w : 0),
       -0.12 * step * gait + (mode === 'striker' ? 0.43 * Math.sin(PI * 2 * p) * w : 0),
-      -turn * 0.12 +
-        (mode === 'boots' ? -0.25 * w : mode === 'board' ? 0.085 * Math.sin(9 * p) * w : 0),
+      -turn * 0.12 + (mode === 'boots' ? -0.25 * w : mode === 'board' ? 0.085 * Math.sin(9 * p) * w : 0),
     )
     head.rotation.set(
       -body.rotation.x * 0.48 + 0.03 * idle + (mode === 'failed' ? 0.21 : 0),
       mode === 'idle'
-        ? -0.65 + Math.sin(t * 0.72) * 0.13 - attention * 0.17
-        : turn * 0.32 + 0.042 * step * gait,
+        ? -0.24 + Math.sin(t * 0.72) * 0.17
+        : glance + turn * 0.32 + 0.042 * step * gait + 0.28 * pulse(0, 0.2, 0.52, 1, departure),
       -body.rotation.z * 0.6 - 0.024,
     )
     const windup = pulse(0, 0.14, 0.22, 0.36, discardTime),
@@ -456,6 +456,10 @@ export function buildRobot(parent) {
       let lift = stance ? 0 : 0.23 * Math.sin(PI * flight) ** 1.35
       z = z * walk + s * 0.047 * (1 - walk)
       lift *= walk
+      const pivotStep =
+        s > 0 ? pulse(0.05, 0.24, 0.27, 0.53, departure) : pulse(0.47, 0.69, 0.72, 0.95, departure)
+      lift += 0.135 * pivotStep
+      z += s * 0.075 * pivotStep
       let az = s * 0.11,
         al = 0
       if (mode === 'jet') {

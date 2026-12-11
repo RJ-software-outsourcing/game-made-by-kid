@@ -1,4 +1,5 @@
 import { T, PI, V, M, group, mesh, box, plate, cyl, print, bake, studio, lights } from './model-kit.js'
+import { fieldInput } from './field-input.js'
 import { buildRobot } from './robot.js'
 import { buildCourse } from './course.js'
 import { gear, spaceUsed } from './rules.mjs'
@@ -6,6 +7,8 @@ import { effects } from './effects.js'
 import { clamp, smooth, actionAt, boardRide } from './motion.mjs'
 
 const ease = (dt, k) => 1 - Math.exp(-dt * k)
+const frameOffset = 16
+const angleDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 function contactTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
@@ -214,8 +217,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     zoom = 1,
     frustum = 15,
     first = true
-  let drag = null,
-    lastD = 0,
+  let lastD = 0,
+    span = 15,
+    offsetX = 0,
+    offsetY = 0,
+    restYaw = 0,
+    junctionGaze = 0,
     yaw = 1.47,
     walk = 0,
     fault = 0,
@@ -365,11 +372,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     track = course.tracks[0]
     angle = width < height * 0.76 ? -0.68 : -0.38
     elevation = width < height * 0.76 ? 0.84 : 0.65
-    zoom = 1
+    fitCourse()
     first = true
     lastD = walk = fault = celebration = 0
-    yaw = 1.47
-    drag = null
+    restYaw = yaw = angle + 0.43
+    junctionGaze = 0
+    input.reset()
     stationPins.forEach((p) => {
       p.biasX = p.biasY = undefined
     })
@@ -380,43 +388,48 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     lastD = track.atNode.fork
     return track
   }
-  canvas.addEventListener('pointerdown', (e) => {
-    if (drag || e.button > 0) return
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle, elevation, moved: false }
-    canvas.setPointerCapture?.(e.pointerId)
-  })
-  window.addEventListener('pointermove', (e) => {
-    if (!drag || drag.id !== e.pointerId) return
-    const dx = e.clientX - drag.x,
-      dy = e.clientY - drag.y
-    if (Math.hypot(dx, dy) > 4) drag.moved = true
-    if (drag.moved) {
-      angle = drag.angle - dx * 0.006
-      elevation = clamp(drag.elevation + dy * 0.005, 0.27, 1.19)
-    }
-  })
-  window.addEventListener('pointerup', (e) => {
-    if (!drag || drag.id !== e.pointerId) return
-    if (!drag.moved) {
+  const fit = document.getElementById('fit')
+  function fitCourse() {
+    zoom = 1
+    offsetX = offsetY = 0
+    fit.hidden = true
+  }
+  fit.onclick = fitCourse
+  const input = fieldInput(canvas, {
+    orbit(dx, dy) {
+      angle -= dx * 0.006
+      elevation = clamp(elevation + dy * 0.005, 0.27, 1.19)
+    },
+    inspect(factor, from, to) {
+      if (!height) return
+      const b = wrap.getBoundingClientRect(),
+        old = zoom
+      zoom = clamp(old * factor, 0.33, 1.45)
+      // Preserve the projected point beneath the cursor or the midpoint between the two fingers.
+      const midX = b.left + width / 2,
+        midY = b.top + height / 2 - frameOffset
+      const room = Math.max(0, 1 - zoom) * span * 0.64
+      offsetX = clamp(
+        offsetX + (((from.x - midX) * old - (to.x - midX) * zoom) * span) / height,
+        (-room * width) / height,
+        (room * width) / height,
+      )
+      offsetY = clamp(
+        offsetY + (((midY - from.y) * old - (midY - to.y) * zoom) * span) / height,
+        -room,
+        room,
+      )
+      fit.hidden = Math.abs(zoom - 1) < 0.022 && Math.hypot(offsetX, offsetY) < 0.1
+    },
+    tap({ x, y }) {
       const b = wrap.getBoundingClientRect()
-      ndc.set(((e.clientX - b.left) / width) * 2 - 1, 1 - ((e.clientY - b.top) / height) * 2)
+      ndc.set(((x - b.left) / width) * 2 - 1, 1 - ((y - b.top) / height) * 2)
       ray.setFromCamera(ndc, camera)
       const hit = ray.intersectObjects(hitMeshes, false)[0]
       if (hit) callbacks.hint(hit.object.userData.kind)
-    }
-    drag = null
-  })
-  window.addEventListener('pointercancel', () => (drag = null))
-  window.addEventListener('blur', () => (drag = null))
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      zoom = clamp(zoom * Math.exp(e.deltaY * 0.001), 0.62, 1.55)
     },
-    { passive: false },
-  )
-  function draw({ distance, p, time, dt, discardTime }) {
+  })
+  function draw({ distance, p, time, dt, discardTime, departure = 1 }) {
     if (!course || !width || !height) return
     const { phase, station } = state,
       stop = track.stations[station],
@@ -427,9 +440,22 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       base = track.walkHeight(distance)
     const [, , nx, nz] = track.point(distance + 0.39),
       turn = clamp((dx * nz - dz * nx) * 3, -1, 1),
-      newYaw = planning ? 1.47 : Math.atan2(dx, dz)
-    yaw += Math.atan2(Math.sin(newYaw - yaw), Math.cos(newYaw - yaw)) * ease(dt, 12)
-    walk += ((phase === 'run' || id ? 1 : 0) - walk) * ease(dt, 10)
+      forward = Math.atan2(dx, dz),
+      pivot = !planning && departure < 1,
+      newYaw = planning ? restYaw : forward
+    yaw = pivot
+      ? restYaw + angleDelta(forward, restYaw) * smooth(0.06, 0.93, departure)
+      : yaw + angleDelta(newYaw, yaw) * ease(dt, 12)
+    let glance = 0
+    if (phase === 'junction') {
+      const [a, b] = course.tracks.map((r) => {
+        const [, , tx, tz] = r.point(r.atNode.fork + 0.48)
+        return clamp(angleDelta(Math.atan2(tx, tz), yaw), -0.81, 0.81)
+      })
+      glance = a + (b - a) * smooth(-0.72, 0.72, Math.sin(time * 1.48))
+    }
+    junctionGaze += (glance - junctionGaze) * ease(dt, 5)
+    walk += ((phase === 'run' ? smooth(0.66, 1, departure) : id ? 1 : 0) - walk) * ease(dt, 10)
     const carved = id === 'board' ? boardRide(distance, stop.center, stop.half, p) : null
     const side = carved?.wet * 0.07 * Math.sin(p * 6.28) || 0
     fault = phase === 'failed' ? fault + dt : 0
@@ -448,6 +474,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       distance,
       walk,
       turn,
+      departure: pivot ? departure : 1,
+      glance: junctionGaze,
       crouch: motion.crouch + (phase === 'failed' ? 0.6 * smooth(0.1, 0.85, fault) : 0),
       w: motion.w,
       wallAhead: stop ? stop.center - distance : 0,
@@ -476,7 +504,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       dropSite: course.dropSite,
     })
     course.update(time, state, p, wake, distance)
-    if (!drag && distance > lastD) angle += (distance - lastD) * 0.022
+    if (!input.active() && distance > lastD) angle += (distance - lastD) * 0.022
     lastD = distance
     eye.set(
       Math.sin(angle) * Math.cos(elevation),
@@ -499,17 +527,17 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     }
     const aspect = width / height,
       margin = height < 360 ? 1.2 : 1.85
-    const desired =
-        Math.max(
-          (maxX - minX + margin) / aspect,
-          ((maxY - minY + 1.8) * height) / Math.max(height * 0.66, height - 56),
-        ) * zoom,
-      k = first ? 1 : ease(dt, 6)
+    span = Math.max(
+      (maxX - minX + margin) / aspect,
+      ((maxY - minY + 1.8) * height) / Math.max(height * 0.66, height - 56),
+    )
+    const desired = span * zoom,
+      k = first ? 1 : ease(dt, 8)
     frustum += (desired - frustum) * k
     look
       .copy(right)
-      .multiplyScalar((minX + maxX) / 2)
-      .addScaledVector(up, (minY + maxY) / 2 - (frustum * 16) / height)
+      .multiplyScalar((minX + maxX) / 2 + offsetX)
+      .addScaledVector(up, (minY + maxY) / 2 + offsetY - (frustum * frameOffset) / height)
     target.lerp(look, k)
     camera.position.copy(target).addScaledVector(eye, 45)
     camera.lookAt(target)

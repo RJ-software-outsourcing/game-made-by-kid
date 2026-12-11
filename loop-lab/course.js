@@ -195,8 +195,7 @@ function buildRoadKit(track, passive = false) {
 }
 function hazardStripe(g, z) {
   box(g, 0, 0.014, z, 1.98, 0.026, 0.165, M.ink)
-  for (let j = -4; j <= 4; j++)
-    box(g, j * 0.216, 0.03, z, 0.11, 0.009, 0.132, M.gold).rotation.y = -0.39
+  for (let j = -4; j <= 4; j++) box(g, j * 0.216, 0.03, z, 0.11, 0.009, 0.132, M.gold).rotation.y = -0.39
 }
 function buildStation(fixed, moving, kit, stop, level) {
   const { kind, center, half: h } = stop,
@@ -392,7 +391,7 @@ function buildStation(fixed, moving, kit, stop, level) {
       residue.scale.setScalar(Math.max(0.001, smooth(0.15, 0.54, p)))
       residue.position.y = 0.054 * (1 - residue.scale.y)
     }
-    if (water) water(t, wake?.z ?? -20, wake?.strength ?? 0)
+    if (water) water(t, wake?.z ?? -20, wake?.strength ?? 0, wake?.hit)
   }
   return { animate, socket }
 }

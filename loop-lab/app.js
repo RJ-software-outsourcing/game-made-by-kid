@@ -58,6 +58,7 @@ let state = prepare(),
   p = 0,
   elapsed = 0,
   velocity = 0,
+  departure = 0,
   last = 0,
   discardTime = 0,
   mute = true,
@@ -170,10 +171,7 @@ function sync() {
     )
   if (phase === 'cross') note(gear[stop.kind].action, 'Drawing from pack ' + bagName(state.active.bag))
   if (phase === 'discard')
-    note(
-      'Discarding ' + gear[state.active.kind].name.toLowerCase(),
-      'Pack ' + bagName(state.active.bag),
-    )
+    note('Discarding ' + gear[state.active.kind].name.toLowerCase(), 'Pack ' + bagName(state.active.bag))
   if (phase === 'failed') note('KIP offline', 'No matching tool on top. Tap the station for a clue.')
   if (phase === 'won')
     note('Home safe!', level.name + ' complete · ' + state.stops.length + ' stations cleared.')
@@ -184,7 +182,7 @@ function restart(index, packs) {
   bags.cancel()
   state = prepare(index, packs)
   track = makeTrack(state.level)
-  distance = elapsed = p = velocity = discardTime = 0
+  distance = elapsed = p = velocity = discardTime = departure = 0
   view.newCourse(state)
   sync()
 }
@@ -256,7 +254,7 @@ function openSheet(type) {
     }
   else {
     body.innerHTML =
-      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Drag a tool from the tray into a pack, or tap the tool and then the pack. Each tool fills one or two slots.</li><li>Only the top tool of each pack is within reach. KIP checks both packs automatically. Tap a top tool while packing to remove it.</li><li>At a junction, choose a route when KIP is standing on the ring. Try packing for both routes.</li><li>Drag the field to orbit. The view turns slowly during the run.</li></ul>'
+      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Drag a tool from the tray into a pack, or tap the tool and then the pack. Each tool fills one or two slots.</li><li>Only the top tool of each pack is within reach. KIP checks both packs automatically. Tap a top tool while packing to remove it.</li><li>At a junction, choose a route when KIP is standing on the ring. Try packing for both routes.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
   }
   $('sheet').showModal()
 }
@@ -294,6 +292,8 @@ function tick(dt) {
   time += dt
   const stop = track.stations[state.station]
   if (state.phase === 'run') {
+    departure = Math.min(1, departure + dt / 0.64)
+    if (departure < 0.7) return
     const atFork =
       state.level.branches && state.choice === null && state.station === state.level.stops.indexOf(null)
     const end = atFork ? track.atNode.fork : stop ? stop.center - stop.half - approach : track.length
@@ -368,7 +368,7 @@ function animate(now) {
   last = now
   const dt = Math.min(0.1, raw)
   tick(dt)
-  view.draw({ distance, p, time, dt, discardTime })
+  view.draw({ distance, p, time, dt, discardTime, departure })
   if (raw < 0.15) {
     frameTotal += raw
     frameCount++

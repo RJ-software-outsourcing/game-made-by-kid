@@ -12,16 +12,22 @@ export function waterBath(parent, half) {
     runner: { value: -20 },
     wake: { value: 0 },
     extent: { value: half },
+    impacts: { value: Array.from({ length: 3 }, () => new T.Vector2(-20, 0)) },
   }
   const mat = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
- uniform float clock,runner,wake; varying vec3 spot; varying vec3 eye;
+ uniform float clock,runner,wake; varying vec3 spot; varying vec3 eye; varying vec3 sun;
  void main(){vec3 q=position; q.y+=.009*sin(q.x*8.+q.z*3.7-clock*2.1)+.005*sin(q.z*11.-clock*3.+q.x);
  float dz=runner-q.z,spread=abs(abs(q.x)-(.23+.36*max(0.,dz)));q.y+=wake*.025*exp(-32.*spread)*exp(-1.7*abs(dz))-.012*wake*exp(-3.*length(vec2(q.x*2.1,dz)));
- spot=q; vec4 world=modelMatrix*vec4(q,1.);eye=cameraPosition-world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
+ spot=q;
+ // The orthographic eye and the studio key are expressed in the basin's own axes.
+ mat3 axes=mat3(modelMatrix);
+ eye=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*axes;
+ sun=normalize(vec3(-.5,1.,.5))*axes;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
     fragmentShader:
-      `uniform float clock,runner,wake,extent; varying vec3 spot;varying vec3 eye;
+      `uniform float clock,runner,wake,extent; uniform vec2 impacts[3]; varying vec3 spot; varying vec3 eye; varying vec3 sun;
  ` +
       noise +
       `
@@ -31,8 +37,22 @@ export function waterBath(parent, half) {
  float network=abs(sin(9.*p.x+3.0*ripple+1.6*sin(p.y*5.-t))+sin(7.*p.y-1.3*t+3.7*ripple));
  col+=vec3(.12,.24,.18)*pow(1.-smoothstep(.02,.30,network),1.8);
  vec3 N=normalize(vec3(-.12*cos(p.x*8.+p.y*3.7-2.1*t)-.18*(ripple-.5),1.,-.12*cos(p.y*11.-t*3.+p.x)));
- float glint=pow(max(dot(N,normalize(normalize(eye)+normalize(vec3(-.35,1.,.42)))),0.),92.);
- col+=vec3(.64,.78,.70)*glint;
+ float crests=0.;
+ for(int i=0;i<3;i++){
+   float age=t-impacts[i].x;
+   if(age>=0. && age<1.9){
+     vec2 r=p-vec2(0.,impacts[i].y);
+     float d=length(r), front=d-1.48*age;
+     float envelope=exp(-front*front*26.-age*1.7)*smoothstep(0.,.09,age);
+     float wave=cos(25.*front);
+     N.xz+=.17*envelope*wave*r/max(.035,d);
+     crests+=max(0.,wave)*envelope;
+   }
+ }
+ N=normalize(N);vec3 E=normalize(eye),L=normalize(sun);
+ float glint=pow(max(dot(N,normalize(E+L)),0.),88.);
+ float fresnel=.022+.62*pow(1.-clamp(dot(N,E),0.,1.),4.);
+ col=mix(col,vec3(.87,.95,1.),fresnel)+vec3(.68,.79,.72)*glint+vec3(.08,.13,.12)*crests;
  vec2 hull=p-vec2(.05,runner-.035);float contact=exp(-4.*dot(hull*vec2(2.7,1.55),hull*vec2(2.7,1.55)));col*=1.-.38*contact*wake;
  float behind=runner-p.y;float channel=abs(abs(p.x)-(.25+.36*max(0.,behind)));
  float v=(1.-smoothstep(.025,.13,channel))*(1.-smoothstep(.15,1.8,behind))*smoothstep(-.15,.08,behind);
@@ -48,7 +68,8 @@ export function waterBath(parent, half) {
   const water = mesh(parent, g, mat, 0, waterLine, 0)
   water.castShadow = false
   water.userData.ownFx = true
-  return (t, z, strength) => {
+  return (t, z, strength, hit) => {
+    if (hit !== undefined) uniforms.impacts.value[hit].set(t, z)
     uniforms.clock.value = t
     uniforms.runner.value = z
     uniforms.wake.value = strength
