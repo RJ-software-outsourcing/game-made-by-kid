@@ -55,6 +55,7 @@ export function explainMoment(moment, rival, own = 'Your bot') {
   const attacker = moment.side === 0 ? own : rival,
     defender = moment.side === 0 ? rival : own
   if (moment.kind === 'observe') return moment.description
+  if (moment.armorStop) return defender + ' stopped the hit with its armor.'
   if (moment.kind === 'guard')
     return defender + (moment.reply ? ' blocked and pushed back!' : ' caught the hit on its shield.')
   if (moment.doubleHit) return attacker + ' landed both taps on ' + defender + '!'

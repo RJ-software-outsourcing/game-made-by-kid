@@ -291,14 +291,18 @@ export const rounds = [
 // The first release promised 235 coins for its final. A tournament already
 // saved under that purse keeps it through the podium, including its replays.
 const originalFinal = { ...rounds.at(-1), budget: 235 }
+export const CUP_PRESSURE_RULES = 20
 export function cupRound(cup, stage = cup?.round, rules = Infinity) {
   const round = stage === rounds.length - 1 && cup?.finalBudget === originalFinal.budget
     ? originalFinal : rounds[stage]
-  if (!round || !Number.isInteger(cup?.draw) || cup.draw < 1 || cup.draw > 1296) return round
-  const variant = Math.floor((cup.draw - 1) / 6 ** stage) % 6
+  // A pre-draw garage gets the first lineup for new fights. Its saved fights
+  // still reconstruct the original fixed opponents under their own rules.
+  const draw = cup?.draw === 0 && rules >= CUP_PRESSURE_RULES ? 1 : cup?.draw
+  if (!round || !Number.isInteger(draw) || draw < 1 || draw > 1296) return round
+  const variant = Math.floor((draw - 1) / 6 ** stage) % 6
   const kit = stage === 0 && variant === 1 && rules >= revisedOpening.build.kitRules
     ? revisedOpening : tournamentKits[stage][variant]
-  return { ...round, ...kit }
+  return { ...round, ...kit, ...(rules >= CUP_PRESSURE_RULES ? { lowGoal:[68,68,70,72][stage], coverGap:6 } : {}) }
 }
 export const cost = (build) => slots.reduce((sum, s) => sum + partFor(s.id, build[s.id]).price, 0)
 export function validBuild(build, budget) {
@@ -388,7 +392,7 @@ revisedOpening.build.kitRules = 19
 
 export function scoutTarget(round, id, low, score = ability) {
   const theirs = score(round.build, id)
-  return low ? Math.max(56, theirs + 12) : theirs - 10
+  return low ? Math.max(round.lowGoal ?? 56, theirs + 12) : theirs - (round.coverGap ?? 10)
 }
 
 export function scoutPlan(build, round, stage, specials = true, score = ability) {

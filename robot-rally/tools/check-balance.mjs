@@ -2,6 +2,7 @@
 // A fixed seed makes changes to difficulty reproducible across releases.
 import assert from 'node:assert/strict'
 import { bareBuild, cost, frames, modes, ability, cupRound, partGain, weaponRange, parts, rounds, slots } from '../js/catalog.js'
+import { tacticFit } from '../js/counterplay.js'
 import { createMatch, step, roundSeed, ENDURANCE_RULES, PIT_RULES, MATCH_RULES, fightPace } from '../js/match.js'
 
 let seed = 3619
@@ -17,13 +18,15 @@ for (const { id } of slots) {
         assert.ok(partGain(id,i) < partGain(id,j))
   }
 }
-function samples(chassis, mode, budget) {
+function samples(chassis, mode, round) {
+  const budget = round.budget
   const builds = new Map()
   while (builds.size < 60) {
     const build = { ...bareBuild(chassis), mode }
     for (const { id } of slots) build[id] = pick(parts[id].length + 1) - 1
     const price = cost(build)
     if (price > budget || price < budget * .74) continue
+    if (round.style.ability === 'flight' && weaponRange(build.weapon) !== 'long') continue
     builds.set(slots.map(({ id }) => build[id]).join(','), build)
   }
   return builds.values()
@@ -40,7 +43,7 @@ for (const [stage, round] of rounds.entries()) {
   const byStyle = modes.map(() => 0), byBody = frames.map(() => 0)
   let total = 0, won = 0
   for (const chassis of frames.keys()) for (const mode of modes.keys()) {
-    for (const build of samples(chassis, mode, round.budget)) {
+    for (const build of samples(chassis, mode, heats[stage][0])) {
       if (!stage) opening.push(build)
       total++
       if (wins(build, stage, total % 6)) {
@@ -87,16 +90,17 @@ for (const build of unbeaten) {
   console.log('Survivor on all 1296 draws:', JSON.stringify({build,weakest:minimum,boutsPerRival:216}))
 }
 
-// This inexpensive laser build used to sweep all six boss profiles in every
-// round. Test its counter and a cheaper refit on every Boiler Kraken draw.
-const rotor = { ...bareBuild(2), mode:1, weapon:7, cell:1, shell:3, lens:0 }
-const refit = { ...rotor, motor:2, shell:-1, lens:1 }
-const krakenWins = [rotor,refit].map(build =>
-  Array.from({length:216},(_,i) => wins(build,3,2,433+i)).filter(Boolean).length)
-console.log('Player wins against Boiler Kraken in 216 draws:', JSON.stringify([
-  { purse:cost(rotor), wins:krakenWins[0] }, { purse:cost(refit), wins:krakenWins[1] }]))
-assert.ok(cost(refit)<cost(rotor) && krakenWins[1]-krakenWins[0]>108,
-  'Scouting should offer a real counter to the expensive laser build')
+// Replay all 216 real draws against the champion that the 205-coin hammer
+// knocked out on its very first impact in rule 19. Only two parts change.
+const hammer = {chassis:0,mode:0,brain:3,motor:2,cell:2,shell:3,lens:3,weapon:9}
+const refit = {...hammer,brain:2,lens:0}
+const scorpionWins = [hammer,refit].map(build =>
+  Array.from({length:216},(_,i) => wins(build,3,5,1081+i)).filter(Boolean).length)
+console.log('Player wins against Solar Scorpion in 216 draws:', JSON.stringify([
+  {purse:cost(hammer),wins:scorpionWins[0]}, {purse:cost(refit),wins:scorpionWins[1]}]))
+assert.equal(cost(hammer),205)
+assert.ok(cost(refit)<cost(hammer) && scorpionWins[0]<=65 && scorpionWins[1]>=150,
+  'A cheaper refit that meets the second strong-stat goal should outperform the old one-shot build')
 
 // Group by the six ratings a child sees on the radar. A specialist has
 // one clear peak; a balanced build keeps its six spokes within 24 points.
@@ -125,9 +129,11 @@ for (const [stage, round] of rounds.entries()) {
     const b = { ...bareBuild(pick(6)), mode: pick(4) }
     for (const { id } of slots) b[id] = pick(parts[id].length + 1) - 1
     if (cost(b) > round.budget || cost(b) < round.budget - 12) continue
-    // The unfiltered sample above includes close weapons against flyers. Here
-    // we measure each radar specialty with a weapon that can reach the target.
+    // The garage requires a ranged weapon before a flying heat.
     if (flyingHeat && weaponRange(b.weapon) !== 'long') continue
+    // Probe each radar specialty with a style its body handles well. The
+    // full-budget paired panel measures the penalty for choosing a poor one.
+    b.mode = modes.reduce((best,_,i) => tacticFit(b,i)>tacticFit(b,best) ? i : best,0)
     const bucket = buckets.get(profile(b))
     if (bucket && bucket.size < 48) bucket.set(JSON.stringify(b), b)
   }
@@ -160,7 +166,10 @@ for (const [stage, round] of rounds.entries()) for (let i = 0; i < 60; i++) {
   for (const { id } of slots) b[id] = pick(id === 'weapon' ? 9 : 5) - 1
   if (cost(b) > round.budget) { i--; continue }
   for (const sample of endurance) {
-    const fight = play(b, round.build, roundSeed(stage) + i, sample.rules)
+    // Compare archived endurance on the original fixture and check modern
+    // pit stops in an actual drawn cup, with its real fight modifiers.
+    const rival = sample.rules === MATCH_RULES ? heats[stage][i % 6].build : round.build
+    const fight = play(b, rival, roundSeed(stage) + i, sample.rules)
     sample.bouts++
     sample.watchSeconds += fight.seconds / fightPace(sample.rules)
     sample.completed += fight.swaps

@@ -1,4 +1,4 @@
-import { ability, weaponRange, slots, partGain, framePercent, scoutTarget } from './catalog.js'
+import { ability, weaponRange, parts, slots, partGain, framePercent, scoutTarget } from './catalog.js'
 
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
 
@@ -99,4 +99,73 @@ export function prepareCounterplay(robots, opponent, plan) {
   }
   if (opponent?.build.scoutStage === 0) return openingFactor(robots[0].build, opponent)
   return plan?.ready ? 2.60 : 1
+}
+
+export function fightReadiness(build, plan) {
+  const fit = tacticFit(build)
+  const style = fitLabel(fit)
+  const goals = Math.min(plan.need,plan.leads.length) + Math.min(plan.cover,plan.covered.length)
+  return {fit,style,goals,armorHolds:goals === 0 && style === 'Hard fit',
+    ready:plan.ready && style === 'Good fit'}
+}
+
+// Point the child to an unfinished goal their current body can actually reach.
+export function nextScoutGoal(build, opponent, plan) {
+  if (!plan || plan.needsRange) return null
+  const candidates = []
+  for (const [ids, met, count, low] of [[opponent.weak,plan.leads,plan.need,true],
+    [opponent.strong,plan.covered,plan.cover,false]]) {
+    if (met.length >= count) continue
+    for (const id of ids.filter(id => !met.includes(id))) {
+      const target = scoutTarget(opponent,id,low)
+      const price = Math.min(...parts[id].flatMap((part,i) => {
+        if (id === 'weapon' && opponent.style.ability === 'flight' && weaponRange(i) !== 'long') return []
+        return ability({...build,[id]:i},id) >= target ? [part.price] : []
+      }))
+      candidates.push({id,target,stat:slots.find(slot => slot.id === id).stat,
+        extra:price - (parts[id][build[id]]?.price ?? 0)})
+    }
+  }
+  return candidates.sort((a,b) => a.extra - b.extra)[0]
+}
+
+// Cup bouts reward two independent choices: an opening in this rival's armor
+// and a style the selected body can handle. Keep specialty and equipment edges
+// bounded before combining them with either choice.
+export function prepareCupFight(robots, opponent, plan) {
+  const [player, rival] = robots
+  const {fit,goals,armorHolds,ready} = fightReadiness(player.build,plan)
+  rival.armorHolds = armorHolds
+  player.styleFit = fit
+  rival.styleFit = 0
+  player.s.tempo *= tacticTempo(fit)
+  const edge = counterEdge(fightProfile(player.build),fightProfile(rival.build))
+  const buildEdge = clamp(.40 * edge + 1.1 * equipmentEfficiency(player.build), -.42, .42)
+  const missing = plan.need + plan.cover - goals
+  const stage = opponent.build.scoutStage
+  const styleEdge = -.60 + 1.15 * fit + .30 * clamp((fit-.20)/.30,0,1)
+  // Credit a near miss on the cheapest outstanding goals. Extra leads in
+  // one category cannot pay for missing protection in the other.
+  function shortfall(ids, count, low) {
+    return ids.map(id => clamp((scoutTarget(opponent,id,low) - ability(player.build,id))/12,0,1))
+      .sort((a,b) => a-b).slice(0,count).reduce((sum,gap) => sum+gap,0)
+  }
+  const gap = shortfall(opponent.weak,plan.need,true) + shortfall(opponent.strong,plan.cover,false)
+  // A diving flyer commits to its short-range attack. A locked long-range
+  // turret needs extra time to cycle, especially after a two-tap burst.
+  const dive = rival.special === 'flight' && weaponRange(rival.build.weapon) === 'close'
+  const experience = [.48,.88,.53,.70][stage] + (dive ? .30 : 0)
+  if (rival.special === 'lock' && weaponRange(rival.build.weapon) === 'long') {
+    rival.s.tool.delay *= rival.mode === 3 ? 1.48 : 1.27
+  }
+  // The champion punishes even one uncovered target; near the goal there is
+  // still room to win on reach, tracking and battery life.
+  const crownGap = stage === 3 && missing > 0 ? .65 : 0
+  const pressure = buildEdge + styleEdge - experience - .30 * missing - .75 * gap - crownGap
+  player.contactPower = Math.exp(.66 * pressure)
+  rival.contactPower = Math.exp(-.50 * pressure)
+  // Hitting a scouted opening cleanly also helps a lighter weapon. A fixed
+  // amount of penetrating power avoids multiplying a heavy hammer again.
+  if (ready && stage > 0) return 1.28 + .36 / player.s.tool.power
+  return plan.ready ? 1.28 : 1
 }

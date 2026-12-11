@@ -33,7 +33,7 @@ export function leadingHand(robot, opponent) {
   return (robot.hits + robot.misses) % 2 ? -1 : 1
 }
 export function contactPoint(p, other, e, hand = p.hand) {
-  const shoulder = e.kind === 'guard' ? hand * shoulderOffset : 0
+  const shoulder = e.kind === 'guard' && !e.armorStop ? hand * shoulderOffset : 0
   return surfaceContact(
     p.prevX + Math.cos(p.prevBodyHeading) * shoulder,
     p.prevZ - Math.sin(p.prevBodyHeading) * shoulder,
@@ -47,7 +47,7 @@ export function surfaceContact(x, z, other, e, hand = 0) {
     dz = z - other.prevZ
   let angle = Math.atan2(dx, dz)
   let radius
-  if (e.kind === 'guard') {
+  if (e.kind === 'guard' && !e.armorStop) {
     const offset = wrap(angle - other.heading)
     angle = other.heading + Math.max(-guardHalfAngle * 0.94, Math.min(guardHalfAngle * 0.94, offset))
     radius = guardRadius
@@ -60,7 +60,7 @@ export function surfaceContact(x, z, other, e, hand = 0) {
   const miss = e.kind === 'miss' ? hand * 0.63 : 0
   e.x = other.prevX + Math.sin(angle) * radius + Math.cos(angle) * miss
   e.z = other.prevZ + Math.cos(angle) * radius - Math.sin(angle) * miss
-  e.y = e.kind === 'guard' ? guardImpactHeight : bodyImpactHeight(other.build, !!other.s?.cornerBattery)
+  e.y = e.kind === 'guard' && !e.armorStop ? guardImpactHeight : bodyImpactHeight(other.build, !!other.s?.cornerBattery)
   e.heading = angle
   return e
 }

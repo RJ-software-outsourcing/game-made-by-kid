@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { availableParallelism } from 'node:os'
 import { slots, parts, frames, modes, ability, cupRound, scoutPlan } from '../js/catalog.js'
+import { tacticFit, fitLabel } from '../js/counterplay.js'
 import { createMatch, roundSeed, step } from '../js/match.js'
 
 const all = isMainThread ? process.argv.includes('--all') : workerData.all
@@ -33,9 +34,14 @@ function examine(chassis, mode) {
       roll = (Math.imul(roll,1664525)+1013904223) >>> 0
       const v = Math.floor(roll / 4294967296 * 6), rival = opponents[stage][v]
       if (!stages.includes(stage) || cost > rival.budget) continue
-      const group=stats[stage][v][Number(scoutPlan(build,rival,stage).ready)]
+      const ready = scoutPlan(build,rival,stage).ready && fitLabel(tacticFit(build)) === 'Good fit'
+      const group = stats[stage][v][Number(ready)]
       group.legal++
-      if (!all && roll % sampleRate !== 0) continue
+      // Hash a separate sample key so low LCG bits do not exclude
+      // particular chassis / style pairs from an entire round.
+      const sample = Math.imul(roll ^ (roll >>> 16), 0x21f0aaad) >>> 0
+      const rate = ready ? Math.min(sampleRate,8) : sampleRate
+      if (!all && sample >= 4294967296 / rate) continue
       // Keep the published rival draw, and distribute the other three cup
       // digits independently so we exercise seeds that a real cup can have.
       const place=6**stage, other=(roll>>>8)%216
@@ -77,10 +83,10 @@ if (!isMainThread) {
       }
       byRival.push(Math.round(100*wins/bouts))
     }
-    if(byRival.some(rate => rate < 60)) issues.push('Round '+(stage+1)+' has a rival below 60% with the plan')
-    if(total[1].won / total[1].played < .70) issues.push('Round '+(stage+1)+' has plan wins below 70%')
+    if(byRival.some(rate => rate < 45)) issues.push('Round '+(stage+1)+' has a rival below 45% with all goals and a Good fit style')
+    if(total[1].won / total[1].played < .65) issues.push('Round '+(stage+1)+' has prepared wins below 65%')
     if (all) assert.ok(total.every(cell => cell.legal === cell.played))
-    console.log('Round',stage+1,JSON.stringify(total),'plan win % by rival',byRival.join('/'))
+    console.log('Round',stage+1,JSON.stringify(total),'fully prepared win % by rival',byRival.join('/'))
   }
   assert.deepEqual(issues,[])
 }

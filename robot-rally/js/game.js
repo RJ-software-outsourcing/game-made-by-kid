@@ -1,4 +1,4 @@
-import { tacticFit, fitLabel, profileHint } from './counterplay.js'
+import { tacticFit, fitLabel, fightReadiness, nextScoutGoal, profileHint } from './counterplay.js'
 import { newCupDraw } from './cup-draw.js'
 import {
   slots,
@@ -31,7 +31,7 @@ import {
   isAudioKey,
   garageReceipts
 } from './progress.js'
-import { createMatch, rivalBuild, roundSeed, step, STEP, fightPace, COUNTERPLAY_RULES } from './match.js'
+import { createMatch, rivalBuild, roundSeed, step, STEP, fightPace, CUP_PRESSURE_RULES, COUNTERPLAY_RULES } from './match.js'
 import { finishPanel } from './endurance.js'
 import {
   openingScore,
@@ -439,13 +439,18 @@ function planCard(b, r, detail = false) {
     return '<div class="plan-goal"><b>' + (met.includes(id) ? '✓ ' : '') +
       slots.find(s => s.id === id).stat + '</b><span>Them ' + ability(r.build,id) + ' · You ' + ability(b,id) + ' · Goal ' + goal + '</span></div>'
   }).join('')
-  const total = Math.min(plan.leads.length,plan.need) + Math.min(plan.covered.length,plan.cover)
-  const label = plan.needsRange ? 'Flying rival · Fit a rocket or laser' : plan.ready ? '✓ Fight plan ready' : 'Fight plan · ' + total + ' of ' + (plan.need + plan.cover)
-  return detail ? '<section class="fight-plan"><h3>' + label + '</h3><p>' + r.hint +
-    (cup.round === 0 ? ' Each step toward a weak spot helps your hits.' : ' Meet the goals for stronger hits.') + '</p><strong>Their low stats · beat ' +
+  const check = fightReadiness(b,plan)
+  const label = plan.needsRange ? 'Flying rival · Fit a rocket or laser' : check.armorHolds ? 'Your hits will bounce · See the plan' : check.ready ? '✓ Fight plan ready' :
+    plan.ready ? 'Stats ready · Pick a Good fit style' : 'Fight plan · ' + check.goals + ' of ' + (plan.need + plan.cover) + ' stat goals'
+  return detail ? '<section class="fight-plan"><h3>' + label + '</h3><p>' + r.hint + '</p><strong>Your style · ' +
+    modes[b.mode].name + ' · ' + check.style + '</strong><p>' +
+    (check.armorHolds ? 'Their armor stops every hit. Reach one stat goal or change your style.' :
+      check.style === 'Good fit' ? 'This style works with your bot.' : 'Pick a Good fit style to make your hits count.') +
+    '</p><strong>Their low stats · beat ' +
     plan.need + '</strong>' + rows(r.weak,plan.leads,true) + '<strong>Their strong stats' +
     (plan.cover ? ' · keep up in ' + plan.cover : '') + '</strong>' +
     (plan.cover ? rows(r.strong,plan.covered,false) + '<small>Get close to these goals to soften their hits.</small>' : r.strong.map(id => slots.find(s => s.id === id).stat).join(', ')) +
+    (cup.round === 3 ? '<p>Even the biggest hit takes at most 18% of a full health bar.</p>' : '') +
     '<p>' + profileHint(r.build) + '</p></section>' : '<button class="plan-link" data-act="scout">' + label + ' ›</button>'
 }
 function openFlyingShelf() {
@@ -458,8 +463,9 @@ function openFlyingShelf() {
 function scout() {
   const r = round()
   const statNames = ids => ids.map(id => slots.find(s => s.id === id).stat).join(', ')
+  const style = fitLabel(tacticFit(preview()))
   spoken = r.rival + '. ' + r.habit + ' ' + r.hint + (r.weak ?
-    ' Low stats: ' + statNames(r.weak) + '. Strong stats: ' + statNames(r.strong) + '.' : '')
+    ' Your fight style: ' + style + '. Low stats: ' + statNames(r.weak) + '. Strong stats: ' + statNames(r.strong) + '.' : '')
   show(
     'scout',
     'RIVAL SCOUT',
@@ -485,7 +491,8 @@ function scout() {
       money(r.budget) +
       '</div><div class="modal-row">' +
       listenButton() +
-      btn('scout-parts', r.focus === 'tactics' ? 'Pick fight style' : 'Pick parts', 'dark-action') +
+      (r.weak && style !== 'Good fit' ? btn('scout-style', 'Pick a Good fit style') : '') +
+      btn('scout-parts', r.focus === 'tactics' ? 'Pick fight style' : 'Work on a stat', 'dark-action') +
       '</div>'
   )
 }
@@ -607,10 +614,10 @@ function help() {
   const steps = [
     'Pick a <b>body</b>. Read what it does well and what is hard for it.',
     'Pick a free <b>fight style</b>. It tells your bot when to move, hit and block.',
-    'Scout the rival. Pick <b>parts</b> to reach the goals. A finished plan makes clear hits stronger.',
+    'Scout the rival. Pick <b>parts</b> to reach the goals. Choose a <b>Good fit</b> fight style too.',
     'Tap <b>Fight</b> and watch. Tap <b>Paths</b> to see where your bot goes.',
     'Gold shows battery charge. An empty bot goes to its corner for a new pack. It cannot hit or block until the swap is done.',
-    'Win four rounds to take the cup!'
+    'At the bell, more health wins. If both bots still have full health, the rival wins. Win four rounds to take the cup!'
   ]
   spoken = steps.join(' ').replace(/<\/?b>/g, '')
   show(
@@ -831,7 +838,7 @@ function startRace(resumed = null, asReplay = false, trial = null) {
   practice = trial
   matchStage = asReplay ? savedResult.stage : cup.round
   const rules = asReplay ? savedResult.rules : resumed?.rules
-  const r = { ...cupRound(cup, matchStage), build: rivalBuild(matchStage, rules, cup.draw) },
+  const r = { ...cupRound(cup, matchStage, rules), build: rivalBuild(matchStage, rules, cup.draw) },
     b = trial
       ? trial.candidate
         ? trial.build
@@ -1107,10 +1114,12 @@ function resultScreen() {
       : 'Next up is ' + round().rival + '. You can now spend ' + round().budget + ' coins.'
     : ''
   let debrief = roundDebrief(match, [ownName,r.rival])
-  const hardStyle = !won && match.rules >= COUNTERPLAY_RULES && fitLabel(tacticFit(a.build)) === 'Hard fit'
-  if (hardStyle) {
+  const fit = fitLabel(tacticFit(a.build))
+  const changeStyle = !won && match.rules >= COUNTERPLAY_RULES &&
+    (fit === 'Hard fit' || (match.rules >= CUP_PRESSURE_RULES && fit === 'OK fit'))
+  if (changeStyle) {
     const best = modes.reduce((best,_,i) => tacticFit(a.build,i) > tacticFit(a.build,best) ? i : best, 0)
-    debrief += ' ' + modes[a.build.mode].name + ' is hard for your bot. Try ' + modes[best].name + ' for free.'
+    debrief += ' ' + modes[a.build.mode].name + ' is ' + (fit === 'OK fit' ? 'an OK fit' : 'a hard fit') + '. Try ' + modes[best].name + ' for free.'
   }
   spoken = [title, debrief, note].filter(Boolean).join(' ').replaceAll(' → ', ' to ')
   show(
@@ -1128,7 +1137,7 @@ function resultScreen() {
         : '') +
       '<div class="result-actions">' +
       (!won ? btn('result-parts', marks('wrench') + ' Change parts', 'primary') : '') +
-      (hardStyle ? btn('result-tactics', 'Change fight style') : '') +
+      (changeStyle ? btn('result-tactics', 'Change fight style') : '') +
       (won && matchStage === 3 ? btn('new-cup', 'Play a new cup', 'primary') : '') +
       btn('garage', won ? (matchStage === 3 ? 'See trophy' : 'Next round') : 'Back to garage',
         won && matchStage !== 3 ? 'dark-action' : '') +
@@ -1334,12 +1343,17 @@ function runAction(act) {
   if (act === 'bracket') return bracketScreen()
   if (act === 'cup') return cupMap()
   if (act === 'scout') return scout()
+  if (act === 'scout-style') {
+    hide()
+    return changeMode('tactics')
+  }
   if (act === 'scout-parts') {
     hide()
     const r = round(), plan = scoutPlan(preview(),r,cup.round)
     if (plan?.needsRange) return openFlyingShelf()
-    const focus = plan && plan.leads.length < plan.need ? r.weak.find(id => !plan.leads.includes(id)) :
-      plan && plan.covered.length < plan.cover ? r.strong.find(id => !plan.covered.includes(id)) : r.focus
+    const goal = nextScoutGoal(preview(),r,plan)
+    if (goal && !Number.isFinite(goal.extra)) return changeMode('body')
+    const focus = goal?.id ?? r.focus
     return focus === 'tactics' ? changeMode('tactics') : changeMode('pick', focus)
   }
   if (act === 'resume') return resumePlay()
@@ -1371,7 +1385,9 @@ function runAction(act) {
   }
   if (act === 'result-tactics' && modal === 'result') return backToGarage('tactics')
   if (act === 'result-parts' && modal === 'result') {
-    return backToGarage('parts', upgradeFocus(match)?.id ?? 'weapon')
+    const goal = match.rules >= CUP_PRESSURE_RULES && nextScoutGoal(match.robots[0].build,round(),match.plan)
+    if (goal && !Number.isFinite(goal.extra)) return backToGarage('body')
+    return backToGarage('parts', goal?.id ?? upgradeFocus(match)?.id ?? 'weapon')
   }
   if (act === 'garage') return backToGarage()
   if (act === 'highlight') return startHighlight()

@@ -1,5 +1,6 @@
-import { slots, partFor, modes, frames, parts, partGain, ability, classicAbility, strikeForce } from './catalog.js'
-import { COUNTERPLAY_RULES } from './match.js'
+import { slots, partFor, modes, frames, parts, partGain, cupRound, ability, classicAbility, strikeForce } from './catalog.js'
+import { nextScoutGoal } from './counterplay.js'
+import { CUP_PRESSURE_RULES, COUNTERPLAY_RULES } from './match.js'
 import { endurancePercent } from './endurance.js'
 
 export function attemptSummary(match, stage, draw = 0) {
@@ -155,6 +156,14 @@ export function roundDebrief(match, names) {
   if (next && next.gap < 0 && (edge.id !== next.id || !hasWinningEdge)) {
     line += ' ' + names[0] + ' had lower ' + next.stat + ' than ' + names[1] +
       ' (' + score(own.build,next.id) + ' to ' + score(rival.build,next.id) + ').'
+  }
+  if (match.rules >= CUP_PRESSURE_RULES && match.plan && match.winner !== 0) {
+    const stage = rival.build.scoutStage
+    const round = cupRound({draw:1 + rival.build.chassis * 6 ** stage},stage,match.rules)
+    const goal = nextScoutGoal(own.build,round,match.plan)
+    if (rival.armorHolds) line = names[1] + ' had armor that ' + names[0] + ' could not break.'
+    if (goal) return line + ' Your ' + goal.stat + ' score is ' + score(own.build,goal.id) +
+      '. ' + (Number.isFinite(goal.extra) ? 'Try ' + upgrades[goal.id] : 'Try another body') + ' to reach ' + goal.target + '.'
   }
   return line + (next ? ' Try ' + upgrades[next.id] + ' to raise your ' + next.stat + '.' : '')
 }

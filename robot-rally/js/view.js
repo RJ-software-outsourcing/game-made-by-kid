@@ -761,13 +761,13 @@ export class View {
     if (e.kind !== 'hit' && e.kind !== 'guard') return
     if (e.kind === 'hit') (e.side ? this.player : this.enemy).scar(e.heading, e.damage)
     if (this.reduced) {
-      this.fx.spawn(e.x,e.z,e.kind==='guard',e.heading,.48,e.y)
+      this.fx.spawn(e.x,e.z,e.kind==='guard' && !e.armorStop,e.heading,.48,e.y)
       return
     }
     if (e.flanking || e.reply > 0 || e.damage >= 15) this.hall.impactRails(this.match.time)
     this.cheer = e.kind === 'guard' || e.flanking ? 1 : 0.52
     const force = T.MathUtils.clamp((e.damage ?? 12) / 10, 1.05, 1.75)
-    this.fx.spawn(e.x, e.z, e.kind === 'guard', e.heading, e.weapon < 3 ? force * 1.38 : force, e.y)
+    this.fx.spawn(e.x, e.z, e.kind === 'guard' && !e.armorStop, e.heading, e.weapon < 3 ? force * 1.38 : force, e.y)
   }
   panFor(fighter) {
     if (this.cam === 4 && fighter === this.match?.robots[this.onboardSide]) return 0

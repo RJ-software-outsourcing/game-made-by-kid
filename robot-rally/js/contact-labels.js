@@ -24,7 +24,7 @@ export class ContactLabels {
     label.missedTip=event.kind==='miss' && event.weapon<2 ? attacker : null
     label.world.set(event.x,(event.y??.65)+.14,event.z)
     label.node.dataset.kind=event.kind
-    label.node.textContent=event.kind==='miss'?'MISS':event.kind==='guard'?'BLOCK':'HIT'
+    label.node.textContent=event.armorStop?'ARMOR':event.kind==='miss'?'MISS':event.kind==='guard'?'BLOCK':'HIT'
   }
   update(camera,time,w,h) {
     for(const label of this.labels) {

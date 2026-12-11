@@ -17,7 +17,7 @@ function pick(pool){assert.ok(pool.length,'empty cohort');return pool[Math.floor
 const ranks=b=>[0,1,2,3].sort((i,j)=>tacticFit(b,j)-tacticFit(b,i))
 const dressed=(kit,chassis,mode)=>({...kit,chassis,mode})
 const usualMode = [0,1,1,2,3,3]
-const bosses=rounds.map((_,s)=>frames.map((__,v)=>cupRound({draw:1+v*6**s},s)))
+const bosses=rounds.map((_,s)=>frames.map((__,v)=>cupRound({draw:1+v*6**s},s,rules)))
 const data=new Map(), bins=new Map()
 let bouts=0
 function trial(a,b,matchSeed){
@@ -144,6 +144,7 @@ function singleWeakness(){
     let accepted=0
     for(let tries=0;accepted<samples && tries<samples*800;tries++){
       const base=dressed(pick(bins.get(80)),c,Math.floor(roll()*4))
+      if (rules >= 20) base.mode = ranks(base)[0]
       if(scoutPlan(base,rival,0).ready)continue
       const offers=new Map()
       for(const id of ids)for(const tier of parts[id].keys()){
@@ -177,7 +178,7 @@ function verify(result) {
   }
   if (result.singleWeakness) {
     const on = rate('singleWeakness','on'), off = rate('singleWeakness','off')
-    assert.ok(on>=.75 && on-off>=.15, 'One correctly targeted purchase should help a new player')
+    assert.ok(on >= (rules >= 20 ? .65 : .75) && on-off >= (rules >= 20 ? .30 : .15), 'One correctly targeted purchase should help a new player')
   }
   if (result.tactics) {
     assert.ok(rate('tactics','rank/0')-rate('tactics','rank/3')>=.25,

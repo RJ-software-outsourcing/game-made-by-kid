@@ -35,8 +35,8 @@ test('counter pressure is reciprocal and interpolates throughout mixed builds', 
   }
 })
 
-test('the first weak spot ramps up on either side of its published goal', () => {
-  const rival = cupRound({draw:4},0)
+test('archived rule 19 first weak spot ramps up on either side of its published goal', () => {
+  const rival = cupRound({draw:4},0,19)
   const helpers = parts.brain.map((_,brain)=>({...bareBuild(0),brain}))
   const near = [...helpers,bareBuild(0)].sort((a,b)=>ability(a,'brain')-ability(b,'brain'))
   const bonuses = near.map(b=>openingFactor(b,rival))
@@ -57,4 +57,75 @@ test('tactic fit changes live tempo and impacts using identical parts and purse'
   assert.deepEqual(fightProfile(good.build),fightProfile(hard.build))
   assert.notEqual(roundSeed(0,4),roundSeed(0,10))
   assert.equal(roundSeed(0,4,18),roundSeed(0,10,18))
+})
+
+test('the archived full-health hammer KO now needs at least six damaging exchanges in a final', async () => {
+  const {step} = await import('../js/match.js')
+  const build = {brain:3,motor:2,cell:2,shell:3,lens:3,weapon:9,chassis:0,mode:0}
+  const draw = 1138
+  for (const rules of [19,20]) {
+    const rival = cupRound({draw},3,rules)
+    const match = createMatch(build,rival.build,roundSeed(3,draw,rules),rules)
+    const exchanges = [0,0]
+    while (match.winner === null) {
+      const before = match.robots.map(r => r.hp)
+      step(match)
+      for (const [i,robot] of match.robots.entries()) {
+        const loss = before[i] - robot.hp
+        if (loss > 0) exchanges[i]++
+        if (rules === 20) assert.ok(loss <= robot.s.hp * .18 + 1e-10)
+      }
+    }
+    if (rules === 19) {
+      assert.deepEqual(exchanges,[0,1])
+      assert.equal(match.tick,27)
+      assert.equal(match.winner,0)
+    } else {
+      assert.ok(match.tick > 27)
+      for (const [i,robot] of match.robots.entries()) if (robot.hp === 0) assert.ok(exchanges[i] >= 6)
+    }
+  }
+})
+
+test('simultaneous contacts in either direction share the championship damage ceiling', async () => {
+  const {step} = await import('../js/match.js')
+  const rival = cupRound({draw:1081},3)
+  const m = createMatch({...bareBuild(0),weapon:11,mode:0},rival.build,7)
+  for (const [side,bot] of m.robots.entries()) {
+    bot.contactPower = 1000
+    const target = m.robots[1-side]
+    for (let n=0;n<4;n++) m.beams.push({id:10*side+n,side,aimed:true,end:0,
+      x:bot.x,z:bot.z,tx:target.x,tz:target.z,height:.8})
+  }
+  step(m)
+  for (const [side,bot] of m.robots.entries()) {
+    const limit = bot.s.hp * .18
+    assert.ok(Math.abs(bot.s.hp - bot.hp - limit) < 1e-8)
+    const contacts = m.events.filter(e => e.side !== side && e.damage !== undefined)
+    assert.equal(contacts.length,4)
+    assert.ok(Math.abs(contacts.reduce((n,e) => n+e.damage,0)-limit) < 1e-8)
+  }
+})
+
+test('missing every stat goal with a Hard fit cannot advance even at an untouched bell', async () => {
+  const {step,TIME_LIMIT,STEP} = await import('../js/match.js')
+  const {fightReadiness,nextScoutGoal} = await import('../js/counterplay.js')
+  const rival = cupRound({draw:1},0)
+  const bot = {...bareBuild(3),mode:3}
+  const match = createMatch(bot,rival.build,42)
+  assert.ok(fightReadiness(bot,match.plan).armorHolds)
+  assert.ok(Number.isFinite(nextScoutGoal(bot,rival,match.plan).extra))
+  assert.ok(!createMatch({...bot,mode:2},rival.build,42).robots[1].armorHolds)
+  let stopped = false
+  while (match.winner === null) {
+    step(match)
+    stopped ||= match.events.some(e => e.armorStop)
+    assert.equal(match.robots[1].hp,match.robots[1].s.hp)
+  }
+  assert.ok(stopped)
+  assert.equal(match.winner,1)
+  const bell = createMatch(bot,rival.build,42)
+  bell.tick = Math.round(TIME_LIMIT/STEP)-1
+  step(bell)
+  assert.equal(bell.winner,1)
 })

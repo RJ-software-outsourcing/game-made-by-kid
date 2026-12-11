@@ -241,7 +241,7 @@ test('an interrupted bout belongs to its exact cup, opponent and installed parts
     }
   }
   const cup = freshCup(),
-    m = createMatch(cup.build, rounds[0].build, 197)
+    m = createMatch(cup.build, cupRound(cup).build, 197)
   for (let i = 0; i < 120; i++) step(m)
   checkpoint(storage, cup, m)
   assert.equal(interruptedTick(storage, cup), 120)
@@ -583,7 +583,7 @@ test('an evicted window can resume, without discarding a newer position written 
     a = raceResume(session, device),
     b = raceResume(store(), device)
   const cup = freshCup(),
-    m = createMatch(cup.build, rounds[0].build, 197)
+    m = createMatch(cup.build, cupRound(cup).build, 197)
   for (let i = 0; i < 100; i++) step(m)
   a.save(cup, m)
   const changedShop = { ...cup, build: { ...cup.build, brain: 1 } }
@@ -618,7 +618,7 @@ test('winning paint follows the original bot through a reload and a later respra
     removeItem: (key) => values.delete(key)
   }
   const cup = freshCup()
-  const match = createMatch(cup.build, rounds[0].build, roundSeed(0))
+  const match = createMatch(cup.build, cupRound(cup).build, roundSeed(0))
   match.paint = 'plum'
   step(match)
   const resume = raceResume(storage, storage)
@@ -773,7 +773,7 @@ test('an unarmed fighter can change tactics for free and resume the saved fighti
   const { cup: changed } = garageReceipts(store)(cup, build => ({ ...build, mode: 3 }))
   assert.equal(cost(changed.build), 0)
   assert.equal(readCup(store).build.mode, 3)
-  const bout = createMatch(changed.build, rounds[0].build, roundSeed(0))
+  const bout = createMatch(changed.build, cupRound(changed).build, roundSeed(0))
   step(bout)
   checkpoint(store, changed, bout)
   assert.equal(interruptedTick(store, cup), null)

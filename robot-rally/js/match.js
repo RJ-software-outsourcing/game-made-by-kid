@@ -1,4 +1,4 @@
-import { prepareCounterplay } from './counterplay.js'
+import { prepareCounterplay, prepareCupFight } from './counterplay.js'
 import { walks } from './footprint.js'
 import { altitude, turnsToFire } from './rival-styles.js'
 import { legacyStats, steelStats } from './legacy-stats.js'
@@ -8,7 +8,7 @@ import { driveManeuver, maneuverState } from './maneuvers.js'
 import { bubbleContact } from './bubble-motion.js'
 import { wheelState, rollWheels } from './wheel-motion.js'
 import { checkBattery, driveState, tickDrive, cornerX } from './drive.js'
-import { stats, pitStats, enduranceStats, cornerStats, strikeForce, normalizeBuild, scoutPlan, classicAbility, cupRound, rounds, weaponKind } from './catalog.js'
+import { CUP_PRESSURE_RULES, stats, pitStats, enduranceStats, cornerStats, strikeForce, normalizeBuild, scoutPlan, classicAbility, cupRound, rounds, weaponKind } from './catalog.js'
 import {
   guardHalfAngle,
   leadingHand,
@@ -31,7 +31,8 @@ export const PIT_RULES = 15
 export const SCOUT_RULES = 16
 export const SHOW_RULES = 17
 export const COUNTERPLAY_RULES = 19
-export const MATCH_RULES = COUNTERPLAY_RULES
+export { CUP_PRESSURE_RULES }
+export const MATCH_RULES = CUP_PRESSURE_RULES
 // Keep fixed simulation ticks reproducible. Current bouts show three ticks
 // in the time older bouts showed four, including travel, shots and pit stops.
 export const fightPace = (rules = MATCH_RULES) => rules >= PIT_RULES ? .75 : 1
@@ -54,7 +55,7 @@ function opponentForRules(build,rules) {
   return {...archived,weapon:9}
 }
 export function rivalBuild(stage, rules = MATCH_RULES, draw = 0) {
-  if (draw && rules >= SCOUT_RULES) return opponentForRules(cupRound({draw}, stage, rules).build,rules)
+  if (rules >= CUP_PRESSURE_RULES || (draw && rules >= SCOUT_RULES)) return opponentForRules(cupRound({draw}, stage, rules).build,rules)
   const build = rounds[stage].build
   if (rules < ENDURANCE_RULES && stage === 0) return { ...build, cell: 0, lens: 1 }
   if (rules < ENDURANCE_RULES && stage === 1) return { ...build, motor: 1, lens: 2, cell: rules < STEEL_RULES ? 2 : 0 }
@@ -138,8 +139,12 @@ export function createMatch(a, b, seed = 1, rules = MATCH_RULES) {
     const forwardMount = side && opponent ? turnsToFire(opponent.style.shape) : walks(bot.build.chassis)
     bot.handheld = forwardMount && weaponKind(bot.build.weapon) >= 2
   }
-  const openingPower = rules >= COUNTERPLAY_RULES ? prepareCounterplay(robots, opponent, plan) : plan?.ready ? 1.55 : 1
+  const cupFight = rules >= CUP_PRESSURE_RULES && opponent
+  let openingPower = plan?.ready ? 1.55 : 1
+  if (cupFight) openingPower = prepareCupFight(robots, opponent, plan)
+  else if (rules >= COUNTERPLAY_RULES) openingPower = prepareCounterplay(robots, opponent, plan)
   return {
+    ...(cupFight ? { impactLimit: stage === 3 ? .18 : .25 } : {}),
     openingPower,
     plan,
     rules,
@@ -257,6 +262,12 @@ function plan(p, other, index, m) {
     intent.vz = uz * p.s.speed * .86
     p.tactic = 'Shield advance'
   }
+  if (m.rules >= CUP_PRESSURE_RULES && p.special === 'flight' && !p.rest &&
+      weaponKind(p.build.weapon) < 2 && dist > p.s.tool.reach + .45) {
+    intent.vx = ux * p.s.speed * 1.12
+    intent.vz = uz * p.s.speed * 1.12
+    p.tactic = 'Dive in'
+  }
   driveManeuver(p, other, index, m, intent, STEP)
   if (m.rules >= STEEL_RULES && intent.canStart) {
     // A timer sets the shortest break. The pilot chooses whether to swing now.
@@ -304,6 +315,13 @@ export function step(m) {
   }
   const pending = [0, 0],
     shieldCost = [0, 0]
+  // A strike and a shield reply can arrive together. Reserve integrity per
+  // defender across the entire tick so both the scoreboard and hit events
+  // credit only the damage the chassis actually takes.
+  function damageRoom(side, points) {
+    if (!m.impactLimit) return points
+    return Math.min(points, Math.max(0, pair[side].s.hp * m.impactLimit - pending[side]))
+  }
   function impact(i, accuracy, inRange, weapon, source, shieldContact = true) {
     const p = pair[i],
       q = pair[1 - i],
@@ -312,6 +330,12 @@ export function step(m) {
     if (!accuracy || !inRange || tooHigh) {
       p.misses++
       m.events.push({ kind: 'miss', side: i, weapon, ...(tooHigh ? { airborne:true } : {}) })
+      return
+    }
+    if (q.armorHolds) {
+      q.blocks++
+      m.events.push({kind:'guard', side:i, weapon, weaponId:p.build.weapon, armorStop:true,
+        damage:0, reply:0, shellSaved:0, counterShellSaved:0, cornerRules:true})
       return
     }
     const error = source
@@ -327,7 +351,7 @@ export function step(m) {
     const absorption = m.rules >= COUNTERPLAY_RULES && weapon === 3 ? .42 : weapon === 1 || weapon === 3 ? 0.68 : 0.38
     const exploit = i === 0 ? m.openingPower : 1
     const opening = blocked ? 1 + (m.rules >= COUNTERPLAY_RULES ? .62 : 0)*(exploit-1) : exploit
-    const damage =
+    const rawDamage =
       (q.locked ? .69 : 1) * opening * (p.contactPower ?? 1) * 0.85 *
       force *
       p.s.tool.power *
@@ -335,20 +359,25 @@ export function step(m) {
       (1 - armor) *
       (blocked ? absorption : 1) *
       (flanking ? 1.47 : 1)
-    pending[1 - i] += damage
-    if (opening > 1) p.planDamage = (p.planDamage || 0) + damage - damage / opening
+    const damage = damageRoom(1-i,rawDamage)
+    const shellSaved = m.impactLimit ? damageRoom(1-i,rawDamage/(1-armor)) - damage : damage*armor/(1-armor)
+    if (opening > 1) p.planDamage = (p.planDamage || 0) + damage - damageRoom(1-i,rawDamage/opening)
     p.damage += damage
     p.hits++
     if (flanking) {
       p.flanks++
-      p.flankBonus += damage - damage / 1.47
+      p.flankBonus += damage - damageRoom(1-i,rawDamage/1.47)
     }
-    let reply = 0
+    const guardSaved = m.impactLimit ? damageRoom(1-i,rawDamage/absorption) - damage : damage*(1/absorption - 1)
+    pending[1-i] += damage
+    let reply = 0, counterShellSaved = 0
     if (blocked) {
       q.blocks++
       shieldCost[1 - i] += shieldEnergy(q)
-      if (intents[i].dist <= 1.95 && altitude(p,m.time) <= .38) {
-        reply = q.s.force * 0.43 * (1 - p.s.armor) * (q.contactPower ?? 1)
+      if (!p.armorHolds && intents[i].dist <= 1.95 && altitude(p,m.time) <= .38) {
+        const counter = q.s.force * 0.43 * (1 - p.s.armor) * (q.contactPower ?? 1)
+        reply = damageRoom(i,counter)
+        counterShellSaved = m.impactLimit ? damageRoom(i,counter/(1-p.s.armor)) - reply : reply*p.s.armor/(1-p.s.armor)
         pending[i] += reply
         q.damage += reply
         q.counter = 1
@@ -356,11 +385,9 @@ export function step(m) {
     }
     // Keep the part of a real impact absorbed by the shell. Ring commentary
     // can then explain protection even when the other bot pierces most of it.
-    const shellSaved = (damage * armor) / (1 - armor)
-    const counterShellSaved = (reply * p.s.armor) / (1 - p.s.armor)
     q.savedByShell += shellSaved
     p.savedByShell += counterShellSaved
-    if (blocked) q.savedByGuard += damage * (1 / absorption - 1)
+    if (blocked) q.savedByGuard += guardSaved
     else {
       p.cleanDamage += damage
       p.cleanHits++
@@ -447,13 +474,13 @@ export function step(m) {
     e.x = touch?.x ?? shot.tx
     e.z = touch?.z ?? shot.tz
     e.travel = Math.hypot(e.x - shot.x, e.z - shot.z)
-    if (e.weapon < 2 && e.damage && pair[1-e.side].special !== undefined) {
-      e.y = (e.kind === 'guard' ? guardImpactHeight : .70) + altitude(pair[1-e.side],m.time)
+    if (e.weapon < 2 && (e.damage || e.armorStop) && pair[1-e.side].special !== undefined) {
+      e.y = (e.kind === 'guard' && !e.armorStop ? guardImpactHeight : .70) + altitude(pair[1-e.side],m.time)
       pair[e.side].palmY = e.y
     }
     if (e.kind === 'hit' && e.travel >= 1.55) pair[shot.side].longHits++
-    e.y = e.kind === 'guard' ? guardImpactHeight : bodyImpactHeight(q.build, !!q.s.cornerBattery)
-    if (q.special !== undefined && e.kind !== 'guard') e.y = .70
+    e.y = e.kind === 'guard' && !e.armorStop ? guardImpactHeight : bodyImpactHeight(q.build, !!q.s.cornerBattery)
+    if (q.special !== undefined && (e.kind !== 'guard' || e.armorStop)) e.y = .70
     e.y += altitude(q,e.contactTime)
     e.heading = Math.atan2(shot.x - q.x, shot.z - q.z)
   }
@@ -475,7 +502,7 @@ export function step(m) {
     if (beam.burst) contact.burst = beam.burst
     if (landed) {
       surfaceContact(beam.x, beam.z, target, contact)
-      if (target.special !== undefined && contact.kind !== 'guard') contact.y = .70
+      if (target.special !== undefined && (contact.kind !== 'guard' || contact.armorStop)) contact.y = .70
       contact.y += altitude(target,m.time)
       if (contact.kind === 'hit' && contact.travel >= 1.55) pair[beam.side].longHits++
       rangedImpulse(contact, dx, dz)
@@ -614,8 +641,8 @@ export function step(m) {
       locateContact(pair[e.side], pair[1 - e.side], e)
       if(pair[e.side].build.naturalAttack==='claws') e.naturalAttack='claws'
     }
-    if (e.weapon < 2 && e.damage && pair[1-e.side].special !== undefined) {
-      e.y = (e.kind === 'guard' ? guardImpactHeight : .70) + altitude(pair[1-e.side],m.time)
+    if (e.weapon < 2 && (e.damage || e.armorStop) && pair[1-e.side].special !== undefined) {
+      e.y = (e.kind === 'guard' && !e.armorStop ? guardImpactHeight : .70) + altitude(pair[1-e.side],m.time)
       pair[e.side].palmY = e.y
     }
     if (e.kind === 'hit' && e.travel > pair[1 - e.side].s.tool.reach + .2)
@@ -630,7 +657,9 @@ export function step(m) {
   }
   if (a.hp <= 0 || b.hp <= 0 || m.time >= TIME_LIMIT) {
     const balance = a.hp / a.s.hp - b.hp / b.s.hp
-    m.winner = Math.abs(balance) < 0.00001 ? 2 : balance > 0 ? 0 : 1
+    const tied = Math.abs(balance) < 0.00001
+    m.winner = tied ? 2 : balance > 0 ? 0 : 1
+    if (tied && m.impactLimit && b.hp === b.s.hp) m.winner = 1
     if (m.winner < 2) {
       pair[m.winner].win = 1
       pair[1 - m.winner].defeated = true

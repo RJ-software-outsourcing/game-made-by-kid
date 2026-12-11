@@ -215,7 +215,7 @@ test('an observed stat comparison answers a live call in a busy bout, for either
   const { rivalBuild } = await import('../js/match.js')
   const knuckle = { chassis: 3, brain: 2, motor: 1, cell: 2, shell: 2, lens: 0, weapon: 3, mode: 2 }
   for (const flip of [false, true]) {
-    const builds = [knuckle, rivalBuild(1)]
+    const builds = [knuckle, rivalBuild(1,undefined,25)]
     if (flip) builds.reverse()
     const m = createMatch(...builds, roundSeed(1)), desk = new PlayByPlay(flip ? ['Whirl','Knuckle'] : ['Knuckle','Whirl'])
     let prior, explanations = 0

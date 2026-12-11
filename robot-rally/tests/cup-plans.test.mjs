@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ability, bareBuild, cupRound, frames, parts, scoutPlan, slots, validBuild } from '../js/catalog.js'
+import { ability, bareBuild, cupRound, frames, parts, scoutPlan, scoutTarget, slots, validBuild } from '../js/catalog.js'
 import { createMatch, roundSeed, step } from '../js/match.js'
 import { roundDebrief, attemptSummary } from '../js/coach.js'
 import { newCupDraw } from '../js/cup-draw.js'
@@ -29,7 +29,7 @@ test('all 24 opponent kits have the promised strengths, openings and affordable 
       const build = bareBuild(chassis)
       if (r.style.ability === 'flight') build.weapon = 2
       const scores = [...r.weak,...r.strong].map(id => {
-        const goal = r.weak.includes(id) ? Math.max(56,ability(r.build,id)+12) : ability(r.build,id)-10
+        const goal = scoutTarget(r,id,r.weak.includes(id))
         const options = [-1,...parts[id].keys()].filter(tier =>
           (id !== 'weapon' || r.style.ability !== 'flight' || tier % 4 >= 2) && ability({...build,[id]:tier},id) >= goal)
         options.sort((x,y) => (parts[id][x]?.price || 0)-(parts[id][y]?.price || 0))
@@ -57,7 +57,7 @@ test('reload preserves all four opponents and a fresh cup changes every encounte
 
 test('a named drawn rival replays its scored plan and debrief from the same hits', () => {
   const draw=4, stage=0, rival=cupRound({draw},stage)
-  const build={...bareBuild(0),mode:1,weapon:1,cell:1,motor:1,brain:2}
+  const build={...bareBuild(0),mode:1,weapon:1,cell:1,motor:1,brain:4}
   const m=createMatch(build,rival.build,roundSeed(stage,draw))
   assert.equal(m.plan.ready,true)
   while(m.winner === null) step(m)
@@ -73,10 +73,10 @@ test('a named drawn rival replays its scored plan and debrief from the same hits
   assert.doesNotMatch(report,/damage|saved.*health|health.*hit/i)
 })
 
-test('the result names a winning strength and the separate rating the child can improve', () => {
+test('the archived result names a winning strength and the separate rating the child can improve', () => {
   const build = {chassis:3, brain:2, motor:1, cell:2, shell:2, lens:0, weapon:3, mode:2}
-  const rival = cupRound({draw:25},1)
-  const match = createMatch(build,rival.build,roundSeed(1,25))
+  const rival = cupRound({draw:25},1,19)
+  const match = createMatch(build,rival.build,roundSeed(1,25,19),19)
   while (match.winner === null) step(match)
   const report = roundDebrief(match,['Knuckle','Whirl'])
   assert.match(report,/Knuckle had better Aim than Whirl \(41 to 29\)/)

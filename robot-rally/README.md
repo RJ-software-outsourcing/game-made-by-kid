@@ -32,7 +32,7 @@ Across the four rounds, nine enemy body designs carry 24 stat profiles. Flying, 
 | Semifinal | 3 / 2 | Beat both lows and keep up with one strength |
 | Final | 3 / 1 | Beat the last low stat and keep up with two strengths |
 
-A low-stat goal requires at least 56 points and a 12-point lead. Keeping up means coming within 10 points of the rival. In the first round the strongest opening scales gradually, starting eight points below the target and reaching full strength seven points above it. Later rounds reward a completed plan. In the last two rounds a rival also gains striking power when you fall behind its strong-stat targets. Getting closer reduces its advantage. Shields can still absorb part of an opening. The result compares both robots’ ratings and names the part to try next.
+The scout shows the goal for each part and whether the current style is a **Good fit**. The low-stat targets are 68, 68, 70 and 72 through the four rounds, with a minimum lead of 12. Keeping up means coming within six points of a strength. Getting closer to an unfinished goal helps. Completing the plan with a matching style opens the rival’s armor even to a light weapon. With zero stat goals and a Hard fit style, blows bounce off intact plating. Change the free style or meet any one goal to get through.
 
 ## In the ring
 
@@ -42,11 +42,13 @@ An empty bot shows a large battery warning above its head and goes to the amber 
 
 Daniel calls the action and Samantha answers using the outcome of that exchange. The ring log and the health and charge bars follow the same simulation. The original ring score plays under the voices. The championship opens with a two-bar brass call. The camera button changes viewpoints. Tap **Paths** to see the route a bot actually drove. **Key move** replays an exchange at half speed. Sound and commentary have independent controls under **How to play → Options**.
 
-Matches use fixed 1/30-second simulation steps and play at three-quarter speed. At the 48-second bell, the higher remaining health percentage wins. A loss or draw keeps the same rival and budget. Each side gets 124, 161, 190 and 205 coins through the four rounds. Win all four to see your trophy or start another cup. Existing garages keep their purchased equipment, and historical replays use their original combat rules, pace and opponents.
+Matches use fixed 1/30-second simulation steps and play at three-quarter speed. A single exchange takes at most 25% of either health bar, or 18% in the final. Even simultaneous hits and shield counters share that limit. At the 48-second bell, the higher remaining health percentage wins. If neither bot has lost health, the defending rival keeps the round. A loss or draw keeps the same rival and budget. Each side gets 124, 161, 190 and 205 coins through the four rounds. Win all four to see your trophy or start another cup. Existing garages keep their purchased equipment, and historical replays use their original combat rules, pace and opponents.
 
 ## Performance and checks
 
-[Read the matchup, equipment-cost and first-round win tables (繁體中文).](reviews/counterplay-balance.md)
+[Read the current cup difficulty and full-budget championship results (繁體中文).](reviews/cup-difficulty.md)
+
+[Read the rule 19 matchup, equipment-cost and first-round win tables (繁體中文).](reviews/counterplay-balance.md)
 
 **How to play → Options → Run device check** measures five camera views on the current device. Each view watches the same piece of a bout. Results include FPS, 95th-percentile frame time and render scale. Save the CSV for draw calls and triangle counts. Add `?perf` to the game address for a live rendering readout.
 
@@ -54,6 +56,8 @@ Matches use fixed 1/30-second simulation steps and play at three-quarter speed. 
 node --test robot-rally/tests/*.mjs
 node robot-rally/tools/check-balance.mjs
 node robot-rally/tools/check-counterplay.mjs --samples=96 --seed=70191 --verify
+node robot-rally/tools/check-cup-difficulty.mjs --samples=96 --seed=891635 --verify
+node robot-rally/tools/check-cup-difficulty.mjs --finals --seed=891635 --verify
 node robot-rally/tools/check-cup-draws.mjs --all
 node robot-rally/tools/update-offline.mjs
 node robot-rally/tools/update-offline.mjs --check
