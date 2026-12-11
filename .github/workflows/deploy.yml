@@ -28,6 +28,8 @@ jobs:
         run: |
           mkdir _site
           rsync -a --exclude='.git*' --exclude='.claude' --exclude='_site' --exclude='README.md' ./ _site/
+      - name: Version Loop Lab browser assets
+        run: python3 .github/scripts/stamp-loop-lab.py _site/loop-lab "$(git rev-parse HEAD:loop-lab)"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
