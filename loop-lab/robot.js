@@ -336,8 +336,6 @@ export function buildRobot(parent) {
       turn = 0,
       departure = 1,
       glance = 0,
-      lift = 0,
-      wallAhead = 0,
       celebration = 0,
       discardTime = 0,
       faultTime = 0,
@@ -385,8 +383,12 @@ export function buildRobot(parent) {
     body.rotation.set(
       0.12 * gait +
         0.21 * crouch +
-        (mode === 'rope' ? 0.29 * w : mode === 'jet' ? 0.31 * Math.sin(PI * p) * w : 0),
-      -0.12 * step * gait + (mode === 'striker' ? 0.43 * Math.sin(PI * 2 * p) * w : 0),
+        (mode === 'hammer' ? 0.15 * w : mode === 'jet' ? 0.31 * Math.sin(PI * p) * w : 0),
+      -0.12 * step * gait +
+        (mode === 'hammer'
+          ? -0.22 * pulse(0.16, 0.24, 0.26, 0.33, p) - 0.34 * pulse(0.38, 0.47, 0.49, 0.56, p)
+          : 0) +
+        (mode === 'striker' ? 0.43 * Math.sin(PI * 2 * p) * w : 0),
       -turn * 0.12 +
         (mode === 'boots'
           ? (0.22 + 0.065 * Math.sin(12 * p)) * w
@@ -432,30 +434,11 @@ export function buildRobot(parent) {
         actionZ = s * (0.28 + 0.59 * Math.sin(PI * p))
         actionElbow = -0.54 + 0.29 * Math.sin(PI * p)
       }
-      if (mode === 'rope') {
-        const pull = Math.sin((p - 0.14) * PI * 4 + s * 0.94)
-        actionX = -1.7 - 0.72 * pull
-        actionElbow = -0.7 + 0.46 * pull
-        actionZ = s * 0.2
-        // The hand changes from pulling the line to pressing on the ledge as the body rises.
-        const brace = pulse(0.17, 0.28, 0.44, 0.58, p)
-        const down = lift + hipY + 0.62 - 1.64,
-          forward = wallAhead - 0.09
-        const d = clamp(Math.hypot(down, forward), 0.16, 0.828),
-          upper = 0.35,
-          fore = 0.48
-        const goal =
-          -Math.atan2(forward, down) +
-          Math.acos(clamp((upper * upper + d * d - fore * fore) / (2 * upper * d), -1, 1))
-        actionX = mix(actionX, goal, brace)
-        actionElbow = mix(
-          actionElbow,
-          -PI + Math.acos(clamp((upper * upper + fore * fore - d * d) / (2 * upper * fore), -1, 1)),
-          brace,
-        )
-        const vault = smooth(0.59, 0.73, p)
-        actionX = mix(actionX, -0.31 + s * 0.38, vault)
-        actionZ = mix(actionZ, s * 0.72, vault)
+      if (mode === 'hammer') {
+        const recoil = pulse(0.33, 0.37, 0.46, 0.54, p) + pulse(0.56, 0.6, 0.64, 0.72, p)
+        actionX = s < 0 ? -0.8 : -0.36 + 0.34 * recoil
+        actionZ = s * (0.22 + 0.18 * recoil)
+        actionElbow = s < 0 ? -0.9 : -1.1 + 0.26 * recoil
       }
       if (mode === 'board') {
         actionZ = s * (0.76 + 0.24 * Math.sin(p * 9 + s))
@@ -505,10 +488,9 @@ export function buildRobot(parent) {
         az = s * (0.16 + 0.35 * air)
         al = air * (s === 1 ? 0.17 : 0.47)
       }
-      if (mode === 'rope') {
-        const a = Math.sin((p - 0.1) * PI * 4 + s * PI * 0.5)
-        az = 0.13 + a * 0.2
-        al = 0.08 + 0.24 * (1 + a) * 0.5
+      if (mode === 'hammer') {
+        az = s * 0.175
+        al = 0
       }
       if (mode === 'board') {
         az = s * 0.21

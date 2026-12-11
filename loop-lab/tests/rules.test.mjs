@@ -32,6 +32,9 @@ import {
   foamAim,
   durations,
   toolContact,
+  hammerGrip,
+  hammerHits,
+  flightBypass,
 } from '../motion.mjs'
 
 // Both routes in a trial use exactly the same pre-run packing, even when the stations change order.
@@ -283,4 +286,55 @@ test('the drawing hand passes the grip to the working hand and opens when the to
   assert.ok(discard(throwTiming.release + 0.04) < 0.05)
   assert.ok(gripPressure('cell', 'cell', 0, 1, 1, 0.45, 0) < 0.25)
   assert.ok(gripPressure('cell', 'cell', 0, 1, 1, 0.54, 0) > 0.9)
+})
+
+test('KIP plants both blows on the wall before stepping through the opening', () => {
+  const { headY, y, faceZ, scale } = hammerGrip
+  const up = (headY - y) * scale,
+    front = faceZ * scale
+  const stance = actionAt('hammer', 0.2).travel
+  for (const p of hammerHits) {
+    const grip = toolContact('hammer', p)
+    assert.equal(grip.weight, 1)
+    assert.ok(
+      Math.hypot(
+        grip.y + up * Math.cos(grip.pitch) - front * Math.sin(grip.pitch),
+        grip.z + up * Math.sin(grip.pitch) + front * Math.cos(grip.pitch),
+      ) < 1e-6,
+    )
+  }
+  for (let step = 20; step <= 61; step++) {
+    const pose = actionAt('hammer', step / 100)
+    assert.equal(pose.lift, 0)
+    assert.ok(Math.abs(pose.travel - stance) < 1e-8)
+  }
+  assert.ok(actionAt('hammer', 0.75).travel > stance)
+})
+
+test('the jet route steers around the conductors and rejoins both banks smoothly', () => {
+  for (const level of levels) {
+    for (let choice = 0; choice < (level.branches?.length ?? 1); choice++) {
+      const track = makeTrack(level, choice)
+      for (const stop of track.stations.filter((s) => s.kind === 'jet')) {
+        const [cx, cz, tx, tz] = track.point(stop.center)
+        const reach = stop.half + approach
+        for (let step = 0; step <= 200; step++) {
+          const u = step / 200,
+            distance = stop.center + (2 * u - 1) * reach
+          const [x, z, dx, dz] = track.point(distance)
+          const { side, heading, bank } = flightBypass(u, stop.half)
+          const px = x - dz * side - cx,
+            pz = z + dx * side - cz
+          if (Math.abs(px * tx + pz * tz) <= 0.82) assert.ok(-px * tz + pz * tx > 1.72, level.name)
+          if (step === 0 || step === 200) assert.ok(Math.hypot(side, heading, bank) < 1e-8)
+          if (step > 0 && step < 200) {
+            const slope =
+              (flightBypass(u + 0.0001, stop.half).side - flightBypass(u - 0.0001, stop.half).side) /
+              (0.0004 * reach)
+            assert.ok(Math.abs(Math.atan(slope) + heading) < 0.002)
+          }
+        }
+      }
+    }
+  }
 })

@@ -25,6 +25,8 @@ import {
   smooth,
   actionAt,
   boardRide,
+  flightBypass,
+  approach,
   toolContact,
   foamAim,
   pulse,
@@ -400,13 +402,13 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         [x, z, dx, dz] = road.point(stop.center),
         y = road.heightAt(stop.center)
       const h = {
-        rope: 1.65,
+        hammer: 1.65,
         cell: 2.9,
         boots: 1.68,
         foam: 1.23,
         striker: 0.7,
         board: 0.15,
-        jet: 0.15,
+        jet: 1.96,
       }[stop.kind]
       const pin = layer.add(
         'station' + (branch && route ? ' alternate' : ''),
@@ -424,6 +426,13 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       )
       stationPins.push(pin)
       bounds.push(pin.anchor.clone())
+      if (stop.kind === 'jet') {
+        for (const u of [0.25, 0.5, 0.75]) {
+          const [bx, bz, tx, tz] = road.point(stop.center + (2 * u - 1) * (stop.half + approach))
+          const { side } = flightBypass(u, stop.half)
+          bounds.push(V(bx - tz * side, y + 3.05, bz + tx * side))
+        }
+      }
       const box = new T.Mesh(hitGeo, hitMat)
       box.position.set(x, y + h / 2, z)
       box.rotation.y = Math.atan2(dx, dz)
@@ -522,11 +531,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     const motion = id ? actionAt(id, p) : { lift: 0, w: 0, crouch: 0 },
       [x, z, dx, dz] = track.point(distance),
       base = track.walkHeight(distance)
+    const flight = id === 'jet' ? flightBypass(motion.travel, stop.half) : null
     const [, , nx, nz] = track.point(distance + 0.39),
       turn = clamp((dx * nz - dz * nx) * 3, -1, 1),
       forward = Math.atan2(dx, dz),
       pivot = !planning && departure < 1,
-      newYaw = planning ? restYaw : forward
+      newYaw = planning ? restYaw : forward + (flight?.heading ?? 0)
     yaw = pivot
       ? restYaw + angleDelta(forward, restYaw) * smooth(0.06, 0.93, departure)
       : yaw + angleDelta(newYaw, yaw) * ease(dt, 12)
@@ -542,13 +552,13 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     walk +=
       ((phase === 'run' ? smooth(0.66, 1, departure) : id && !getting ? 1 : 0) - walk) * ease(dt, 10)
     const carved = id === 'board' ? boardRide(distance, stop.center, stop.half, p) : null
-    const side = carved?.wet * 0.07 * Math.sin(p * 6.28) || 0
+    const side = flight?.side ?? (carved?.wet ?? 0) * 0.07 * Math.sin(p * 6.28)
     fault = phase === 'failed' ? fault + dt : 0
     celebration = phase === 'won' ? celebration + dt : 0
     robot.root.position.set(x - dz * side, base + motion.lift + (carved?.heave ?? 0), z + dx * side)
     robot.root.rotation.order = 'YXZ'
     robot.root.rotation.y = yaw
-    robot.root.rotation.z = carved?.roll ?? 0
+    robot.root.rotation.z = flight?.bank ?? carved?.roll ?? 0
     robot.root.rotation.x +=
       (-Math.atan((track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12) -
         robot.root.rotation.x) *
@@ -567,8 +577,6 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       glance: junctionGaze,
       crouch: motion.crouch + (phase === 'failed' ? 0.6 * smooth(0.1, 0.85, fault) : 0),
       w: motion.w,
-      wallAhead: stop ? stop.center - distance : 0,
-      lift: motion.lift,
       discardTime,
       faultTime: fault,
       ground: onRamp
@@ -607,12 +615,6 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       robot.reachArm(0, gripTarget, contact.weight)
       robot.head.rotation.x += contact.weight * (id === 'cell' ? 0.14 : 0.22)
       robot.head.rotation.y -= contact.weight * 0.23
-    }
-    if (id === 'rope' && socket) {
-      const brace = pulse(0.18, 0.285, 0.4, 0.49, p)
-      socket.localToWorld(gripTarget.set(0.39, 0, -0.01))
-      robot.reachArm(1, gripTarget, brace)
-      robot.head.rotation.x -= 0.18 * pulse(0.015, 0.17, 0.27, 0.45, p)
     }
     if (id === 'foam') {
       const aim = foamAim(p),

@@ -1,85 +1,18 @@
-import {
-  PI,
-  M,
-  group,
-  box,
-  oval,
-  cyl,
-  axle,
-  torus,
-  plate,
-  tube,
-  rod,
-  print,
-  bake,
-  mat,
-} from './model-kit.js'
-const ropeFiber = mat(0xb77536, 0.12, 0.76),
-  ropeLight = mat(0xf2c27a, 0.12, 0.68)
+import { PI, M, group, box, oval, cyl, axle, torus, plate, tube, rod, print, bake } from './model-kit.js'
 export function buildGear(kind, looseHose = false) {
   const g = group()
-  if (kind === 'rope') {
-    // A wound braided line and forged snap hook.
-    const loop = group(g, -0.035, 0.045, 0)
-    loop.rotation.z = -0.16
-    for (let i = 0; i < 6; i++) {
-      const ring = torus(
-        loop,
-        0,
-        0.22 + i * 0.067,
-        0,
-        0.31 + 0.013 * Math.sin(i * 3),
-        0.047,
-        ropeFiber,
-        'y',
-      )
-      ring.scale.x = 1.18
-      for (let j = 0; j < 16; j++) {
-        const a = ((j + i * 0.35) * PI) / 8
-        const stitch = oval(
-          loop,
-          Math.cos(a) * 0.366,
-          0.232 + i * 0.067,
-          Math.sin(a) * 0.313,
-          0.027,
-          0.018,
-          0.025,
-          ropeLight,
-        )
-        stitch.rotation.y = -a
-      }
+  if (kind === 'hammer') {
+    cyl(g, 0, 0.46, 0, 0.049, 0.061, 0.72, M.brass, 16)
+    cyl(g, 0, 0.19, 0, 0.072, 0.081, 0.32, M.rubber, 18)
+    for (let i = 0; i < 5; i++) torus(g, 0, 0.062 + i * 0.059, 0, 0.075, 0.009, M.gun, 'y')
+    cyl(g, 0, 0.03, 0, 0.081, 0.07, 0.043, M.orange)
+    plate(g, 0, 0.88, 0, 0.252, 0.247, 0.45, 0.047, M.orange)
+    for (const side of [-1, 1]) {
+      axle(g, 0, 0.88, side * 0.222, 0.14, 0.066, M.gun, 'z', 12)
+      axle(g, 0, 0.88, side * 0.256, 0.124, 0.022, M.steel, 'z', 16)
+      axle(g, side * 0.13, 0.88, 0, 0.036, 0.016, M.steel, 'x', 12)
     }
-    tube(
-      g,
-      [
-        [-0.28, 0.49, 0.13],
-        [-0.32, 0.27, 0.29],
-        [-0.26, 0.09, 0.4],
-        [-0.03, 0.07, 0.39],
-        [0.21, 0.17, 0.27],
-      ],
-      0.041,
-      ropeFiber,
-    )
-    const hook = group(g, 0.26, 0.35, 0.2)
-    hook.rotation.z = -0.45
-    tube(
-      hook,
-      [
-        [0.094, 0.06, 0],
-        [0.09, -0.13, 0],
-        [0, -0.18, 0],
-        [-0.081, -0.1, 0],
-        [-0.076, 0.16, 0],
-        [-0.02, 0.2, 0],
-        [0.058, 0.17, 0],
-        [0.08, 0.1, 0],
-      ],
-      0.032,
-      M.steel,
-    )
-    rod(hook, [0.09, -0.09, 0], [0.08, 0.11, 0], 0.019, M.brass)
-    plate(g, -0.18, 0.4, -0.16, 0.12, 0.38, 0.13, 0.02, M.rubber)
+    plate(g, 0, 0.729, 0, 0.155, 0.075, 0.155, 0.024, M.gun)
   }
   if (kind === 'jet') {
     plate(g, 0, 0.47, -0.1, 0.56, 0.69, 0.23, 0.065, M.gun)

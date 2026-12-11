@@ -33,8 +33,8 @@ function curve(keys, p) {
   )
 }
 export const durations = {
-  jet: 2.05,
-  rope: 3.35,
+  jet: 2.95,
+  hammer: 3.6,
   board: 2.95,
   foam: 2.75,
   cell: 2.68,
@@ -50,13 +50,12 @@ const travelKeys = {
     [0.85, 0.91],
     [1, 1],
   ],
-  rope: [
+  hammer: [
     [0, 0],
-    [0.2, 0.23],
-    [0.36, 0.36],
-    [0.51, 0.42],
-    [0.66, 0.58],
-    [0.83, 0.78],
+    [0.18, 0.265],
+    [0.61, 0.265],
+    [0.7, 0.34],
+    [0.91, 0.81],
     [1, 1],
   ],
   board: [
@@ -101,30 +100,69 @@ const travelKeys = {
     [1, 1],
   ],
 }
-const climb = [
-  [0, 0],
-  [0.16, 0],
-  [0.32, 0.45],
-  [0.36, 0.49],
-  [0.49, 1.49],
-  [0.57, 1.7],
-  [0.66, 1.72],
-  [0.75, 1.31],
-  [0.89, 0],
-  [1, 0],
+export const hammerHits = [0.33, 0.56]
+export const hammerGrip = { y: 0.18, scale: 0.87, headY: 0.88, faceZ: 0.267 }
+
+// Offset from the centerline toward the outside edge. The slope also steers the jets along the curve.
+export function flightBypass(travel, half) {
+  const span = 0.39,
+    depth = 2.52
+  const v = clamp(Math.min(travel, 1 - travel) / span)
+  const direction = travel < 0.5 ? 1 : -1
+  const rate = (direction * depth * 6 * v * (1 - v)) / (span * 2 * (half + approach))
+  return {
+    side: depth * v * v * (3 - 2 * v),
+    heading: -Math.atan(rate),
+    bank: 0.25 * Math.sin(2 * Math.PI * travel) * Math.sin(Math.PI * travel),
+  }
+}
+const firstBlow = hammerHits[0],
+  lastBlow = hammerHits[1]
+const hammerPitch = [
+  [0, 0.42],
+  [0.17, -0.14],
+  [0.245, -0.85],
+  [firstBlow, 0.47],
+  [0.37, 0.25],
+  [0.475, -1.03],
+  [lastBlow, 0.52],
+  [0.6, 0.63],
+  [0.7, 0.13],
+  [1, 0.42],
+]
+const headHeight = [
+  [0, -0.12],
+  [0.24, 0.24],
+  [firstBlow, 0],
+  [0.46, 0.33],
+  [lastBlow, 0],
+  [0.6, -0.07],
+  [0.72, -0.16],
+  [1, -0.16],
+]
+const headDepth = [
+  [0, -0.86],
+  [0.235, -0.94],
+  [firstBlow, 0],
+  [0.37, -0.18],
+  [0.475, -1.09],
+  [lastBlow, 0],
+  [0.6, 0.1],
+  [0.72, -0.52],
+  [1, -0.52],
 ]
 export function actionAt(kind, p) {
-  const release = { foam: [0.45, 0.64], cell: [0.4, 0.6], striker: [0.49, 0.67] }[kind]
+  const release = { hammer: [0.6, 0.75], foam: [0.45, 0.64], cell: [0.4, 0.6], striker: [0.49, 0.67] }[
+    kind
+  ]
   const w = pulse(0, 0.17, release?.[0] ?? 0.85, release?.[1] ?? 1, p)
   let lift = 0,
     crouch = 0
   if (kind === 'jet') {
-    const u = clamp((p - 0.19) / 0.63)
-    lift = 1.82 * 4 * u * (1 - u)
-    crouch = 0.85 * pulse(0.01, 0.12, 0.14, 0.23, p) + 0.91 * pulse(0.76, 0.855, 0.87, 0.99, p)
-  } else if (kind === 'rope') {
-    lift = curve(climb, p)
-    crouch = 0.53 * pulse(0.05, 0.19, 0.23, 0.37, p) + 0.81 * pulse(0.8, 0.9, 0.92, 1, p)
+    lift = 0.98 * pulse(0.075, 0.32, 0.66, 0.94, p)
+    crouch = 0.72 * pulse(0, 0.08, 0.09, 0.21, p) + 0.78 * pulse(0.84, 0.94, 0.95, 1, p)
+  } else if (kind === 'hammer') {
+    crouch = 0.37 * w + 0.49 * pulse(0.46, lastBlow, 0.58, 0.7, p)
   } else if (kind === 'board') {
     lift =
       0.055 * pulse(0.19, 0.34, 0.73, 0.9, p) +
@@ -136,7 +174,7 @@ export function actionAt(kind, p) {
   return { travel: curve(travelKeys[kind], p), lift, crouch, w }
 }
 export const approach = 0.64
-export const pickupSeconds = { rope: 0.61, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
+export const pickupSeconds = { hammer: 0.61, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
 export const throwTiming = { release: 0.36, landing: 0.9, settled: 1.04 }
 export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime) {
   const rest = 0.2
@@ -154,12 +192,11 @@ export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime
   }
   if (hand === 1) {
     if (mode === 'foam') return rest + 0.76 * pulse(0.015, 0.085, 0.56, 0.67, p)
-    if (mode === 'rope') return rest * (1 - pulse(0.18, 0.27, 0.41, 0.49, p))
     return mode === 'won' ? 0.01 : rest
   }
   if (mode === 'board') return rest + 0.78 * (1 - smooth(0.053, 0.17, p))
   if (mode === 'cell') return 0.98 - 0.8 * pulse(0.38, 0.413, 0.477, 0.511, p)
-  return ['rope', 'foam', 'striker'].includes(mode) ? 0.98 : rest
+  return ['hammer', 'foam', 'striker'].includes(mode) ? 0.98 : rest
 }
 // Place the rubber outsole on the ramp in world space, then solve back into the tilted hip frame.
 export function rampAnkle(ground, lateral, stride, toe, lift) {
@@ -207,6 +244,18 @@ export function boardRide(d, center, half, p) {
 // Wrist targets are expressed in the station fixture's coordinates. Both the arm and the held tool
 // use the same orientation, so docking and impact happen where the hand actually puts the object.
 export function toolContact(kind, p) {
+  if (kind === 'hammer') {
+    const pitch = curve(hammerPitch, p)
+    const up = (hammerGrip.headY - hammerGrip.y) * hammerGrip.scale
+    const tip = hammerGrip.faceZ * hammerGrip.scale
+    return {
+      weight: pulse(0.06, 0.2, 0.64, 0.75, p),
+      pitch,
+      gripY: hammerGrip.y,
+      y: curve(headHeight, p) - up * Math.cos(pitch) + tip * Math.sin(pitch),
+      z: curve(headDepth, p) - up * Math.sin(pitch) - tip * Math.cos(pitch),
+    }
+  }
   if (kind === 'cell') {
     const weight = pulse(0.09, 0.32, 0.59, 0.72, p)
     const lift = 0.22 * (1 - smooth(0.25, 0.385, p)) + 0.19 * smooth(0.5, 0.6, p)

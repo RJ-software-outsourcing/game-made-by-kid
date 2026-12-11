@@ -1,7 +1,19 @@
 // Every physical copy has its own inventory index. A large tool is still one stack entry.
 export const gear = {
-  jet: { name: 'Jet pack', size: 2, obstacle: 'Air gap', action: 'Boosting over the gap', span: 1.58 },
-  rope: { name: 'Grapple', size: 1, obstacle: 'Climb wall', action: 'Climbing the wall', span: 1.22 },
+  jet: {
+    name: 'Jet pack',
+    size: 2,
+    obstacle: 'Live gap',
+    action: 'Banking around the live gap',
+    span: 1.58,
+  },
+  hammer: {
+    name: 'Hammer',
+    size: 1,
+    obstacle: 'Breakaway wall',
+    action: 'Breaking the wall',
+    span: 1.22,
+  },
   board: {
     name: 'Float board',
     size: 2,
@@ -36,12 +48,12 @@ const S = (edge, kind, t = 0.5) => ({ edge, kind, t })
 export const levels = [
   {
     name: 'First Flight',
-    lesson: 'Pack for the air gap, then the wall.',
+    lesson: 'Pack for the live gap, then the breakaway wall.',
     capacities: [3],
-    stock: ['jet', 'rope'],
+    stock: ['jet', 'hammer'],
     nodes: { home: [-4.4, 3.7], east: [7, 3.7], rear: [7, -3.7], west: [-7, -3.7], bend: [-7, 3.7] },
     path: ['home', 'east', 'rear', 'west', 'bend'],
-    stops: [S('home', 'jet', 0.57), S('rear', 'rope', 0.43)],
+    stops: [S('home', 'jet', 0.57), S('rear', 'hammer', 0.43)],
     rise: 'west',
   },
   {
@@ -66,7 +78,7 @@ export const levels = [
     name: 'Magnet Works',
     lesson: 'KIP can take the top tool from either stack.',
     capacities: [3, 2],
-    stock: ['cell', 'foam', 'boots', 'rope'],
+    stock: ['cell', 'foam', 'boots', 'hammer'],
     nodes: {
       home: [-5, 4.9],
       east: [8.4, 4.9],
@@ -79,14 +91,14 @@ export const levels = [
       bend: [-8.5, 4.9],
     },
     path: ['home', 'east', 'rear', 'tooth', 'tip', 'lip', 'inner', 'west', 'bend'],
-    stops: [S('home', 'boots'), S('east', 'cell'), S('tooth', 'rope'), S('west', 'foam')],
+    stops: [S('home', 'boots'), S('east', 'cell'), S('tooth', 'hammer'), S('west', 'foam')],
     rise: 'inner',
   },
   {
     name: 'Switchyard',
     lesson: 'The switch picks a track. Keep both exits within reach.',
     capacities: [3, 2],
-    stock: ['board', 'cell', 'jet', 'rope'],
+    stock: ['board', 'cell', 'jet', 'hammer'],
     nodes: {
       home: [-4.8, 5.1],
       east: [5.8, 5.1],
@@ -110,7 +122,7 @@ export const levels = [
     name: 'Domino Relay',
     lesson: 'Two machines trade places at the switch. Save room for the way home.',
     capacities: [4, 4],
-    stock: ['striker', 'foam', 'boots', 'jet', 'cell', 'rope', 'board'],
+    stock: ['striker', 'foam', 'boots', 'jet', 'cell', 'hammer', 'board'],
     nodes: {
       home: [-6, 6],
       east: [9, 6],
@@ -129,15 +141,16 @@ export const levels = [
     path: ['home', 'east', 'down', 'mid', 'fork', '$', 'merge', 'far', 'west', 'bend'],
     stops: [S('home', 'jet'), S('down', 'foam'), null, S('far', 'cell'), S('west', 'striker', 0.68)],
     branches: [
-      { name: 'Cliff line', via: ['ridge', 'spur'], stops: [S('ridge', 'rope'), S('spur', 'boots')] },
-      { name: 'Gale line', via: ['belt', 'fan'], stops: [S('belt', 'boots'), S('fan', 'rope')] },
+      { name: 'Quarry line', via: ['ridge', 'spur'], stops: [S('ridge', 'hammer'), S('spur', 'boots')] },
+      { name: 'Gale line', via: ['belt', 'fan'], stops: [S('belt', 'boots'), S('fan', 'hammer')] },
     ],
     rise: 'mid',
   },
 ]
 export const clues = {
-  jet: 'The deck ends before the next platform. KIP needs lift and enough forward speed to land on the far side.',
-  rope: 'The wall is too high for a jump. Catch the lip above KIP and pull upward.',
+  jet: 'The blue current crosses the middle of the gap. Lift off, swing around the outside of the conductors and land on the far bank.',
+  hammer:
+    'The ceramic panels meet at a weak seam. Strike the marked face until the panels break and the lane opens.',
   board: 'The water is too deep to wade. Spread KIP’s weight over the surface and ride the current.',
   foam: 'The burner is still feeding the flames. Blanket the hot grate until the fire dies down.',
   cell: 'The shutter motor has gone dark. Restore power at the small receiver beside the gate.',

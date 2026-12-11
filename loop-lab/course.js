@@ -16,6 +16,7 @@ import {
   bake,
   mat,
 } from './model-kit.js'
+import { breakawayWall, liveField, serviceRover } from './workshop.js'
 import { buildGear } from './gear.js'
 import { makeTrack, deckY } from './track.mjs'
 import { waterBath, flameBank, junctionHalo, burnerBed, chargeDisplay, windPennants } from './optics.js'
@@ -203,48 +204,15 @@ function buildStation(fixed, moving, kit, stop, level) {
     anim = kit.frame(moving, center)
   const fans = [],
     tiles = []
-  let door, beacon, socket, dockedCell, water, fire, bed, firelight, display, pennants
+  let wall, field, door, beacon, socket, dockedCell, water, fire, bed, firelight, display, pennants
   for (const side of [-1, 1]) hazardStripe(f, side * (h + 0.075))
-  if (kind === 'rope') {
+  if (kind === 'hammer') {
     box(f, 0, -0.13, 0, 2.02, 0.25, 2 * h, surface)
-    for (const s of [-1, 1]) {
-      plate(f, s * 0.93, 0.78, 0, 0.2, 1.6, 0.47, 0.053, M.gun)
-      plate(f, s * 0.93, 1.58, 0, 0.22, 0.12, 0.5, 0.05, M.orange)
-      rod(f, [s * 0.91, 0.06, -0.62], [s * 0.91, 1.0, -0.15], 0.067, M.steel)
-    }
-    plate(f, 0, 0.78, 0, 1.77, 1.52, 0.26, 0.04, graphite)
-    for (const face of [-1, 1]) {
-      for (let j = 0; j < 5; j++)
-        box(f, 0, 0.21 + j * 0.28, face * 0.148, 1.7, 0.21, 0.04, j % 2 ? M.pearl : edge)
-      for (let j = 0; j < 7; j++)
-        box(f, -0.72 + j * 0.24, 1.48, face * 0.155, 0.132, 0.13, 0.036, M.gold).rotation.z = -0.43
-    }
-    for (let j = 0; j < 4; j++)
-      box(f, (j % 2 ? 1 : -1) * 0.31, 0.27 + j * 0.31, -0.214, 0.29, 0.072, 0.13, M.orange).rotation.z =
-        j % 2 ? 0.14 : -0.14
-    box(f, 0, 1.58, 0, 2.05, 0.08, 0.32, M.steel)
-    socket = group(anim, 0, 1.627, -0.075)
-    socket.name = 'Wall cap'
-    for (const x of [-0.46, -0.28]) {
-      plate(f, x, 1.632, -0.075, 0.118, 0.028, 0.14, 0.019, M.gun)
-    }
-    tube(
-      f,
-      [
-        [-0.46, 1.64, -0.075],
-        [-0.46, 1.755, -0.075],
-        [-0.425, 1.783, -0.075],
-        [-0.317, 1.783, -0.075],
-        [-0.28, 1.755, -0.075],
-        [-0.28, 1.64, -0.075],
-      ],
-      0.02,
-      M.steel,
-    )
+    wall = breakawayWall(f, anim)
+    socket = wall.socket
   }
   if (kind === 'jet') {
-    // Open air underneath the launch. A narrow outboard cable tray joins the two ends.
-    plate(f, 1.045, -deckY + 0.105, 0, 0.15, 0.14, 2 * h + 0.12, 0.048, base)
+    field = liveField(f, anim)
     for (const side of [-1, 1]) {
       const z = side * (h + 0.075)
       plate(f, 0, -0.26, z, 2.22, 0.49, 0.22, 0.08, base)
@@ -383,6 +351,8 @@ function buildStation(fixed, moving, kit, stop, level) {
     for (const sign of [-1, 1]) plate(f, sign * 0.98, 0.38, h - 0.1, 0.19, 0.78, 0.27, 0.045, M.gun)
   }
   function animate(t, p, wake) {
+    if (wall) wall.update(p)
+    if (field) field(t)
     const active = p > 0
     const open = T.MathUtils.smoothstep(
       p,
@@ -436,6 +406,7 @@ export function buildCourse(scene, level) {
     kit = roadKits[0],
     updates = [],
     sockets = new Map()
+  const updateRover = serviceRover(moving, level)
   let halo, exits
   function lay(roadKit, from, to, stops) {
     let last = from
@@ -568,6 +539,7 @@ export function buildCourse(scene, level) {
     sockets,
     dropSite,
     update(t, state, p, wake) {
+      updateRover(t)
       const active = tracks[state.choice ?? 0],
         stops = active.stations
       for (const { animate, edge } of updates) {

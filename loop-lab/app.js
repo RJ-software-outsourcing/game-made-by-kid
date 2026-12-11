@@ -18,7 +18,15 @@ import {
   releaseTool,
 } from './rules.mjs'
 import { makeTrack } from './track.mjs'
-import { actionAt, approach, durations, smooth, throwTiming, pickupSeconds } from './motion.mjs'
+import {
+  actionAt,
+  approach,
+  durations,
+  smooth,
+  throwTiming,
+  pickupSeconds,
+  hammerHits,
+} from './motion.mjs'
 import { createView } from './view.js'
 
 const $ = (id) => document.getElementById(id)
@@ -367,7 +375,7 @@ function tick(dt) {
         tone(160, 0.34, 0.12, 650, 'triangle')
       } else if (id === 'board') {
         tone(390, 0.18, 0.35, 210)
-      } else tone(id === 'rope' ? 710 : 480, 0.12, 0.2)
+      } else tone(480, 0.12, 0.2)
     } else {
       arrive(state)
       complete.add(state.index)
@@ -392,6 +400,13 @@ function tick(dt) {
     p = Math.min(1, elapsed / durations[stop.kind])
     const half = stop.half + approach
     distance = stop.center - half + 2 * half * actionAt(stop.kind, p).travel
+    if (stop.kind === 'hammer')
+      for (const [i, hit] of hammerHits.entries()) {
+        if (prev < hit && p >= hit) {
+          tone(i ? 147 : 210, i ? 0.16 : 0.09, 0, 56, 'triangle')
+          tone(990, 0.045, 0.012, 295)
+        }
+      }
     if (stop.kind === 'striker')
       for (let j = 0; j < 8; j++) {
         const at = 0.16 + j * 0.045

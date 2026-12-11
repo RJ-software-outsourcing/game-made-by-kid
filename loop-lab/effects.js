@@ -1,4 +1,4 @@
-import { T, PI, V, M, group, box, plate, bake, torus, tube, axle, studioFloorY } from './model-kit.js'
+import { T, PI, V, M, group, box, plate, bake, torus, axle, studioFloorY } from './model-kit.js'
 import {
   smooth,
   pulse,
@@ -9,6 +9,11 @@ import {
   durations,
   throwTiming,
   pickupSeconds,
+  actionAt,
+  approach,
+  flightBypass,
+  hammerHits,
+  hammerGrip,
 } from './motion.mjs'
 import { waterLine, flameBank, flexibleLine, foamStream, magneticPrint } from './optics.js'
 import { particlePool, finishRibbons } from './particles.js'
@@ -29,7 +34,7 @@ export function effects(scene, robot) {
     pitchAxis = V(1, 0, 0),
     forwardAxis = V(0, 0, 1)
   const palm = robot.arms[0].elbow
-  for (const kind of ['jet', 'rope', 'board', 'foam', 'cell', 'boots', 'striker']) {
+  for (const kind of ['jet', 'hammer', 'board', 'foam', 'cell', 'boots', 'striker']) {
     if (kind === 'boots') continue
     const model = buildGear(kind)
     models[kind] = model
@@ -46,7 +51,7 @@ export function effects(scene, robot) {
     } else if (kind === 'board') obj.scale.setScalar(1.12)
     else {
       obj.scale.setScalar(
-        kind === 'rope' ? 0.4 : kind === 'foam' ? 0.62 : kind === 'striker' ? 0.72 : 0.54,
+        kind === 'hammer' ? hammerGrip.scale : kind === 'foam' ? 0.62 : kind === 'striker' ? 0.72 : 0.54,
       )
       obj.position.set(0, -0.48, 0.065)
       obj.rotation.x = kind === 'foam' ? PI / 2 : 0.58
@@ -61,7 +66,7 @@ export function effects(scene, robot) {
     parentRotation = new T.Quaternion(),
     carryGrip = V()
   const gripHeight = {
-    rope: 0.28,
+    hammer: hammerGrip.y,
     board: 0.16,
     foam: 0.735,
     cell: 0.36,
@@ -127,20 +132,6 @@ export function effects(scene, robot) {
     for (const z of [-0.055, 0.167]) axle(g, 0, -0.148, z, 0.046, 0.205, M.steel, 'x', 16)
     return bake(g)
   })
-  const line = flexibleLine(scene),
-    claw = group(scene)
-  tube(
-    claw,
-    [
-      [-0.14, -0.24, -0.08],
-      [-0.14, 0.02, -0.11],
-      [0, 0.07, 0],
-      [0.1, -0.055, 0.12],
-      [0.1, -0.15, 0.14],
-    ],
-    0.029,
-    M.steel,
-  )
   const sprayColumn = foamStream(scene),
     hose = flexibleLine(scene, true),
     nozzle = group(scene)
@@ -255,7 +246,7 @@ export function effects(scene, robot) {
       toss.release = copy.position.clone()
       toss.releaseRot = copy.quaternion.clone()
       const [, , dx, dz] = track.point(d)
-      toss.land = dropSite(d, track, kind === 'board' ? 0.7 : 0.48)
+      toss.land = dropSite(d, track, kind === 'hammer' ? 0.9 : kind === 'board' ? 0.7 : 0.48)
       toss.targetRot = new T.Quaternion().setFromEuler(
         new T.Euler(
           kind === 'board' ? 0.04 : 1.25,
@@ -273,7 +264,8 @@ export function effects(scene, robot) {
     copy.position.lerpVectors(toss.release, toss.land, u)
     copy.position.y += 0.83 * 4 * u * (1 - u)
     copy.quaternion.slerpQuaternions(toss.releaseRot, toss.targetRot, smooth(0, 1, u))
-    copy.rotateZ(0.65 * Math.sin(PI * u))
+    if (kind === 'hammer') copy.rotateX(2 * PI * u)
+    else copy.rotateZ(0.65 * Math.sin(PI * u))
     if (t >= throwTiming.landing) {
       const k = clamp((t - throwTiming.landing) / (throwTiming.settled - throwTiming.landing))
       copy.position.y += 0.063 * Math.sin(PI * k)
@@ -338,7 +330,7 @@ export function effects(scene, robot) {
         o.scale.setScalar(o.userData.restScale * (pickupSeconds[id] ? 1 : reveal))
       }
     }
-    const fire = id === 'jet' ? pulse(0.09, 0.22, 0.73, 0.86, p) : 0
+    const fire = id === 'jet' ? pulse(0.035, 0.16, 0.83, 0.94, p) : 0
     thrust(time, fire)
     jetlight.intensity = 5.4 * fire * (1 + 0.055 * Math.sin(36.7 * time))
     if (fire > 0) held.jet.localToWorld(jetlight.position.set(0, -0.23, 0.015))
@@ -372,9 +364,9 @@ export function effects(scene, robot) {
         const a = Math.random() * PI * 2
         emitters.emit(
           'smoke',
-          x + Math.cos(a) * 0.25,
+          robot.root.position.x + Math.cos(a) * 0.25,
           base + 0.04,
-          z + Math.sin(a) * 0.26,
+          robot.root.position.z + Math.sin(a) * 0.26,
           Math.cos(a) * 1.55,
           0.17 + Math.random() * 0.33,
           Math.sin(a) * 1.55,
@@ -479,38 +471,26 @@ export function effects(scene, robot) {
           0.57,
         )
       })
-    claw.visible = id === 'rope' && p > 0.04 && p < 0.7
-    if (claw.visible) {
-      socket.localToWorld(anchor.set(-0.37, 0.155, 0))
-      socket.getWorldQuaternion(claw.quaternion)
-      palm.localToWorld(hand.set(0, -0.46, 0.05))
-      const cast = smooth(0.04, 0.18, p) * (1 - smooth(0.56, 0.7, p))
-      anchor.lerpVectors(hand, anchor, cast)
-      anchor.y += 0.33 * Math.sin(PI * cast)
-      claw.position.copy(anchor)
-      end.copy(anchor).sub(hand)
-      claw.rotateZ(0.38 * (1 - cast) * Math.sin(PI * cast * 2))
-      line(true, hand, anchor, smooth(0.7, 1, cast), time)
-      if (p > 0.155 && p < 0.21 && !beat) {
-        burst('spark', anchor, 8, 1.2)
+    if (id === 'hammer' && socket) {
+      while (beat < hammerHits.length && p >= hammerHits[beat]) {
+        socket.getWorldPosition(impact)
+        burst('smoke', impact, beat ? 12 : 4, beat ? 0.87 : 0.42, 0xd2c9b6)
+        burst('spark', impact, beat ? 9 : 4, 1.35, 0xf5b96f)
         beat++
       }
     }
-    if (id === 'rope' && beat === 1 && p > 0.892) {
-      end.set(x, base + 0.013, z)
-      burst('steam', end, 5, 0.29, 0xd0c8ac)
-      beat++
-    }
-    if (!claw.visible) line(false)
-    landing.visible = id === 'jet' && p > 0.81 && p < 0.99
+    landing.visible = id === 'jet' && p >= 0.94 && p < 1
     if (landing.visible) {
-      let q = (p - 0.81) / 0.18
-      const [lx, lz] = track.point(center + stop.half + 0.14)
-      landing.position.set(lx, base + 0.025, lz)
-      landing.scale.setScalar(0.42 + 1.65 * q)
-      dustMat.opacity = (1 - q) * 0.46
+      const q = (p - 0.94) / 0.06
+      const touchdown = actionAt('jet', 0.94).travel
+      const d = center + (2 * touchdown - 1) * (stop.half + approach)
+      const [lx, lz, tx, tz] = track.point(d)
+      const { side } = flightBypass(touchdown, stop.half)
+      landing.position.set(lx - tz * side, track.walkHeight(d) + 0.025, lz + tx * side)
+      landing.scale.setScalar(0.42 + 1.25 * q)
+      dustMat.opacity = (1 - q) * 0.42
       if (!beat) {
-        burst('smoke', landing.position, 11, 0.68)
+        burst('smoke', landing.position, 9, 0.65)
         beat++
       }
     }
