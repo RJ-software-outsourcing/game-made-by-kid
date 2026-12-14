@@ -128,7 +128,47 @@ export function soundscape() {
       delay += d + 0.018
     }
   }
-  function use(kind, prev, p) {
+  function machineSound(kind, prev, p) {
+    const crossed = (beat) => prev < beat && p >= beat
+    if (kind === 'striker') {
+      if (crossed(0.537)) play(0, 0.64, 0, 0, '', 0.17, 0, 362)
+      for (let i = 0; i < 3; i++)
+        if (crossed(0.588 + i * 0.039)) {
+          tone(830 - i * 101, 0.128, 0, 291, 'triangle', 0.082)
+          play(0, 0.106, 0.009, 0, '', 0.167, 0, 1765)
+        }
+    }
+    if (kind === 'prism' && crossed(0.565)) {
+      for (const d of [0, 0.167]) {
+        tone(924, 0.35, d, 916, 'sine', 0.068)
+        tone(1879, 0.26, d, 1860, 'sine', 0.026)
+      }
+    }
+    if (kind === 'frost') {
+      if (crossed(0.225)) play(0, 0.81, 0, 0, '', 0.213, 0, 3528)
+      if (crossed(0.482)) tone(198, 0.19, 0, 92, 'triangle', 0.13)
+    }
+    if (kind === 'fan') {
+      for (let i = 0; i < 9; i++)
+        if (crossed(0.319 + i * 0.043)) {
+          tone(212 + (4 - Math.abs(i - 4)) * 38, 0.086, 0, 121, 'triangle', 0.048)
+          play(0, 0.073, 0, 0, '', 0.076, 0, 1765)
+        }
+      if (crossed(0.731)) tone(178, 0.17, 0, 63, 'triangle', 0.106)
+    }
+    if (kind === 'seed') {
+      for (const hop of [0.321, 0.46]) if (crossed(hop)) play(473, 0.236, 0, 669, 'sine', 0.062, 1130)
+      for (const bite of [0.683, 0.766, 0.849])
+        if (crossed(bite)) play(0, 0.135, 0, 0, '', 0.14, 0, 3182)
+    }
+    if (kind === 'bubble') {
+      for (let i = 0; i < 4; i++)
+        if (crossed(0.25 + i * 0.132)) play(177 + 15 * i, 0.47, 0, 146, 'sawtooth', 0.012, 292 + i * 11)
+      if (crossed(0.889)) tone(1080, 0.083, 0, 181, 'sine', 0.123)
+    }
+  }
+  function use(kind, prev, p, correct = true) {
+    if (correct) machineSound(kind, prev, p)
     const [a, b, d, filter, at] = cues[kind]
     if (prev < at && p >= at) {
       tone(a, d, 0, b, filter ? 'triangle' : 'sine', 0.087)

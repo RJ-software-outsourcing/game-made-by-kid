@@ -48,7 +48,7 @@ function miniature(level) {
   dot(level.nodes.home, 7, '#197e64')
   return canvas
 }
-export function atlas(body, state, complete, routeCount, select, tone) {
+export function atlas(body, state, complete, routeCount, select, tone, openTools) {
   const tabs = document.createElement('div'),
     grid = document.createElement('div'),
     caption = document.createElement('p')
@@ -84,7 +84,12 @@ export function atlas(body, state, complete, routeCount, select, tone) {
   form.append(run)
   bench.append(form)
   bench.open = !!state.level.bench
-  body.append(tabs, caption, grid, bench)
+  const guide = document.createElement('button')
+  guide.className = 'guide-link'
+  guide.innerHTML =
+    '<strong>Tool guide</strong><span>See all the matches and watch KIP use each tool</span><b aria-hidden="true">›</b>'
+  guide.onclick = openTools
+  body.append(tabs, caption, grid, guide, bench)
   bench.ontoggle = () => {
     if (bench.open) run.scrollIntoView?.({ block: 'nearest' })
   }

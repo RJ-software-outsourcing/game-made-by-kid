@@ -1,3 +1,4 @@
+import { tools, lessons, demonstration } from '../guide.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -91,12 +92,39 @@ test('the deck, approaches and exit signals clear the switch bezels on both rout
       }
     }
 })
-test('the sweeper and pin tips stay under KIP throughout flight', () => {
-  for (const k of ['spring', 'bubble'])
-    for (let i = 0; i <= 500; i++) {
+test('KIP clears the rotating sweeper and floats through the swarm', () => {
+  for (let i = 0; i <= 500; i++) {
+    for (const k of ['spring', 'bubble']) {
       const pose = actionAt(k, i / 500)
       const x = (pose.travel * 2 - 1) * (gear[k].span + approach)
-      if (Math.abs(x) < (k === 'spring' ? 0.67 : 1.44))
-        assert.ok(pose.lift > (k === 'spring' ? 0.96 : 0.53), k + ' ' + x)
+      if (k === 'spring' && Math.abs(x) < 0.67) assert.ok(pose.lift > 0.96)
+      if (k === 'bubble' && Math.abs(x) < 0.86) assert.ok(pose.lift > 0.32 && pose.lift < 0.54)
     }
+  }
+})
+test('the winch carries KIP without sliding on the trolley deck', () => {
+  const run = gear.fan.span + approach
+  for (let i = 290; i <= 731; i++) {
+    const pose = actionAt('fan', i / 1000)
+    assert.ok(Math.abs((pose.travel * 2 - 1) * run - pose.cart) < 0.00001)
+    assert.equal(pose.lift, 0.091)
+    assert.ok(Math.abs(pose.cart) + 0.558 < gear.fan.span)
+  }
+})
+test('each guide row plays one real match, centred on its own straight with room for takeoff and landing', () => {
+  assert.deepEqual(Object.keys(lessons), tools)
+  for (const k of tools) {
+    const l = demonstration(k)
+    assert.ok(l.demo && l.bench && lessons[k].length > 20)
+    const track = makeTrack(l)
+    const [stop] = track.stations
+    assert.equal(track.stations.length, 1)
+    assert.ok(Math.abs(track.point(stop.center)[0]) < 1e-6)
+    assert.ok(stop.center - stop.half - approach > 0.85)
+    assert.ok(stop.center + stop.half + approach + 0.85 < track.edges.home[1])
+    const s = prepare(0, [[0]], l)
+    assert.ok(launch(s))
+    assert.equal(encounter(s), k)
+    assert.equal(s.phase, 'cross')
+  }
 })

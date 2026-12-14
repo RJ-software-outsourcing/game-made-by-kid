@@ -57,12 +57,12 @@ export function shutdownFall(seconds) {
 }
 export const durations = {
   spring: 2.34,
-  prism: 3.34,
-  frost: 3.18,
+  prism: 3.68,
+  frost: 3.91,
   chime: 3.04,
-  fan: 3.16,
+  fan: 3.98,
   magnet: 3.54,
-  seed: 3.55,
+  seed: 4.16,
   bubble: 3.38,
   jet: 2.95,
   hammer: 3.95,
@@ -70,22 +70,22 @@ export const durations = {
   foam: 2.75,
   cell: 4.45,
   boots: 2.85,
-  striker: 3.14,
+  striker: 3.82,
 }
 export const gestures = {
   // Wrist height, reach, pitch, cross-body sweep, final accent
   prism: [1.13, 0.52, 0.18, 0.15, 0.49],
-  frost: [1.19, 0.44, 1.28, 0.62, 0.51],
+  frost: [1.27, 0.5, 1.26, 0.09, 0.48],
   chime: [1.12, 0.51, 0.23, 0.35, 0.39],
-  fan: [1.27, 0.48, 0.07, 0.22, 0.46],
+  fan: [1.19, 0.49, 0.07, 0.06, 0.605],
   magnet: [1.06, 0.49, 1.29, 0.36, 0.52],
-  seed: [1, 0.51, 0.85, 0.27, 0.32],
+  seed: [1.12, 0.46, 0.94, 0.11, 0.25],
   bubble: [1.28, 0.37, 0.19, 0.42, 0.35],
   spring: [0.83, 0.43, 0.9, 0.1, 0.21],
 }
 export function castPose(kind, p) {
   const [height, reach, pitch, sweep, accent] = gestures[kind]
-  const aim = pulse(0, 0.16, accent, accent + 0.16, p)
+  const aim = pulse(kind === 'fan' ? 0.18 : 0, kind === 'fan' ? 0.3 : 0.16, accent, accent + 0.16, p)
   const beat = smooth(0.1, accent, p)
   const reachUp = kind === 'magnet' ? Math.sin(beat * Math.PI) : 0
   const wave = kind === 'chime' ? Math.sin(p * 65) * 0.12 : 0
@@ -113,7 +113,7 @@ const travelKeys = {
     [1, 1],
   ],
   ...Object.fromEntries(
-    ['prism', 'chime', 'frost', 'seed', 'fan', 'magnet'].map((k) => [
+    ['prism', 'chime', 'frost', 'seed', 'magnet'].map((k) => [
       k,
       [
         [0, 0],
@@ -305,10 +305,27 @@ export function hammerCarry(mode, t, mouthX = 0) {
   }
   return ready
 }
+// One drive curve for both the winding drum and the rider. Only the two
+// short hops move the rider relative to the trolley deck.
+export function trolleyRide(p) {
+  const wind = smooth(0.29, 0.731, p)
+  const board = smooth(0.049, 0.257, p),
+    off = smooth(0.76, 0.97, p)
+  const cart = -0.87 + 1.74 * wind
+  const travel = (1.26 * board + 1.74 * wind + 1.26 * off) / 4.26
+  const hop = (u) => 4 * u * (1 - u)
+  const lift = 0.091 * (board - off) + 0.334 * (hop(board) + hop(off))
+  const crouch =
+    0.58 * pulse(0.012, 0.046, 0.057, 0.128, p) +
+    0.51 * pulse(0.203, 0.259, 0.74, 0.82, p) +
+    0.5 * pulse(0.885, 0.957, 0.963, 1, p)
+  return { wind, cart, travel, lift, crouch, w: pulse(0, 0.071, 0.927, 1, p) }
+}
 export function actionAt(kind, p) {
   const release = { hammer: [0.6, 0.75], foam: [0.45, 0.64], cell: [0.74, 0.85], striker: [0.49, 0.67] }[
     kind
   ]
+  if (kind === 'fan') return trolleyRide(p)
   const cast = gestures[kind] && !['spring', 'bubble'].includes(kind)
   const w = cast
     ? pulse(0, 0.12, 0.49, 0.63, p)
@@ -332,7 +349,7 @@ export function actionAt(kind, p) {
     lift = 1.55 * 4 * u * (1 - u) + 0.131 * pulse(0.046, 0.134, 0.219, 0.299, p)
     crouch = 0.94 * pulse(0.035, 0.17, 0.195, 0.29, p) + 0.9 * pulse(0.72, 0.79, 0.81, 0.98, p)
   } else if (kind === 'bubble') {
-    lift = (1.06 + 0.065 * Math.sin(12 * p)) * pulse(0.14, 0.34, 0.69, 0.92, p)
+    lift = (0.46 + 0.058 * Math.sin(12 * p)) * pulse(0.14, 0.34, 0.69, 0.92, p)
     crouch = 0.42 * pulse(0.02, 0.15, 0.17, 0.34, p) + 0.48 * pulse(0.83, 0.92, 0.94, 1, p)
   } else if (kind === 'boots') crouch = 0.49 * w
   else crouch = 0.42 * pulse(0.015, 0.18, 0.43, 0.63, p)

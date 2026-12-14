@@ -1,3 +1,4 @@
+import { bowling } from './machines.js'
 import { buildInvention } from './inventions.js'
 import {
   T,
@@ -231,13 +232,13 @@ function hazardStripe(g, z) {
   box(g, 0, 0.014, z, 1.98, 0.026, 0.165, M.ink)
   for (let j = -4; j <= 4; j++) box(g, j * 0.216, 0.03, z, 0.11, 0.009, 0.132, M.gold).rotation.y = -0.39
 }
-function buildStation(fixed, moving, kit, stop, level) {
+export function buildStation(fixed, moving, kit, stop, level) {
   const { kind, center, half: h } = stop,
     f = kit.frame(fixed, center),
     anim = kit.frame(moving, center)
   const fans = [],
     tiles = []
-  let wall, field, door, beacon, socket, dockedCell, water, fire, bed, firelight, display, pennants
+  let bowl, wall, field, door, beacon, socket, dockedCell, water, fire, bed, firelight, display, pennants
   for (const side of [-1, 1]) hazardStripe(f, side * (h + 0.075))
   const machine = buildInvention(kind, f, anim, h)
   if (machine) return { animate: machine }
@@ -387,18 +388,14 @@ function buildStation(fixed, moving, kit, stop, level) {
     plate(f, 0, -0.144, 0, 2.15, 0.29, 2 * h, 0.065, graphite)
     box(f, -0.55, 0.02, 0, 0.52, 0.05, 2 * h - 0.13, M.pearl)
     for (let i = 0; i < 8; i++) {
-      const pivot = group(anim, -0.55, 0.055, -h + 0.25 + i * 0.335)
+      const pivot = group(anim, -0.55, 0.055, -h + 0.25 + i * 0.289)
       plate(pivot, 0, 0.29, 0, 0.346, 0.57, 0.103, 0.037, i % 3 === 0 ? M.orange : M.white)
       box(pivot, 0, 0.29, -0.055, 0.268, 0.021, 0.009, M.gun)
       for (const x of [-0.084, 0.084]) oval(pivot, x, 0.44, -0.061, 0.025, 0.025, 0.01, M.ink)
       bake(pivot)
       tiles.push(pivot)
     }
-    door = group(anim, 0.96, 0.57, h - 0.1)
-    box(door, -0.94, 0, 0, 1.88, 0.14, 0.13, M.gold)
-    for (let i = 0; i < 6; i++)
-      box(door, -0.22 - i * 0.288, 0, -0.072, 0.127, 0.134, 0.018, M.rubber).rotation.z = -0.395
-    for (const sign of [-1, 1]) plate(f, sign * 0.98, 0.38, h - 0.1, 0.19, 0.78, 0.27, 0.045, M.gun)
+    bowl = bowling(f, anim, h)
   }
   function animate(t, p, wake, miss) {
     const kick = pulse(0.25, 0.33, 0.37, 0.61, miss)
@@ -415,9 +412,7 @@ function buildStation(fixed, moving, kit, stop, level) {
       door.scale.y = 1 - 0.965 * open
       beacon.material = energy === 1 ? M.cyan : energy > 0 ? M.gold : M.red
     }
-    if (kind === 'striker')
-      door.rotation.z =
-        -smooth(0.535, 0.7, p) * 1.54 - 0.09 * pulse(0.67, 0.701, 0.706, 0.78, p) + 0.152 * shake
+    if (bowl) bowl(t, p, kick)
     if (pennants) pennants(t)
     for (const fan of fans) fan.rotation.x = t * 12.4 + 0.45 * Math.sin(t * 2.2) - kick * PI * 1.73
     for (const [i, tile] of tiles.entries())
@@ -456,7 +451,7 @@ export function buildCourse(scene, level, patrolAlert) {
     kit = roadKits[0],
     updates = [],
     sockets = new Map()
-  const updateRover = serviceRovers(moving, level, patrolAlert)
+  const updateRover = level.demo ? () => {} : serviceRovers(moving, level, patrolAlert)
   let halo, exits
   function lay(roadKit, from, to, stops) {
     let last = from
@@ -475,7 +470,7 @@ export function buildCourse(scene, level, patrolAlert) {
     const branchStops = alt.stations.filter((s) => level.branches[1].via.includes(s.edge))
     lay(altKit, alt.atNode.fork + 1.47, alt.atNode.merge - 1.47, branchStops)
   }
-  lay(kit, 0, track.length, track.stations)
+  lay(kit, 0, level.demo ? track.edges.home[1] : track.length, track.stations)
   if (level.branches) {
     for (const key of ['fork', 'merge']) {
       const [x, z] = level.nodes[key],
@@ -524,26 +519,28 @@ export function buildCourse(scene, level, patrolAlert) {
       })
     }
   }
-  for (const u of track.rise[1] - track.rise[0] < 3.7 ? [0.5] : [0.24, 0.51, 0.77])
-    kit.foot(fixed, track.rise[0] + (track.rise[1] - track.rise[0]) * u)
-  const start = kit.frame(fixed, 0)
-  for (let i = 0; i < 8; i++)
-    for (let j = 0; j < 2; j++)
-      box(
-        start,
-        (i - 3.5) * 0.235,
-        0.008,
-        (j - 0.5) * 0.19,
-        0.235,
-        0.016,
-        0.19,
-        (i + j) % 2 ? M.ink : M.white,
-      )
-  for (const s of [-1, 1]) {
-    plate(start, s * 1.105, 0.12, 0, 0.17, 0.24, 0.31, 0.045, M.pearl)
-    plate(start, s * 1.105, 0.264, 0, 0.16, 0.058, 0.27, 0.035, M.orange)
+  if (!level.demo) {
+    for (const u of track.rise[1] - track.rise[0] < 3.7 ? [0.5] : [0.24, 0.51, 0.77])
+      kit.foot(fixed, track.rise[0] + (track.rise[1] - track.rise[0]) * u)
+    const start = kit.frame(fixed, 0)
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 2; j++)
+        box(
+          start,
+          (i - 3.5) * 0.235,
+          0.008,
+          (j - 0.5) * 0.19,
+          0.235,
+          0.016,
+          0.19,
+          (i + j) % 2 ? M.ink : M.white,
+        )
+    for (const s of [-1, 1]) {
+      plate(start, s * 1.105, 0.12, 0, 0.17, 0.24, 0.31, 0.045, M.pearl)
+      plate(start, s * 1.105, 0.264, 0, 0.16, 0.058, 0.27, 0.035, M.orange)
+    }
+    print(start, 'START', 0, 0.016, -0.36, 0.68, 0.18, '#deded6', null, true)
   }
-  print(start, 'START', 0, 0.016, -0.36, 0.68, 0.18, '#deded6', null, true)
   bake(fixed)
   const signs = [],
     seen = new Set()

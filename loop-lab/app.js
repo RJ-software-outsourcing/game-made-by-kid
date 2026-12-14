@@ -1,7 +1,8 @@
+import { lessons, tools, demonstration } from './guide.mjs'
 import { soundscape } from './audio.js'
 import { atlas } from './atlas.js'
 import { outtake, mishapSeconds } from './outtakes.mjs'
-import { inventory } from './inventory.js'
+import { inventory, art } from './inventory.js'
 import {
   levels,
   itinerary,
@@ -36,6 +37,7 @@ import { createView } from './view.js'
 
 const $ = (id) => document.getElementById(id)
 const shapes = {
+  book: '<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.3 2.3 0 0 1 4.5.5c0 1.7-2.3 1.9-2.3 3.7m0 3h.01"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -142,6 +144,12 @@ function sync() {
     active = ['run', 'cross', 'mishap', 'discard', 'junction'].includes(phase),
     stop = state.stops[station]
   $('game').className = active ? 'running ' + phase : phase
+  if (level.demo) {
+    $('game').classList.add('demo')
+    view?.setState(state)
+    return
+  }
+  $('tools').disabled = active || graphicsPaused
   $('number').textContent = level.bench
     ? 'TEST BENCH'
     : 'LEVEL ' + level.difficulty + ' · ' + String(level.trial).padStart(2, '0') + ' / 06'
@@ -262,17 +270,106 @@ function switchTrack() {
   note(state.level.branches[state.choice].name, 'Green exit open.')
   tone(730)
 }
+let paused = null
+function openTools(focusKind) {
+  bags.cancel()
+  const sheet = $('sheet'),
+    body = $('sheet-body')
+  sheet.classList.remove('atlas')
+  sheet.classList.add('catalog')
+  $('sheet-kicker').textContent = tools.length + ' MATCHES'
+  $('sheet-title').textContent = 'Tool guide'
+  body.innerHTML = '<div class="guide-note">Tap a pair to watch KIP in action.</div>'
+  for (const kind of tools) {
+    const { name, obstacle, size } = gear[kind]
+    const row = document.createElement('button')
+    row.className = 'match'
+    row.dataset.match = kind
+    const machine = art(kind)
+    machine.className = 'machine-art'
+    row.innerHTML =
+      '<span class="tool-name"><strong>' +
+      name +
+      '</strong><small>' +
+      size +
+      (size === 1 ? ' slot' : ' slots') +
+      '</small></span><span class="connect" aria-hidden="true">→</span><span class="explain"><strong>' +
+      obstacle +
+      '</strong><span>' +
+      lessons[kind] +
+      '</span></span><span class="watch">' +
+      icon('play') +
+      '<span class="sr-only">Watch demo</span></span>'
+    row.prepend(art(kind))
+    row.querySelector('.connect').after(machine)
+    row.onclick = () => showDemo(kind)
+    body.append(row)
+  }
+  if (!sheet.open) sheet.showModal()
+  sheet.scrollTop = 0
+  const selected = body.querySelector('[data-match="' + focusKind + '"]')
+  if (selected) {
+    selected.focus({ preventScroll: true })
+    selected.scrollIntoView?.({ block: 'center' })
+  } else $('close-sheet').focus()
+}
+function showDemo(kind) {
+  if (!paused)
+    paused = { state, track, distance, p, elapsed, velocity, departure, discardTime, pickup, switchTime }
+  if ($('sheet').open) $('sheet').close()
+  const g = gear[kind]
+  $('demo-title').innerHTML =
+    '<small>DEMO ' +
+    String(tools.indexOf(kind) + 1).padStart(2, '0') +
+    ' / ' +
+    tools.length +
+    '</small><strong>' +
+    g.name +
+    ' <span>→</span> ' +
+    g.obstacle +
+    '</strong>'
+  $('demo-info').textContent = lessons[kind]
+  $('demo-info').prepend(art(kind))
+  restart(state.index, [[0]], demonstration(kind))
+  launch(state)
+  voice('hello')
+  sync()
+  $('replay').focus({ preventScroll: true })
+}
+function leaveDemo(backToList) {
+  if (!paused) return
+  const kind = state.level.stock[0]
+  ;({ state, track, distance, p, elapsed, velocity, departure, discardTime, pickup, switchTime } =
+    paused)
+  paused = null
+  view.newCourse(state)
+  if (state.choice !== null) view.setRoute(state.choice)
+  sync()
+  $('tools').focus({ preventScroll: true })
+  if (backToList) openTools(kind)
+}
+$('tools').onclick = () => openTools()
+$('done').onclick = () => leaveDemo(false)
+$('back-list').onclick = () => leaveDemo(true)
+$('replay').onclick = () => showDemo(state.level.stock[0])
+$('next-demo').onclick = () => showDemo(tools[(tools.indexOf(state.level.stock[0]) + 1) % tools.length])
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && paused && !$('sheet').open) leaveDemo(true)
+})
 function stationHint(kind) {
-  $('sheet').classList.remove('atlas')
+  if (state.level.demo) return
+  $('sheet').classList.remove('atlas', 'catalog')
   $('sheet-kicker').textContent = 'STATION CLUE'
   $('sheet-title').textContent = gear[kind].obstacle
   const para = document.createElement('p')
   para.textContent = clues[kind]
   $('sheet-body').replaceChildren(para)
   $('sheet').showModal()
+  $('sheet').scrollTop = 0
 }
 function openSheet(type) {
   bags.cancel()
+  $('sheet').classList.remove('catalog')
   const chooser = type === 'levels'
   $('sheet-kicker').textContent = chooser ? 'FIELD TRIALS' : 'FIELD GUIDE'
   $('sheet-title').textContent = chooser ? 'Choose a course' : 'How to play'
@@ -296,12 +393,14 @@ function openSheet(type) {
         tone(675, 0.105, 0, 860)
       },
       tone,
+      () => openTools(),
     )
   else {
     body.innerHTML =
       '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Release a tool at the bag opening above its stack, or tap the tool and then that opening. Each tool fills one or two slots.</li><li>Each compartment is a stack. Drag its top card onto the field or to the opening above another stack. Tap the top card to return it to the tray. KIP checks both tops. If neither matches, KIP tries the first available tool, starting with stack A. Repack restores your loadout.</li><li>Pack for both exits. When KIP reaches the amber switch, it randomly opens one track. Follow the green light.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
   }
   $('sheet').showModal()
+  $('sheet').scrollTop = 0
 }
 $('close-sheet').onclick = () => $('sheet').close()
 $('sheet').onclick = (e) => {
@@ -407,7 +506,7 @@ function tick(dt) {
       sync()
     }
     p = Math.min(1, Math.max(0, elapsed / (wrong ? mishapSeconds : durations[kind])))
-    audio.use(kind, prev, p)
+    audio.use(kind, prev, p, !wrong)
     if (wrong) {
       if (prev < 0.31 && p >= 0.31) {
         tone(275, 0.118, 0, 108, 'triangle')
@@ -447,6 +546,10 @@ function tick(dt) {
     }
     if (discardTime >= throwTiming.settled) {
       clearStation(state)
+      if (state.level.demo) {
+        arrive(state)
+        voice('proud')
+      }
       velocity = 1.18
       if (state.mistake) voice('sleepy')
       else tone(790, 0.07)

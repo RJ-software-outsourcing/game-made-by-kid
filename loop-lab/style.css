@@ -1044,3 +1044,281 @@ dialog.atlas {
   color: white;
   padding-inline: 21px;
 }
+
+/* Keep the answers in the guide, separate from the clues on the course. */
+.controls #tools,
+.controls #done {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+#tools:disabled {
+  opacity: 0.42;
+}
+.guide-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  background: #e9f2e9;
+  border-radius: 10px;
+  margin-top: 14px;
+  font-size: 14px;
+  text-align: left;
+}
+.guide-link strong {
+  white-space: nowrap;
+}
+.guide-link span {
+  font-size: 12px;
+  color: #435d51;
+}
+.guide-link b {
+  margin-left: auto;
+  font-size: 20px;
+}
+dialog.catalog {
+  padding: 0;
+  width: min(762px, 95vw);
+  max-height: min(90dvh, 940px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.catalog .sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fcfdf9;
+  border-bottom: 1px solid #dbe2d8;
+  padding: 16px 21px 13px;
+}
+.catalog #sheet-body {
+  padding: 0 15px 14px;
+}
+.guide-note {
+  font-size: 13px;
+  color: #536557;
+  padding: 13px 9px 5px;
+}
+.match {
+  display: grid;
+  grid-template-columns: 60px 112px 20px 84px minmax(0, 1fr) 36px;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border-bottom: 1px solid #dfe4db;
+}
+.match:last-child {
+  border: 0;
+}
+.match .tool-art {
+  width: 100%;
+  filter: drop-shadow(0 3px 2px #30372e1f);
+}
+.machine-art {
+  width: 100%;
+  aspect-ratio: 1;
+  background: url(art/stations.webp) var(--art) center / 1500% 100% no-repeat;
+  filter: drop-shadow(0 4px 3px #30372e26);
+}
+.match strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.24;
+}
+.match small,
+#demo-title small {
+  display: block;
+  margin-top: 5px;
+  font: 600 11px var(--mono);
+  letter-spacing: 0.4px;
+  color: #617164;
+}
+.match .connect {
+  font-size: 19px;
+  color: #829184;
+}
+.explain span {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.35;
+  font-size: 13px;
+  color: #4b6054;
+}
+.watch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e3eee3;
+  color: #195341;
+}
+.sr-only {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.match:is(:hover, :focus-visible) {
+  background: #eff5ed;
+  border-radius: 10px;
+}
+.match:is(:hover, :focus-visible) .watch {
+  background: #245242;
+  color: white;
+}
+#demo-title,
+#demo-info,
+#demo-controls,
+.controls #done,
+.demo #packs,
+.demo #pins,
+.demo #leaders,
+.demo #loose-tools,
+.demo #inventory,
+.demo .run-actions,
+.demo #readout,
+.demo #choose,
+.demo #tools,
+.demo #help,
+.demo .identity {
+  display: none;
+}
+.demo #demo-title {
+  display: grid;
+  gap: 4px;
+}
+#demo-title strong {
+  font-size: clamp(15px, 2.35vw, 21px);
+  letter-spacing: -0.4px;
+}
+#demo-title strong span {
+  color: #62826b;
+}
+.demo #demo-controls,
+.demo #demo-info,
+.demo #done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.demo #demo-info {
+  line-height: 1.35;
+  font-size: 14px;
+  max-width: 510px;
+}
+#demo-info .tool-art {
+  width: 50px;
+}
+#demo-controls button {
+  height: 44px;
+  white-space: nowrap;
+}
+#demo-controls .minor {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  .controls #tools strong {
+    display: none;
+  }
+  .controls #tools {
+    padding: 0 8px;
+  }
+  .match {
+    grid-template-columns: 48px 90px 12px 64px 1fr 30px;
+    gap: 6px;
+    padding: 8px 4px;
+  }
+  .match strong {
+    font-size: 14px;
+  }
+  .watch {
+    width: 29px;
+    height: 29px;
+  }
+  .catalog #sheet-body {
+    padding: 0 10px 12px;
+  }
+  .demo footer {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .demo #demo-info {
+    font-size: 13px;
+    max-width: 100%;
+  }
+  #demo-info .tool-art {
+    width: 39px;
+  }
+  .demo #demo-controls {
+    justify-content: space-evenly;
+    width: 100%;
+    gap: 4px;
+  }
+  #demo-controls button,
+  #demo-controls .minor {
+    font-size: 13px;
+    gap: 5px;
+    padding: 8px;
+  }
+}
+@media (max-width: 540px) {
+  .match {
+    grid-template-columns: 44px 1fr 30px;
+    grid-template-rows: auto auto;
+    gap: 0 9px;
+    padding: 11px 5px;
+  }
+  .match .connect,
+  .match small {
+    display: none;
+  }
+  .match .tool-name {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .match .tool-art {
+    grid-column: 1;
+    grid-row: 1;
+    width: 37px;
+    justify-self: center;
+  }
+  .match .machine-art {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+  }
+  .explain {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .explain strong {
+    font-size: 13px;
+    color: #28715a;
+  }
+  .watch {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .catalog .sheet-head {
+    padding: 10px 16px;
+  }
+}
+@media (max-width: 360px), (max-height: 440px) {
+  #demo-controls button svg,
+  .demo #demo-info {
+    display: none;
+  }
+  .demo footer {
+    justify-content: center;
+  }
+}

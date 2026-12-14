@@ -37,6 +37,7 @@ export function effects(scene, robot) {
     basis = new T.Quaternion(),
     pitchRotation = new T.Quaternion(),
     pitchAxis = V(1, 0, 0),
+    yawAxis = V(0, 1, 0),
     forwardAxis = V(0, 0, 1)
   const palm = robot.arms[0].elbow
   for (const kind of Object.keys(gear)) {
@@ -398,6 +399,13 @@ export function effects(scene, robot) {
       const tool = held[id],
         cast = castPose(id, p)
       robot.root.getWorldQuaternion(rot)
+      const yaw = {
+        seed: -0.57,
+        frost: -0.51,
+        fan: -0.47 - 0.95 * smooth(0.29, 0.661, p),
+        prism: -0.62,
+      }[id]
+      if (yaw) rot.multiply(pitchRotation.setFromAxisAngle(yawAxis, cast.aim * yaw))
       const target = rot.multiply(pitchRotation.setFromAxisAngle(pitchAxis, cast.pitch))
       tool.quaternion.copy(palm.getWorldQuaternion(basis).invert().multiply(target))
       tool.scale.setScalar(id === 'spring' ? 0.845 : 0.72)
@@ -641,7 +649,7 @@ export function effects(scene, robot) {
     if (id === 'striker' && !wrong) {
       const tile = Math.min(8, Math.max(0, Math.floor((p - 0.16) / 0.045) + 1))
       while (beat < tile) {
-        const [sx, sz, sDx, sDz] = track.point(center - stop.half + 0.25 + beat * 0.335)
+        const [sx, sz, sDx, sDz] = track.point(center - stop.half + 0.25 + beat * 0.289)
         end.set(sx - 0.55 * sDz, base + 0.17, sz + 0.55 * sDx)
         burst('spark', end, 4, 0.72)
         beat++

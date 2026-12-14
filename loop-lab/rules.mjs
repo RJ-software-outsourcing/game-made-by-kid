@@ -40,8 +40,8 @@ export const gear = {
   striker: {
     name: 'Striker',
     size: 1,
-    obstacle: 'Domino relay',
-    action: 'Starting the chain',
+    obstacle: 'Domino bowl',
+    action: 'Bowling with dominoes',
     span: 1.48,
   },
   spring: {
@@ -51,12 +51,18 @@ export const gear = {
     action: 'Vaulting the sweep arm',
     span: 1.36,
   },
-  prism: { name: 'Prism', size: 1, obstacle: 'Light lock', action: 'Splitting the beam', span: 1.15 },
+  prism: {
+    name: 'Prism',
+    size: 1,
+    obstacle: 'Rail crossing',
+    action: 'Lighting the train signal',
+    span: 1.15,
+  },
   frost: {
     name: 'Frost coil',
     size: 2,
-    obstacle: 'Lava bath',
-    action: 'Laying a trail of ice',
+    obstacle: 'Steam press',
+    action: 'Cooling the boiler',
     span: 1.55,
   },
   chime: {
@@ -66,7 +72,13 @@ export const gear = {
     action: 'Finding the resonant note',
     span: 1.25,
   },
-  fan: { name: 'Turbo fan', size: 1, obstacle: 'Windmill', action: 'Spinning up the sails', span: 1.21 },
+  fan: {
+    name: 'Turbo fan',
+    size: 1,
+    obstacle: 'Wind trolley',
+    action: 'Winching the trolley across',
+    span: 1.49,
+  },
   magnet: {
     name: 'Flux magnet',
     size: 2,
@@ -77,15 +89,15 @@ export const gear = {
   seed: {
     name: 'Seed pod',
     size: 1,
-    obstacle: 'Dry garden',
-    action: 'Growing a leaf bridge',
+    obstacle: 'Hungry bunny',
+    action: 'Growing a carrot snack',
     span: 1.52,
   },
   bubble: {
     name: 'Bubble wand',
     size: 2,
-    obstacle: 'Pin rollers',
-    action: 'Floating above the pins',
+    obstacle: 'Bee swarm',
+    action: 'Shielding KIP from the swarm',
     span: 1.42,
   },
 }
@@ -198,14 +210,14 @@ export const itinerary = levels
   .sort((a, b) => levels[a].difficulty - levels[b].difficulty || levels[a].trial - levels[b].trial)
 export const clues = {
   spring: 'The bar sweeps across the floor. Store energy in a short crouch and vault over it.',
-  prism: 'One white ray, three dark receivers. Separate the light into colours to unlock the shutters.',
-  frost: 'The molten rock needs a quick chill. Make solid stepping stones before crossing.',
+  prism: 'The tram stops for a three-colour signal. Split white light to fill all three lenses.',
+  frost: 'The hot boiler drives the stamp. Cool the steam into water so the springs can pull it up.',
   chime: 'These crystals hum at the same pitch. Match that note and they will crumble together.',
-  fan: 'The sails are still. A strong gust will turn the axle and wind the barrier up.',
+  fan: 'A cable connects the trolley to the wind wheel. Make a steady breeze to reel it in.',
   magnet:
     'The rusty cubes are all iron. Pull them up without touching them and sort them into the bins.',
-  seed: 'The planter has soil and water. Grow something wide enough to carry KIP across.',
-  bubble: 'The pins spin too quickly for a hop. Float gently over the entire row inside a film of air.',
+  seed: 'The rabbit is hungry. Grow a carrot in the little planter beside the lane.',
+  bubble: 'The bees can fly around a flat shield. Wrap KIP on every side in a thin film of air.',
   jet: 'Blue current crackles across the bottom of the trench. Keep clear of the live rails and reach the far bank.',
   hammer:
     'The ceramic panels meet at a weak seam. Strike the marked face until the panels break and the lane opens.',
@@ -213,7 +225,7 @@ export const clues = {
   foam: 'The burner is still feeding the flames. Blanket the hot grate until the fire dies down.',
   cell: 'The shutter motor has gone dark. Restore power at the small receiver beside the gate.',
   boots: 'The fans push sideways. KIP needs a firm grip on the metal floor with every step.',
-  striker: 'A chain of tiles holds the barrier shut. Give the first tile a sharp, well-placed tap.',
+  striker: 'The last tile can launch the bowling ball. Tap the first tile to start a chain reaction.',
 }
 export function routeFor(level, choice = 0) {
   const branch = level.branches?.[choice]

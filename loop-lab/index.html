@@ -14,7 +14,8 @@
   <header>
     <div class="identity"><img src="art/mark.svg" alt=""><strong>Loop Lab</strong></div>
     <button id="choose" aria-label="Choose course" aria-haspopup="dialog"><span id="number">LEVEL 1 · 01 / 06</span><strong id="title">First Flight</strong><span data-icon="chevron"></span></button>
-    <div class="controls"><button id="sound" title="Enable sound" aria-label="Enable sound"></button><button id="help" title="Field guide" aria-label="Field guide"></button></div>
+    <div id="demo-title" role="status"></div>
+    <div class="controls"><button id="tools" title="Tool guide" aria-label="Tool guide" aria-haspopup="dialog"><span data-icon="book"></span><strong>Tool guide</strong></button><button id="sound" title="Enable sound" aria-label="Enable sound"></button><button id="help" title="Field guide" aria-label="Field guide"></button><button id="done" class="minor">Done</button></div>
   </header>
   <aside id="packs" aria-label="Backpack">
     <svg class="bag-shell" viewBox="0 0 200 176" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -59,6 +60,12 @@
   <footer>
     <div id="inventory" aria-label="Tool tray"></div>
     <div class="run-actions"><button id="next" class="minor" hidden>Next course</button><button id="run" class="action"><span id="run-icon"></span><span id="run-label">Run course</span></button></div>
+    <div id="demo-info"></div>
+    <div id="demo-controls">
+      <button id="back-list" class="minor"><span data-icon="book"></span>Tool guide</button>
+      <button id="replay" class="minor"><span data-icon="reset"></span>Replay</button>
+      <button id="next-demo" class="action">Next demo<span data-icon="play"></span></button>
+    </div>
   </footer>
   <dialog id="sheet"><div class="sheet-head"><div><small id="sheet-kicker"></small><h2 id="sheet-title"></h2></div><button id="close-sheet" class="small" aria-label="Close"></button></div><div id="sheet-body"></div></dialog>
 </main>

@@ -13,12 +13,12 @@ const impact = {
   boots: [-0.8, 0.96, 0, 0x9fc5cc, 'gust'],
   striker: [-0.55, 0.54, -1.12, 0xffc339, 'spark'],
   spring: [0, 0.49, 0, 0xff7022, 'paper'],
-  prism: [-1, 0.96, -0.154, 0xf784cb, 'arc'],
-  frost: [0, 0, 0, 0x7cd7ff, 'steam'],
+  prism: [-1.057, 0.991, -0.689, 0xf784cb, 'arc'],
+  frost: [-1.11, 0.675, -0.543, 0x7cd7ff, 'steam'],
   chime: [0, 1, 0, 0x9876f8, 'paper'],
-  fan: [-1, 1.54, -0.19, 0x56c5ae, 'gust'],
+  fan: [-1.497, 1.526, 0.94, 0x56c5ae, 'gust'],
   magnet: [0, 0.83, -0.1, 0xcb8143, 'spark'],
-  seed: [0, 0.06, 0, 0x69bc34, 'paper'],
+  seed: [-1.143, 0.46, -0.689, 0x69bc34, 'paper'],
   bubble: [0, 0.38, -0.65, 0xff79b6, 'foam'],
 }
 const splats = {
@@ -152,16 +152,12 @@ export function stagecraft(scene, robot, pool, burst) {
       const pop = wrong ? 0.49 : 0.89
       if (last < pop && p >= pop) burst('spray', shell.position, 27, 1.92, 0x7ecddd)
     }
-    if (!wrong && (id === 'seed' || id === 'frost')) {
-      target.addScaledVector(side.set(dx, 0, dz), stop.half * (2 * smooth(0.1, 0.47, p) - 1))
-      if (id === 'frost') target.addScaledVector(side.set(dz, 0, -dx), 0.45 * Math.sin(p * 41))
-    }
     if (id === 'prism') {
       rays.forEach((beam, i) => {
         beam.visible = p > 0.138 + i * 0.072 && p < 0.505
         if (!beam.visible) return
         tip.copy(target)
-        tip.y += (i - 1) * 0.447
+        tip.y += (i - 1) * 0.332
         dir.subVectors(tip, source)
         beam.scale.y = dir.length()
         beam.position.lerpVectors(source, tip, 0.5)
@@ -169,7 +165,11 @@ export function stagecraft(scene, robot, pool, burst) {
       })
     }
     const outgoing = gestures[id] || wrong
-    if (outgoing && !['bubble', 'spring'].includes(id) && p > 0.104 && p < 0.485) {
+    if (
+      outgoing &&
+      !['bubble', 'spring'].includes(id) &&
+      (id === 'fan' && !wrong ? p > 0.21 && p < 0.634 : p > 0.104 && p < (id === 'seed' ? 0.265 : 0.485))
+    ) {
       if (['chime', 'fan', 'magnet'].includes(id)) {
         waves.forEach((ring, i) => {
           const u = ((p - 0.104) * 5 + i * 0.25) % 1
@@ -184,7 +184,7 @@ export function stagecraft(scene, robot, pool, burst) {
       }
       if (!['foam', 'jet', 'board', 'hammer'].includes(id)) {
         pool.stream('cast', id === 'frost' ? 101 : 38, dt, () => {
-          const life = id === 'seed' ? 0.38 : 0.23
+          const life = id === 'seed' ? 0.29 : 0.23
           dir.subVectors(target, source).divideScalar(life)
           const scatter = () => Math.random() * 0.84 - 0.42
           pool.emit(
@@ -210,7 +210,7 @@ export function stagecraft(scene, robot, pool, burst) {
         foam: 0.53,
         cell: 0.65,
         boots: 0.26,
-        striker: 0.5,
+        striker: 0.635,
         spring: 0.79,
         prism: 0.47,
         frost: 0.48,
@@ -223,11 +223,22 @@ export function stagecraft(scene, robot, pool, burst) {
       if (last < accent && p >= accent) {
         if (['spring', 'bubble', 'jet', 'board', 'boots'].includes(id))
           robot.root.localToWorld(target.set(0, 0.124, 0))
+        if (id === 'striker')
+          target.set(
+            x + 0.42 * dz + (stop.half - 0.226) * dx,
+            y + 0.36,
+            z - 0.42 * dx + (stop.half - 0.226) * dz,
+          )
         burst(debris, target, 16, 1.36, colour)
       }
       if (['seed', 'chime', 'frost', 'magnet'].includes(id) && p > 0.2 && p < 0.54)
         pool.stream('bloom', 44, dt, () => {
-          tip.copy(target).addScaledVector(side.set(dz, 0, -dx), Math.random() * 1.38 - 0.69)
+          tip
+            .copy(target)
+            .addScaledVector(
+              side.set(dz, 0, -dx),
+              (Math.random() - 0.5) * (['seed', 'frost'].includes(id) ? 0.36 : 1.38),
+            )
           burst(debris, tip, 1, 1.3, colour)
         })
     } else {

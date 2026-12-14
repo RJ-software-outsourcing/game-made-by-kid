@@ -1,6 +1,6 @@
 import { gear, bagName, spaceUsed } from './rules.mjs'
 const kinds = Object.keys(gear)
-function art(kind) {
+export function art(kind) {
   const el = document.createElement('span')
   el.className = 'tool-art'
   el.setAttribute('aria-hidden', 'true')

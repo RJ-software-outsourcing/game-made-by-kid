@@ -35,90 +35,90 @@ WInstant hot tub. No swim trunks.
 HNow there are TWO burners.
 ZThe door charged KIP instead.
 TA very short helicopter lesson.
-DThe first domino is KIP.
+BKIP bowls a perfect gutter ball.
 BThe bar sends flight 01 straight back.
-TToo fast for the speed of light.
-HToasted marshmallow mode.
+TFlight delayed by a tiny train.
+HExtra heat. Extra steam. Extra trouble.
 DThe choir hits a jet-high note.
-TOne rocket-powered weather vane.
+TThe winch spins like a top.
 ZScrap collection, express delivery!
-GThe garden grew a rocket salad.
-BThe rollers stamp RETURN TO SENDER.`,
+TThe bunny orders a carrot, not a blow-dry.
+TThe bees join the flight team.`,
   hammer: `ZThunder by special request.
 -
 WOne very expensive splash.
 HThe hammer is now a waffle iron.
 DThe door knocks back.
 TThe wind wants a turn at bat.
-BAll the tiles ducked.
+DThe pins want a gentler game.
 TThe bat hits back!
-DThree little rainbows circle KIP.
-HFreshly forged toast.
+DThe driver honks twice as loud.
+DThe press hits back on the next beat.
 DThat note rang KIP’s bell.
-TThe sails bat it straight back.
+DThe trolley rings like a bell.
 ZThe pile adopts a new hammer.
-GThe flowerbed springs a leek.
-BPinball! KIP is the ball.`,
+DThe bunny drums along with its feet.
+DThe bees vote to keep buzzing.`,
   board: `ZSurfing the current. Wrong current.
 BThe board discovers vertical surfing.
 -
 HA perfectly grilled surfboard.
 DThe gate declines the delivery.
 TKIP invents indoor kiteboarding.
-BThe dominoes surf back.
+WThe ball takes up surfing.
 TOne trip through the spin cycle.
-DThe rainbow takes a beach day.
-HThe board orders extra hot sauce.
+WThat train is no ferry.
+BThe press wants to iron the board.
 DThe choir sings a sea shanty.
-TKIP becomes the seventh sail.
+BThe rails feel a little dry.
 BThe board hits a very rusty wave.
-GThe deck sprouts a little lawn.
-BThe rollers return the rental.`,
+BThe bunny prefers snowboarding.
+WThis is a hive, not a high tide.`,
   foam: `ZStatic cling with extra bubbles.
 SThe wall gets a bubble bath.
 SKIP washes the entire pool.
 -
 SThe gate grows a white moustache.
 SThe wind returns the entire can.
-SThe tiles are tucked in for bed.
+SThe pins call for a towel.
 TThe bar whips up a milkshake.
-SThe rainbow needs a towel.
-HSteamed buns, coming right up!
+SThe little engine gets a free wash.
+SThe boiler makes a bubble bath.
 SThe choir sings through toothpaste.
-SThe sails make whipped cream.
+SWheel wash complete. Still stranded.
 SKIP finds six very clean screws.
-GThe daisies ask for a rinse.
-SThe rollers start a car wash.`,
+SThe bunny gets a foamy tail.
+SHoney with extra whipped cream!`,
   cell: `ZThe trench sends change.
 DNo charging port in this brick.
 WThe water meter is full.
 HHot battery. Cold reception.
 -
 TThe tunnel enters turbo mode.
-ZThe tiles light up in protest.
+ZTen volts, zero points.
 BThe bar bats the battery home.
-ZThe gate flashes a family photo.
-HOne extra spicy power bank.
+ZThe tram orders a double charge.
+ZNow the gauge is REALLY awake.
 DThe choir goes electric.
-TKIP powers a tiny tornado.
+ZNo plug on this ride!
 ZEvery nut wants a recharge.
-GThe garden grows a plug plant.
-ZFully charged electric hairbrush.`,
+ZThe bunny already has batteries.
+ZThe hive is buzzing at full power.`,
   boots: `ZBoth soles say bzzzt.
 DWalking up walls needs practice.
 WThese anchors come in pairs.
 HHot feet! Hot feet!
 ZKIP sticks to the doorbell.
 -
-DKIP starts a one-bot marching band.
+BThose boots are two pins short.
 BThe bar sweeps both feet.
-TTwo tiny disco shoes.
-HThe soles are now grilled cheese.
+BMagnetic boots, meet train tracks.
+HThe boots come out freshly steamed.
 DThe choir requests softer shoes.
-TThe boots dance the windmill waltz.
+BThe boots stick to the station.
 ZThe boots find twelve new friends.
-GTwo very small flowerpots.
-BThe pins tickle both soles.`,
+BThe bunny wins the hopping contest.
+TThe bees fly circles around those boots.`,
   striker: `ZThe trench answers the doorbell.
 DThe wall says nobody’s home.
 WOne drum solo in the deep end.
@@ -127,132 +127,132 @@ DStill waiting for room service.
 TThe wind strikes back.
 -
 BThe bar taps KIP out.
-DThe light answers in Morse code.
-HSizzling cymbal solo!
+DThe bell rings. The train ignores it.
+DThe stamp taps out a comeback.
 DThe choir requests an encore.
-TThe sails conduct at double speed.
+DThe trolley thinks that was the bell.
 DThe whole scrapyard joins the band.
-GA knock wakes the bean sprouts.
-BA very bumpy xylophone.`,
+DThe bunny taps back twice.
+DThe hive answers the doorbell.`,
   spring: `ZLightning in a very small spring.
 BThe wall doubles the bounce.
 WThe splash gets a perfect ten.
 HOne very hot trampoline.
 BThe gate now has a doorstop.
 TSideways is also a direction.
-BKIP jumps the queue.
+BThe ball learns to bounce.
 -
-DThe rainbow needs a higher ceiling.
-HThe spring loses its temper.
+BKIP forgot to jump the timetable.
+BTwo springs disagree about up.
 DThe choir discovers the boing note.
-TThe sails wind the spring backwards.
+BKIP jumps. The trolley stays.
 BThe bolts bounce in formation.
-GSpring has sprung. Literally.
-BThe pins start a bounce contest.`,
+BThose ears have better springs.
+BThe bees know how to go up, too.`,
   prism: `ZSeven colours of static.
 DThe brick prefers beige.
 WThe rainbow ends in a puddle.
 HThe grate gets a sunburn.
 ZThe door has no solar panels.
 TThe rainbow blows away.
-DDisco night at the domino club.
+DBowling under disco lights!
 TThe bar spins the colour wheel.
 -
-HThe rainbow melts into sherbet.
+HKIP invents a solar boiler.
 DThe choir only takes song requests.
-TThe sails paint a spin picture.
+DA rainbow ticket is not valid.
 DThe junk sparkles. Still junk.
-GThe flowers turn to face KIP.
-DThe pins put on a light show.`,
+DThe bunny wants an orange rainbow.
+DThe bees follow the brightest spot.`,
   frost: `ZFrozen lightning. Still prickly.
 IAn ice brick on a brick wall.
 IKIP makes a giant ice cube.
 HSteam facial, full power!
 IThe keyhole sneezes snow.
 IIndoor blizzard warning!
-IThe tiles freeze in place.
+IThe alley turns into a curling rink.
 IThe bar serves a snow cone.
-ISeven flavours of shaved ice.
+IThe express becomes a snowplow.
 -
 IThe high notes get the chills.
-IThe sails fling snowballs.
+IThe cable freezes solid.
 IThe bolts need tiny scarves.
-IThe garden skips to winter.
-IFrozen rollers make a slushie.`,
+IThe bunny refuses frozen dinners.
+IThe hive serves frozen honey.`,
   chime: `ZThe live rails hum along.
 DThe brick is tone-deaf.
 WA very wet sound check.
 HThe grate whistles for tea.
 DThe doorbell is out of tune.
 TThe whistle goes full siren.
-DThe dominoes clap out of time.
+DThe pins sing instead of falling.
 BThe bar adds percussion.
-DColours cannot hear you, KIP.
-HThat bass line is molten.
+DThe whistle wins the duet.
+DThe pressure gauge dances off beat.
 -
-TThe windmill plays air guitar.
+DThe wheel is a terrible conductor.
 DA dozen rattling maracas.
-GThe seedlings love a lullaby.
-DThe rollers remix the tune.`,
+DTwo very sensitive ears!
+DThe bees start a louder band.`,
   fan: `ZKIP blows a fuse.
 DThe brick refuses to budge.
 WSea spray, special delivery.
 HA much bigger barbecue.
 TThe door enjoys the breeze.
 TTailwind meets headwind.
-TThe tiles wave back.
+TThe ball gets too much spin.
 TThe bar makes a second fan.
-TThe light does a loop.
-HKIP preheats the whole room.
+TThe train blows its whistle back.
+HHot air delivery for KIP!
 DThe choir sings a windy solo.
 -
 TA miniature junk cyclone.
-GThe pollen comes straight back.
-BThe pins spin even faster.`,
+TThe bunny’s ears catch the breeze.
+TThe bees enjoy the tailwind.`,
   magnet: `ZNorth pole meets power pole.
 DNo iron. Plenty of irony.
 WFishing for rusty bubbles.
 HKIP pulls up a hot grate.
 ZThe hinges pull harder.
 TThe fan motor catches a friend.
-DOnly the table legs move.
+ZThe pins are plastic. KIP is not.
 BThe bar plays tug of war.
-DThe rainbow has no north pole.
-HLiquid metal is a little too hot.
+ZKIP sticks to the wrong rails.
+ZThe press tries to hug the magnet.
 DThe choir sings heavy metal.
-TKIP finds the spinning axle.
+ZKIP becomes the trolley’s fridge magnet.
 -
-GThe garden is low on iron.
-BThe rollers collect fridge magnets.`,
+ZThe bunny has a magnetic personality.
+ZThe bees have their own compass.`,
   seed: `ZThe sprout gets a shocking haircut.
 GThe wall grows sideburns.
 WThe seed goes snorkelling.
 HPopcorn! Wrong crop.
 GThe door sprouts a welcome mat.
 GThe wind plants KIP instead.
-GThe dominoes grow tiny hats.
+GThe alley sprouts a hedge.
 GThe bar mows the new lawn.
-GThe seedlings chase the light.
-HThe seed turns into instant toast.
+GNext stop, the vegetable market!
+GBoiled peas for lunch!
 GThe choir gets a leafy audience.
-GThe sails scatter the harvest.
+GThe cable grows a bean stalk.
 GA scrapyard full of daisies.
 -
-GThe rollers toss a fresh salad.`,
+GThe bees think KIP is a flower.`,
   bubble: `ZPop goes the power supply.
 SThe bricks are squeaky clean.
 WThe pond blows a bigger bubble.
 HThe bubbles come back toasted.
 SThe gate sees a very round key.
 SOne express bubble delivery.
-SAll the dots turn into bubbles.
+SThe ball blows bubbles back.
 SThe bar gets a soap moustache.
-SThe gate orders a clearer lens.
-HThe lava burps back.
+SThe train blows soap instead of steam.
+WThe steam pops KIP’s ride.
 DThe choir pops the high notes.
-SThe windmill becomes a bubble factory.
+SThe trolley needs a bigger bubble.
 SSoap and bolts everywhere.
-GThe daisies take a bubble bath.
+SThe bunny sniffs a very soapy snack.
 -`,
 }
 const reels = Object.fromEntries(

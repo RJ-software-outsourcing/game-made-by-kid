@@ -1,27 +1,11 @@
-import {
-  T,
-  mesh,
-  PI,
-  M,
-  mat,
-  group,
-  box,
-  oval,
-  cyl,
-  torus,
-  axle,
-  rod,
-  plate,
-  tube,
-  bake,
-} from './model-kit.js'
+import { crossing, steamPress, trolley, bunny, bees } from './machines.js'
+import { PI, M, mat, group, box, oval, cyl, torus, axle, rod, plate, tube, bake } from './model-kit.js'
 import { smooth, pulse } from './motion.mjs'
 
 const violet = mat(0x9562ce, 0.41, 0.29),
   mint = mat(0x5bbc83, 0.34, 0.28),
   azure = mat(0x3874c3, 0.4, 0.24),
   rose = mat(0xed668b, 0.39, 0.25),
-  coral = mat(0xfc6030, 0.2, 0.3, { emissive: 0xfa3007, emissiveIntensity: 0.5 }),
   ice = mat(0x90dcfd, 0.23, 0.14, { emissive: 0x065c97, emissiveIntensity: 0.4 }),
   leaf = mat(0x89c438, 0.23, 0.42),
   spectrum = [rose, M.gold, mint, ice, violet]
@@ -201,92 +185,6 @@ function turnstile(f, a) {
     rotor.rotation.x = t * 4.37 + kick * PI * 1.8
   }
 }
-function lightLock(f, a) {
-  const wings = sides.map((s) => {
-    tower(f, s, 1.76, 0.2)
-    const wing = group(a, s * 0.431, 0.75, 0.2)
-    plate(wing, 0, 0, 0, 0.85, 1.43, 0.16, 0.05, M.pearl)
-    plate(wing, 0, 0, -0.085, 0.668, 1.27, 0.062, 0.028, M.ink)
-    for (const face of [-1, 1]) {
-      if (face > 0) plate(wing, 0, 0, 0.085, 0.668, 1.27, 0.062, 0.028, M.ink)
-      for (let i = 0; i < 3; i++)
-        box(wing, 0, (i - 1) * 0.3, face * 0.13, 0.52, 0.097, 0.05, spectrum[i * 2]).rotation.z =
-          -s * 0.32
-    }
-    return bake(wing)
-  })
-  const jewels = spectrum
-    .filter((_, i) => !(i % 2))
-    .map((c, i) => {
-      const y = 0.51 + i * 0.447
-      axle(f, -0.998, y, -0.036, 0.158, 0.19, M.dark, 'z')
-      return axle(a, -0.998, y, -0.144, 0.121, 0.037, c, 'z')
-    })
-  return (t, p, kick) => {
-    const open = smooth(0.45, 0.61, p) + 0.194 * kick
-    wings.forEach((g, i) => {
-      g.position.x = sides[i] * (0.431 + 0.76 * open)
-      g.scale.x = 1 - 0.76 * open
-    })
-    jewels.forEach((g, i) => {
-      g.material = kick > 0.04 ? M.red : p > 0.21 + 0.077 * i ? [rose, mint, violet][i] : M.gun
-    })
-  }
-}
-function lava(f, a, h) {
-  plate(f, 0, -0.235, 0, 1.92, 0.28, h * 2, 0.073, coral)
-  // Slow convection under drifting basalt. Draw the hot seams in a single
-  // plane so the number of cells does not multiply the scene's draw calls.
-  const heat = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 } },
-    vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v;uniform float clock;
-      vec2 hash(vec2 p){return fract(sin(vec2(dot(p,vec2(71.3,5.4)),dot(p,vec2(9.1,77.5))))*4657.5);}
-      void main(){
-        vec2 p=v*vec2(4.,6.)+vec2(.19*sin(v.y*10.+clock),clock*.14);
-        vec2 cell=floor(p),uv=fract(p);
-        float lo=8.,hi=8.;
-        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-          vec2 off=vec2(float(i),float(j));
-          vec2 d=off+.5+.39*sin(6.283*hash(cell+off)+clock*.59)-uv;
-          float r=dot(d,d);hi=min(hi,max(lo,r));lo=min(lo,r);
-        }
-        float vein=exp(-(hi-lo)*11.);
-        vec3 c=mix(vec3(.28,.017,.004),vec3(1.,.105,.002),smoothstep(.0,.3,lo));
-        gl_FragColor=vec4(c+vein*vec3(.72,.51,.036),1.);
-        #include <colorspace_fragment>
-      }`,
-  })
-  const surface = mesh(a, new T.PlaneGeometry(1.82, 2 * h), heat, 0, -0.089, 0)
-  surface.rotation.x = -PI / 2
-  surface.castShadow = surface.receiveShadow = false
-  surface.userData.ownFx = true
-  const flow = group(a)
-  for (let i = 0; i < 27; i++) {
-    const x = Math.sin(i * 9) * 0.765,
-      z = Math.cos(i * 4.43) * 1.28
-    cyl(flow, x, -0.104, z, 0.11 + (i % 3) * 0.04, 0.14, 0.063, i % 4 ? M.red : M.orange, 6)
-  }
-  bake(flow)
-  const slabs = Array.from({ length: 6 }, (_, i) => {
-    const tile = group(a, 0, 0, -h + ((i + 0.5) * h) / 3)
-    plate(tile, 0, -0.062, 0, 1.795, 0.12, h / 3 - 0.008, 0.048, ice)
-    for (let j = -2; j <= 2; j++)
-      box(tile, j * 0.311, 0, Math.sin(j + i) * 0.1, 0.135, 0.005, 0.026, M.cyan).rotation.y = j + i
-    return bake(tile)
-  })
-  return (t, p, kick) => {
-    heat.uniforms.clock.value = t
-    surface.visible = flow.visible = p < 0.6
-    flow.position.y = 0.018 * Math.cos(t * 4) + 0.138 * kick
-    slabs.forEach((tile, i) => {
-      const u = smooth(0.146 + i * 0.058, 0.264 + i * 0.058, p)
-      tile.visible = u > 0
-      tile.position.y = (u - 1) * 0.158
-      tile.scale.x = 0.002 + 0.998 * u
-    })
-  }
-}
 function choir(f, a) {
   const gems = Array.from({ length: 7 }, (_, i) => {
     const x = (i - 3) * 0.26,
@@ -307,28 +205,6 @@ function choir(f, a) {
       g.scale.y = 1 - 0.995 * crack
       g.visible = crack < 1
     })
-}
-function windmill(f, a) {
-  tower(f, -1, 1.99, 0.235)
-  tower(f, 1, 1.49, 0.235)
-  const sails = group(a, -1, 1.54, -0.033)
-  for (let i = 0; i < 6; i++) {
-    const blade = group(sails)
-    blade.rotation.z = (i * PI) / 3
-    rod(blade, [0, 0, 0], [0, 0.74, 0], 0.029, M.brass)
-    plate(blade, 0.08, 0.506, 0, 0.232, 0.46, 0.069, 0.031, i % 2 ? M.teal : M.white).rotation.y = 0.35
-  }
-  axle(sails, 0, 0, 0, 0.132, 0.246, M.gold, 'z')
-  bake(sails)
-  const gate = group(a, 0.92, 0.76, 0.23)
-  box(gate, -0.892, 0, 0, 1.79, 0.223, 0.191, M.gold)
-  for (let i = 0; i < 7; i++)
-    box(gate, -0.16 - i * 0.238, 0, -0.103, 0.112, 0.219, 0.024, M.ink).rotation.z = -0.379
-  bake(gate)
-  return (t, p, kick) => {
-    sails.rotation.z = -28 * smooth(0.12, 0.79, p) + 9 * kick
-    gate.rotation.z = -1.56 * smooth(0.27, 0.55, p)
-  }
 }
 function scrap(f, a) {
   for (const s of sides) {
@@ -359,72 +235,19 @@ function scrap(f, a) {
       g.rotation.set(PI * 2 * u, s * 0.35 * lift, s * lift)
     })
 }
-function garden(f, a, h) {
-  plate(f, 0, -0.329, 0, 1.87, 0.219, h * 2, 0.051, M.rubber)
-  for (let i = 0; i < 36; i++) {
-    const x = 0.713 * Math.sin(i * 9.54),
-      z = 1.33 * Math.sin(i * 4.97)
-    cyl(f, x, -0.218, z, 0.095 + (i % 4) * 0.019, 0.11, 0.046, i % 4 ? M.gun : M.brass, 7)
-  }
-  for (const s of sides) {
-    for (const z of [-0.92, 0, 0.92]) {
-      const sprout = group(f, s * 0.773, -0.19, z)
-      rod(sprout, [0, 0, 0], [0, 0.182, 0], 0.023, mint)
-      for (const dir of sides)
-        oval(sprout, 0.068 * dir, 0.193, 0, 0.042, 0.095, 0.042, dir < 0 ? leaf : mint).rotation.z =
-          -dir * 1.06
-    }
-  }
-  const pads = Array.from({ length: 6 }, (_, i) => {
-    const g = group(a, 0, 0, -h + ((i + 0.5) * h) / 3)
-    const s = i % 2 ? 1 : -1
-    cyl(g, 0, -0.155, 0, 0.063, 0.088, 0.3, mint, 10)
-    oval(g, 0.04 * s, -0.064, 0, 0.825, 0.079, 0.381, i % 2 ? mint : leaf)
-    rod(g, [-0.65, -0.004, 0], [0.65, -0.004, 0], 0.018, leaf)
-    flower(g, s * 0.66, 0.075, 0, i % 3 ? M.white : rose)
-    return bake(g)
-  })
-  return (t, p, kick) =>
-    pads.forEach((g, i) => {
-      const u = smooth(0.17 + i * 0.052, 0.323 + i * 0.052, p) + kick * (i % 2 ? 0.55 : 0.76)
-      g.visible = u > 0
-      g.scale.setScalar(u + 0.093 * Math.sin(PI * u))
-      g.position.y = (u - 1) * 0.26
-      g.rotation.z = (1 - u) * (i % 2 ? 1 : -1) * 1.16
-    })
-}
-function rollers(f, a) {
-  const drums = Array.from({ length: 4 }, (_, i) => {
-    const z = (i - 1.5) * 0.644,
-      g = group(a, 0, 0.083, z)
-    axle(g, 0, 0, 0, 0.24, 1.89, M.gun, 'x', 18)
-    for (const s of sides) axle(f, s * 1.064, 0.081, z, 0.158, 0.221, M.brass, 'x', 10)
-    for (let j = 0; j < 6; j++) {
-      const row = group(g)
-      row.rotation.x = (j * PI) / 3
-      for (let n = -2; n <= 2; n++)
-        cyl(row, n * 0.33, 0.329, 0, 0.016, 0.103, 0.211, j % 2 ? M.orange : M.steel, 6)
-    }
-    return bake(g)
-  })
-  return (t, p, kick) =>
-    drums.forEach((g, i) => {
-      g.rotation.x = (t - 3 * kick) * (i % 2 ? -2.4 : 2.4)
-    })
-}
 const machines = {
   spring: turnstile,
-  prism: lightLock,
-  frost: lava,
+  prism: crossing,
+  frost: steamPress,
   chime: choir,
-  fan: windmill,
+  fan: trolley,
   magnet: scrap,
-  seed: garden,
-  bubble: rollers,
+  seed: bunny,
+  bubble: bees,
 }
 export function buildInvention(k, f, a, h) {
   if (!machines[k]) return
-  rail(f, h, ['frost', 'seed', 'bubble'].includes(k))
+  rail(f, h, k === 'fan')
   const animate = machines[k](f, a, h)
   return (t, p, wake, miss) => animate(t, p, pulse(0.249, 0.337, 0.38, 0.613, miss))
 }
