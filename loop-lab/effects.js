@@ -1,3 +1,5 @@
+import { landTool } from './landing.js'
+import { contact as groundShadow } from './organic.js'
 import { jobs } from './fieldwork.mjs'
 import { animateProp } from './props.js'
 import { stagecraft } from './stagecraft.js'
@@ -14,6 +16,7 @@ import {
   foamFlight,
   durations,
   throwTiming,
+  crashTiming,
   pickupSeconds,
   actionAt,
   approach,
@@ -26,7 +29,7 @@ import { waterLine, flameBank, flexibleLine, foamStream, magneticPrint } from '.
 import { particlePool, finishRibbons } from './particles.js'
 import { buildGear } from './gear.js'
 
-export function effects(scene, robot) {
+export function effects(scene, robot, thump) {
   const emitters = particlePool(scene),
     ribbons = finishRibbons(scene),
     spent = group(scene),
@@ -195,7 +198,7 @@ export function effects(scene, robot) {
       )
     }
   }
-  function beginDiscard(kind) {
+  function beginDiscard(kind, failed) {
     const isPair = kind === 'boots'
     const copy = isPair
       ? group()
@@ -234,17 +237,17 @@ export function effects(scene, robot) {
       clips,
       start: copy.position.clone(),
       rot: copy.quaternion.clone(),
-      release: null,
-      land: null,
-      targetRot: null,
+      flight: null,
+      elapsed: 0,
       kind,
+      failed,
       impact: false,
     }
   }
   function throwTool(t, track, d, dropSite, hold) {
     if (!toss) return
     const { copy, start, rot: fromRot, kind } = toss
-    if (!toss.release) {
+    if (!toss.flight) {
       if (kind === 'hammer') hold.align(copy)
       else {
         palm.localToWorld(hand.set(0, -0.49, 0.09))
@@ -264,44 +267,28 @@ export function effects(scene, robot) {
         clip.quaternion.slerpQuaternions(rotation, basis.identity(), join)
       }
       if (t < throwTiming.release) return
-      toss.release = copy.position.clone()
-      toss.releaseRot = copy.quaternion.clone()
-      const [, , dx, dz] = track.point(d)
-      toss.land = dropSite(
+      const [x, z] = track.point(d)
+      const site = dropSite(
         d,
         track,
-        kind === 'hammer' ? 0.9 : kind === 'board' ? 0.7 : 0.48,
+        kind === 'hammer' || kind === 'board' ? 0.92 : 0.59,
         kind === 'hammer' ? hold.side : null,
+        toss.failed,
       )
-      toss.targetRot = new T.Quaternion().setFromEuler(
-        new T.Euler(
-          kind === 'board' ? 0.04 : 1.25,
-          Math.atan2(dx, dz) + 0.52,
-          kind === 'board' ? 0.04 : 0.25,
-          'YXZ',
-        ),
-      )
-      copy.quaternion.copy(toss.targetRot)
-      copy.position.set(0, 0, 0)
-      copy.updateWorldMatrix(true, true)
-      toss.land.y = studioFloorY - new T.Box3().setFromObject(copy, true).min.y
+      const direction = V(site.x - x, 0, site.z - z).normalize()
+      const shade = groundShadow(spent, 0, 0, 1, 1)
+      shade.renderOrder = 1
+      toss.flight = landTool(copy, kind, site, direction, shade)
     }
-    const u = clamp((t - throwTiming.release) / (throwTiming.landing - throwTiming.release))
-    copy.position.lerpVectors(toss.release, toss.land, u)
-    copy.position.y += 0.83 * 4 * u * (1 - u)
-    copy.quaternion.slerpQuaternions(toss.releaseRot, toss.targetRot, smooth(0, 1, u))
-    if (kind === 'hammer') copy.rotateX(2 * PI * u)
-    else copy.rotateZ(0.65 * Math.sin(PI * u))
-    if (t >= throwTiming.landing) {
-      const k = clamp((t - throwTiming.landing) / (throwTiming.settled - throwTiming.landing))
-      copy.position.y += 0.063 * Math.sin(PI * k)
-      if (!toss.impact) {
-        toss.impact = true
-        copy.traverse((o) => {
-          if (o.material === M.cyan || o.material === M.light) o.material = M.gun
-        })
-        burst('smoke', copy.position, 4, 0.26)
-      }
+    toss.elapsed = t
+    toss.flight(t)
+    if (t >= throwTiming.landing && !toss.impact) {
+      toss.impact = true
+      copy.traverse((o) => {
+        if (o.material === M.cyan || o.material === M.light) o.material = M.gun
+      })
+      thump(kind)
+      burst('smoke', end.set(copy.position.x, studioFloorY + 0.01, copy.position.z), 3, 0.19)
     }
   }
   const stage = stagecraft(scene, robot, emitters, burst)
@@ -337,6 +324,7 @@ export function effects(scene, robot) {
     bagMount,
     pixels,
     dropSite,
+    fall,
   }) {
     const phase = state.phase,
       wrong = phase === 'mishap',
@@ -685,34 +673,45 @@ export function effects(scene, robot) {
       }
     }
     if (phase === 'discard') throwTool(discardTime, track, distance, dropSite, hammerHand)
-    else if (toss?.land) {
-      // A simulation tick can cross the end of the bounce between two rendered frames.
-      throwTool(throwTiming.settled, track, distance, dropSite)
-      toss = null
+    else if (toss?.flight) {
+      // KIP can start running or falling while the last tool is still rolling.
+      throwTool(Math.max(throwTiming.settled, toss.elapsed + dt), track, distance, dropSite)
+      if (toss.elapsed >= throwTiming.resting) toss = null
     }
-    warning.visible = phase === 'failed'
-    if (warning.visible) {
+    warning.visible = !!fall && age < 0.92
+    if (fall) {
       warning.position.set(x, base + 0.023, z)
       warning.scale.setScalar(0.8 + 0.32 * ((age * 1.4) % 1))
-      faultLamp.opacity = 0.6 - 0.42 * ((age * 1.4) % 1)
+      faultLamp.opacity = (0.6 - 0.42 * ((age * 1.4) % 1)) * (1 - smooth(0.51, 0.92, age))
+      robot.head.getWorldPosition(end)
       if (age < 0.74 && beat < 3 && age > beat * 0.2) {
-        robot.head.getWorldPosition(end)
         burst('arc', end, 7, 1.7)
         beat++
       }
-      emitters.stream('fault', age < 1.25 ? 18 : 3, dt, () =>
-        emitters.emit(
-          'smoke',
-          x,
-          base + 1.73,
-          z,
-          rnd() * 0.29,
-          0.52 + Math.random() * 0.32,
-          rnd() * 0.24,
-          0.19,
-          0.86,
-        ),
-      )
+      for (const event of ['back', 'floor']) {
+        const at = crashTiming[event]
+        if (age - dt < at && age >= at) {
+          thump(event)
+          robot.body.getWorldPosition(anchor)
+          anchor.y = (event === 'back' ? base : studioFloorY) + 0.04
+          burst('smoke', anchor, 9, 0.71)
+          burst('arc', end, 5, 1.11)
+        }
+      }
+      if (age < 3.36)
+        emitters.stream('fault', age < 1.25 ? 18 : 5, dt, () =>
+          emitters.emit(
+            'smoke',
+            end.x,
+            end.y + 0.28,
+            end.z,
+            rnd() * 0.29,
+            0.52 + Math.random() * 0.32,
+            rnd() * 0.24,
+            0.19,
+            0.86,
+          ),
+        )
     }
     ribbons(phase === 'won' ? age : 0, x, base, z, dx, dz)
     if (phase === 'won' && beat < 3 && age >= beat * 0.37) {

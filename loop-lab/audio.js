@@ -255,6 +255,16 @@ export function soundscape() {
     if (prev < 0.791 && p >= 0.791 && ['jet', 'board'].includes(kind))
       play(0, 0.248, 0, 0, '', 0.24, 0, kind === 'board' ? 2100 : 350)
   }
+  function thump(kind) {
+    const heavy = kind === 'back' || kind === 'floor'
+    const frequency = heavy ? 137 : ['jet', 'hammer', 'board'].includes(kind) ? 209 : 339
+    tone(frequency, heavy ? 0.21 : 0.094, 0, heavy ? 48 : 96, 'triangle', heavy ? 0.22 : 0.095)
+    play(0, 0.073, 0, 0, '', heavy ? 0.16 : 0.084, 0, heavy ? 940 : 2150)
+    if (!heavy) {
+      tone(frequency * 1.34, 0.058, 0.157, frequency, 'sine', 0.044)
+      play(0, 0.26, 0.14, 0, '', 0.037, 0, 1420)
+    }
+  }
   function step(n) {
     tone(n % 2 ? 188 : 224, 0.064, 0, 72, 'triangle', 0.046)
     play(0, 0.045, 0, 0, '', 0.061, 0, 1360)
@@ -265,6 +275,7 @@ export function soundscape() {
     use,
     toggle,
     step,
+    thump,
     get muted() {
       return muted
     },

@@ -482,7 +482,7 @@ function discard(kind) {
     return
   }
   discardTime = 0
-  view.beginDiscard(kind)
+  view.beginDiscard(kind, !!state.mistake)
   sync()
 }
 function tick(dt) {
@@ -639,6 +639,7 @@ try {
     leaders: $('leaders'),
     callbacks: {
       hint: stationHint,
+      thump: audio.thump,
       patrolAlert() {
         tone(440, 0.16, 0, 690, 'sine')
         tone(650, 0.18, 0.16, 410, 'sine')

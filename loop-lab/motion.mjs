@@ -33,27 +33,79 @@ function curve(keys, p) {
     t * t * (t - 1) * h * tangent(i + 1)
   )
 }
+export const crashTiming = { back: 1.13, lip: 1.97, floor: 2.28, rest: 2.98 }
 const fallAngle = [
   [0, 0],
-  [0.17, 0.023],
-  [0.36, -0.09],
-  [0.55, -0.275],
-  [0.8, -0.69],
-  [1.03, -1.18],
-  [1.15, -1.49],
-  [1.25, -1.41],
-  [1.43, -1.515],
-  [1.64, -1.493],
-  [1.86, -1.5],
+  [0.14, -0.09],
+  [0.36, 0.13],
+  [0.55, -0.16],
+  [0.75, -0.38],
+  [0.94, -0.81],
+  [1.05, -1.164],
+  [crashTiming.back, -1.56],
+  [1.28, -1.337],
+  [1.44, -1.54],
+  [1.83, -1.48],
+  [2.13, -1.64],
+  [crashTiming.floor, -1.53],
+  [2.44, -1.39],
+  [2.68, -1.302],
+  [2.86, -1.263],
+  [crashTiming.rest, -1.277],
 ]
+// Longitudinal rotation follows distance while supported. Carry the angular
+// velocity past the lip, then rock back once as the pack hits the floor.
+const tumble = [
+  [0, 0],
+  [1.03, 0],
+  [1.19, 0.043],
+  [1.38, 0.27],
+  [1.61, 0.84],
+  [1.81, 1.87],
+  [crashTiming.lip, 2.87],
+  [2.14, 4.19],
+  [crashTiming.floor, 5.57],
+  [2.47, 6.82],
+  [2.698, 7.801],
+  [2.871, 7.652],
+  [crashTiming.rest, 7.713],
+]
+const lateral = [
+  [0, 0],
+  [1.02, 0],
+  [1.2, 0.039],
+  [1.4, 0.2],
+  [1.61, 0.54],
+  [1.81, 1.046],
+  [crashTiming.lip, 1.54],
+  [crashTiming.floor, 2.17],
+  [2.51, 2.59],
+  [2.7, 2.788],
+  [2.86, 2.727],
+  [crashTiming.rest, 2.75],
+]
+const rebound = (t, start, duration) => {
+  const u = clamp((t - start) / duration)
+  return 4 * u * (1 - u)
+}
 export function shutdownFall(seconds) {
+  const t = Math.min(crashTiming.rest, seconds)
+  const { back, lip, floor } = crashTiming
   return {
-    angle: curve(fallAngle, seconds),
-    buckle: smooth(0.17, 0.69, seconds),
-    brace: pulse(0.32, 0.78, 0.99, 1.39, seconds),
-    settled: smooth(1.05, 1.72, seconds),
-    roll: 0.115 * smooth(0.24, 1.08, seconds) - 0.031 * smooth(1.12, 1.52, seconds),
-    skid: -0.066 * smooth(0.54, 1.12, seconds) - 0.048 * smooth(1.13, 1.41, seconds),
+    angle: curve(fallAngle, t),
+    buckle: smooth(0.13, 0.57, t),
+    brace: pulse(0.31, 0.76, 0.95, 1.38, t),
+    kick: pulse(0.98, 1.216, 1.28, 1.56, t) + 0.7 * pulse(2.06, 2.31, 2.36, 2.63, t),
+    tuck: pulse(1.18, 1.69, 2.12, 2.44, t),
+    settled: smooth(2.31, 2.739, t),
+    spin: curve(tumble, t),
+    side: curve(lateral, t),
+    drop: clamp((t - lip) / (floor - lip)) ** 2,
+    bounce:
+      0.098 * rebound(t, back, 0.27) +
+      0.119 * rebound(t, floor, 0.296) +
+      0.021 * rebound(t, floor + 0.296, 0.146),
+    skid: -0.19 * smooth(0.53, 1.23, t) - 0.105 * smooth(1.26, 2.36, t),
   }
 }
 export const durations = {
@@ -488,7 +540,7 @@ export const pickupSeconds = {
   cell: 0.58,
   striker: 0.62,
 }
-export const throwTiming = { release: 0.36, landing: 0.9, settled: 1.04 }
+export const throwTiming = { release: 0.36, landing: 0.88, settled: 1.04, resting: 1.49 }
 export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime) {
   const rest = 0.2
   if (kind === 'hammer' && ['draw', 'hammer', 'discard'].includes(mode)) {

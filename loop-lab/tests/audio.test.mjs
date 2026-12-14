@@ -66,9 +66,15 @@ test('audio waits for input, schedules all tools and KIP voices, and respects mu
       fx.voice(line)
       assert.ok(notes.length >= before + 4)
     }
+    for (const event of ['hammer', 'bat', 'back', 'floor']) {
+      const before = notes.length
+      fx.thump(event)
+      assert.ok(notes.length >= before + 2)
+    }
     const count = notes.length
     fx.toggle()
     fx.step(1)
+    fx.thump('floor')
     fx.use('cell', 0, 1)
     fx.voice('panic')
     assert.equal(notes.length, count)

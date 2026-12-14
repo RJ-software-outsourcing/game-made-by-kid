@@ -4,6 +4,40 @@ const mix = (a, b, t) => a + (b - a) * t
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 const lerp = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
 export const deckY = 0.56
+// Capsule along the fallen robot, from heels to helmet. On tight switchbacks
+// let the roll travel diagonally so the helmet misses the return lane.
+export function rollPath(occupied, [x, z, dx, dz], preferred) {
+  const local = []
+  for (const [rx, rz] of occupied) {
+    const u = (rx - x) * dz - (rz - z) * dx,
+      v = (rx - x) * dx + (rz - z) * dz
+    if (Math.abs(u) < 7 && Math.abs(v) < 6) local.push([u, v])
+  }
+  let best,
+    clearance = -1
+  for (const shift of [0, 0.51, 1.09, 1.54, 1.96, 2.46])
+    for (const steer of [0, -0.58])
+      for (const range of [2.75, 2.32, 2.04]) {
+        const sin = Math.sin(steer),
+          cos = Math.cos(steer)
+        if (range - 1.55 * sin > 3.36 || range < 1.85 + shift * 0.33) continue
+        for (const sign of [preferred, -preferred]) {
+          let gap = Infinity
+          for (const [u, v] of local) {
+            const across = sign * u - range,
+              along = v + 0.295 - shift
+            const p = Math.min(2.15, Math.max(0.14, -across * sin - along * cos))
+            gap = Math.min(gap, (across + p * sin) ** 2 + (along + p * cos) ** 2)
+          }
+          if (gap > clearance) {
+            best = { sign, range, shift, steer: steer * sign }
+            clearance = gap
+          }
+          if (gap > 1.89 ** 2) return best
+        }
+      }
+  return best
+}
 // Tabulate arc length once. The runner, surface castings, camera and gate triggers share this sampler.
 export function makeTrack(level, choice = 0) {
   const spec = routeFor(level, choice),

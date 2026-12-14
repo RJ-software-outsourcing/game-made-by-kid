@@ -21,7 +21,7 @@ import {
   arrive,
 } from '../rules.mjs'
 import { patrolTraffic, seesDevil } from '../patrol.mjs'
-import { makeTrack } from '../track.mjs'
+import { makeTrack, rollPath } from '../track.mjs'
 import {
   actionAt,
   approach,
@@ -40,6 +40,7 @@ import {
   cellCycle,
   gateEnergy,
   shutdownFall,
+  crashTiming,
   hammerHits,
   flightBypass,
 } from '../motion.mjs'
@@ -408,12 +409,50 @@ test('charging fills the gauge before the shutter lifts and KIP clears it', () =
   }
   assert.ok(actionAt('cell', cellCycle.clear).travel < 0.3)
 })
-test('shutdown buckles the knees before impact and settles after a small rebound', () => {
+test('shutdown lands on the pack, rolls off the edge, bounces and comes to rest', () => {
+  const { back, lip, floor, rest } = crashTiming
   assert.ok(shutdownFall(0.56).buckle > 0.8)
   assert.ok(shutdownFall(0.56).angle > -0.4)
-  assert.ok(shutdownFall(1.15).angle < -1.45)
-  assert.ok(shutdownFall(1.25).angle > shutdownFall(1.15).angle)
-  assert.deepEqual(shutdownFall(2.1), shutdownFall(8))
+  assert.ok(shutdownFall(back).angle < -1.45)
+  assert.ok(shutdownFall(back).spin < 0.1)
+  assert.equal(shutdownFall(back).bounce, 0)
+  assert.ok(shutdownFall(back + 0.11).bounce > 0.08)
+  assert.equal(shutdownFall(lip).drop, 0)
+  assert.ok(shutdownFall(lip).side > 1.117)
+  assert.ok(Math.abs(shutdownFall((lip + floor) / 2).drop - 0.25) < 1e-6)
+  assert.equal(shutdownFall(floor).drop, 1)
+  assert.equal(shutdownFall(floor).bounce, 0)
+  assert.ok(shutdownFall(floor + 0.14).bounce > 0.11)
+  assert.ok(shutdownFall(rest).spin > Math.PI * 2)
+  assert.ok(shutdownFall(rest).side > 2.1)
+  assert.equal(shutdownFall(rest).bounce, 0)
+  assert.deepEqual(shutdownFall(rest), shutdownFall(8))
+})
+test('all shutdown poses have clear space on the floor beside every branch', () => {
+  const { skid } = shutdownFall(crashTiming.rest)
+  for (const level of levels) {
+    const routes = level.branches ? [makeTrack(level), makeTrack(level, 1)] : [makeTrack(level)]
+    const occupied = []
+    for (const route of routes)
+      for (let d = 0; d < route.length; d += 0.4) occupied.push(route.point(d).slice(0, 2))
+    for (const route of routes)
+      for (const stop of route.stations)
+        for (const preferred of [-1, 1]) {
+          const p = route.point(stop.center - stop.half - approach)
+          const [x, z, dx, dz] = p
+          const { sign, shift, range, steer } = rollPath(occupied, p, preferred)
+          for (const body of [0.14, 0.8, 1.52, 2.15]) {
+            const along = skid + shift - body * Math.cos(steer),
+              across = sign * range - body * Math.sin(steer)
+            const rx = x + along * dx + across * dz,
+              rz = z + along * dz - across * dx
+            assert.ok(
+              occupied.every(([a, b]) => (rx - a) ** 2 + (rz - b) ** 2 > 1.8 ** 2),
+              level.name + ' / ' + stop.kind,
+            )
+          }
+        }
+  }
 })
 test('patrols approach on all four sides and pursuit only starts with a visible target ahead', () => {
   const car = { visible: true, x: 0, z: 0, dx: 1, dz: 0 }

@@ -20,7 +20,7 @@ import {
 } from './model-kit.js'
 import { breakawayWall, liveField, serviceRovers } from './workshop.js'
 import { buildGear } from './gear.js'
-import { makeTrack, deckY } from './track.mjs'
+import { makeTrack, deckY, rollPath } from './track.mjs'
 import { waterBath, flameBank, junctionHalo, burnerBed, chargeDisplay, windPennants } from './optics.js'
 import { pulse, cellCycle, gateEnergy, smooth, burnerPorts, quenchTime } from './motion.mjs'
 const edge = mat(0xe2dfd3, 0.45, 0.4),
@@ -476,7 +476,9 @@ export function buildCourse(scene, level, patrolAlert) {
     const branchStops = alt.stations.filter((s) => level.branches[1].via.includes(s.edge))
     lay(altKit, alt.atNode.fork + 1.47, alt.atNode.merge - 1.47, branchStops)
   }
-  lay(kit, 0, level.demo ? track.edges.home[1] : track.length, track.stations)
+  // A wrong-pair preview needs a full body length of deck behind the robot.
+  const apron = level.demo && level.stock[0] !== level.stops[0].kind ? 1.83 : 0
+  lay(kit, -apron, level.demo ? track.edges.home[1] : track.length, track.stations)
   if (level.branches) {
     for (const key of ['fork', 'merge']) {
       const [x, z] = level.nodes[key],
@@ -565,13 +567,16 @@ export function buildCourse(scene, level, patrolAlert) {
   const occupied = []
   for (const route of tracks)
     for (let d = 0; d < route.length; d += 0.4) occupied.push(route.point(d).slice(0, 2))
-  function dropSite(d, route, radius, throwSide = null) {
+  function rollSite(d, route, preferred) {
+    return rollPath(level.demo ? [] : occupied, route.point(d), preferred)
+  }
+  function dropSite(d, route, radius, throwSide = null, failed = false) {
     const [x, z, dx, dz] = route.point(d)
     let best,
       clearance = -1
-    for (const side of throwSide ? [throwSide] : [-1, 1])
+    for (const side of throwSide ? [throwSide, -throwSide] : [-1, 1])
       for (const offset of [2.14, 2.62, 3.12, 3.6])
-        for (const ahead of [0.3, -0.45, 0.85]) {
+        for (const ahead of failed ? [1.18, 1.67, 0.83, 2.16] : [0.3, -0.45, 0.85]) {
           const px = x + side * dz * offset + dx * ahead,
             pz = z - side * dx * offset + dz * ahead
           let nearest = Infinity
@@ -590,6 +595,8 @@ export function buildCourse(scene, level, patrolAlert) {
     signs,
     sockets,
     dropSite,
+    rollSite,
+    apron,
     update(t, state, p, wake) {
       updateRover(t)
       const active = tracks[state.choice ?? 0],

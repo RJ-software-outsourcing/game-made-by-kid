@@ -408,7 +408,7 @@ export function buildRobot(parent) {
       -0.12 * step * gait +
         (mode === 'hammer' ? hammerSide * (0.49 * load - 0.27 * drive) : 0) +
         (mode === 'striker' ? 0.43 * Math.sin(PI * 2 * p) * w : 0),
-      -turn * 0.12 +
+      -turn * 0.12 * (fall ? 1 - fall.buckle : 1) +
         hammerSide * (0.1 * load - 0.065 * drive) +
         (mode === 'boots'
           ? (0.22 + 0.065 * Math.sin(12 * p)) * w
@@ -420,7 +420,10 @@ export function buildRobot(parent) {
       -body.rotation.x * 0.48 + 0.03 * idle + (mode === 'failed' ? 0.21 : 0),
       mode === 'idle'
         ? -0.24 + Math.sin(t * 0.72) * 0.17
-        : glance + turn * 0.32 + 0.042 * step * gait + 0.28 * pulse(0, 0.2, 0.52, 1, departure),
+        : glance +
+            turn * 0.32 * (fall ? 1 - fall.buckle : 1) +
+            0.042 * step * gait +
+            0.28 * pulse(0, 0.2, 0.52, 1, departure),
       -body.rotation.z * 0.6 - 0.024,
     )
     const windup = pulse(0, 0.14, 0.22, 0.36, discardTime),
@@ -439,12 +442,30 @@ export function buildRobot(parent) {
       head.rotation.y -= 0.32 * release
     }
     if (mode === 'failed') {
-      const drop = fall.buckle,
-        twitch = Math.sin(72 * faultTime) * Math.exp(-2.4 * faultTime)
-      head.rotation.x += 0.31 * drop + 0.23 * fall.brace - 0.18 * fall.settled
-      head.rotation.z += 0.23 * drop + 0.16 * twitch
-      body.rotation.x += 0.45 * drop - 0.33 * fall.settled
-      body.rotation.z += 0.07 * twitch
+      const twitch = Math.sin(55 * faultTime) * Math.exp(-2.9 * faultTime)
+      const wind = pulse(0.12, 0.44, 0.49, 0.82, faultTime)
+      head.rotation.x = mix(
+        head.rotation.x + 0.23 * wind - 0.38 * fall.brace + 0.19 * fall.kick,
+        0.06,
+        fall.settled,
+      )
+      head.rotation.z = mix(
+        head.rotation.z + 0.23 * twitch + fall.sign * 0.19 * wind,
+        -fall.sign * 0.13,
+        fall.settled,
+      )
+      head.rotation.y = mix(
+        head.rotation.y + fall.sign * 0.24 * fall.tuck,
+        -fall.sign * 0.07,
+        fall.settled,
+      )
+      body.rotation.x = mix(
+        body.rotation.x + 0.36 * wind - 0.144 * fall.brace + 0.09 * fall.kick + 0.08 * fall.tuck,
+        0.097,
+        fall.settled,
+      )
+      body.rotation.z = mix(body.rotation.z + 0.11 * twitch, -fall.sign * 0.446, fall.settled)
+      body.rotation.y += fall.sign * 0.11 * fall.tuck
     }
     for (const { s, shoulder, elbow, fingers, tips, thumb } of arms) {
       const grip = gripPressure(tool, mode, s > 0 ? 1 : 0, sourceBag, pickup, p, discardTime)
@@ -506,10 +527,22 @@ export function buildRobot(parent) {
         elbow.rotation.x += -0.98 * windup + 0.24 * release
       }
       if (mode === 'failed') {
-        shoulder.rotation.x += Math.sin(faultTime * 65 + s) * 0.32 * Math.exp(-2.6 * faultTime)
-        shoulder.rotation.x += -0.45 * fall.buckle + 0.99 * fall.brace
-        shoulder.rotation.z += s * (0.38 * fall.buckle + 0.48 * fall.brace)
-        elbow.rotation.x += -0.68 * fall.brace - 0.65 * fall.settled
+        const wave = Math.sin(faultTime * 17 + s * 1.32) * fall.brace
+        const leading = s * fall.sign
+        shoulder.rotation.x += Math.sin(faultTime * 59 + s) * 0.38 * Math.exp(-3 * faultTime)
+        shoulder.rotation.x +=
+          -0.36 * fall.buckle - (1.02 + 0.26 * leading) * fall.brace + 0.54 * wave + 0.44 * fall.tuck
+        shoulder.rotation.z +=
+          s *
+          (0.39 * fall.buckle + 0.83 * fall.brace + 0.38 * fall.kick + 0.29 * wave - 0.51 * fall.tuck)
+        elbow.rotation.x += -0.47 * fall.brace - 0.34 * wave - 0.42 * fall.kick - 0.17 * fall.tuck
+        // Reach out on the downhill side and let the other hand fold over the chest.
+        const lower = leading > 0
+        const relax = lower ? fall.settled : smooth(2.35, 2.84, faultTime)
+        shoulder.rotation.x = mix(shoulder.rotation.x, lower ? -1.58 : -0.78, relax)
+        shoulder.rotation.y = lower ? 0 : -s * 1.05 * relax
+        shoulder.rotation.z = mix(shoulder.rotation.z, s * (lower ? 0.123 : 0.01), relax)
+        elbow.rotation.x = mix(elbow.rotation.x, lower ? -0.48 : -1.14, relax)
       }
       if (mode === 'won' && s === 1) {
         shoulder.rotation.z = mix(shoulder.rotation.z, 2.36 + 0.17 * Math.sin(t * 6), celebration)
@@ -550,13 +583,25 @@ export function buildRobot(parent) {
       const angles = legAngles(advance, placement?.y ?? sole + mix(lift, al, w), hipY)
       hip.position.set(s * 0.159 + s * 0.045 * w, hipY, shift)
       hip.rotation.x = angles.hip
-      if (fall) hip.rotation.x += (-0.34 + 0.07 * s) * fall.buckle + 0.18 * fall.settled
-      knee.rotation.x = angles.knee + (fall ? (0.43 - 0.11 * s) * fall.buckle : 0)
-      foot.rotation.x =
-        -angles.hip -
-        angles.knee +
-        (placement?.pitch ?? pitch) +
-        (fall ? (-0.24 + 0.08 * s) * fall.buckle : 0)
+      hip.rotation.z = 0
+      knee.rotation.x = angles.knee
+      foot.rotation.x = -angles.hip - angles.knee + (placement?.pitch ?? pitch)
+      if (fall) {
+        const leading = s * fall.sign
+        hip.rotation.x -=
+          (0.34 + 0.11 * leading) * fall.buckle + (0.77 - 0.28 * leading) * fall.kick - 0.29 * fall.tuck
+        const lower = leading > 0
+        hip.rotation.x = mix(hip.rotation.x, lower ? -0.552 : -1.25, fall.settled)
+        hip.rotation.z =
+          s * (0.23 * fall.brace + 0.27 * fall.kick + (lower ? 0.343 : -0.532) * fall.settled)
+        knee.rotation.x += 0.26 * fall.buckle - (0.34 - 0.15 * leading) * fall.kick - 0.22 * fall.tuck
+        knee.rotation.x = mix(knee.rotation.x, lower ? 0.76 : 1.53, fall.settled)
+        foot.rotation.x = mix(
+          foot.rotation.x - 0.33 * fall.buckle + 0.61 * fall.kick,
+          -0.32,
+          fall.settled,
+        )
+      }
     }
   }
   const palm = V(0, -0.49, 0.09),

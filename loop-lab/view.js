@@ -34,6 +34,7 @@ import {
   flightBypass,
   approach,
   toolContact,
+  crashTiming,
   shutdownFall,
   foamAim,
   pulse,
@@ -217,7 +218,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   const robot = buildRobot(scene),
     packs = [packShell(robot.body, 0), packShell(robot.body, 1)],
     divider = group(robot.body, 0, 0.47, -0.368),
-    fx = effects(scene, robot)
+    fx = effects(scene, robot, callbacks.thump)
   plate(divider, 0, -0.22, 0.004, 0.89, 0.13, 0.38, 0.05, M.gun)
   plate(divider, 0, 0.03, -0.08, 0.23, 0.49, 0.23, 0.052, M.gun)
   tube(
@@ -336,10 +337,11 @@ export function createView({ wrap, pins, leaders, callbacks }) {
   // Sample the deck once per fall, including the raised lip near a fork. Only meshes
   // close enough to touch need vertex tests. The resting pose reuses its settled height.
   const bedHeights = new Float32Array(193)
-  let restHeight = null,
+  let fallPath,
+    restHeight = null,
     bedTop = null,
     bedBottom = 0
-  function seatOnDeck(distance, base, x, z, dx, dz) {
+  function seatOnDeck(distance, base, x, z, dx, dz, fall) {
     const root = robot.root
     if (restHeight !== null) {
       root.position.y = base + restHeight
@@ -352,6 +354,8 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       bedBottom = Math.min(...bedHeights)
     }
     root.updateWorldMatrix(true, true)
+    // Release the last point of support at the rim before falling under gravity.
+    const surface = (studioFloorY - base) * fall.drop
     let lowest = Infinity
     root.traverseVisible((part) => {
       if (!part.isMesh) return
@@ -368,7 +372,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
           a * (a < 0 ? max.x : min.x) +
           b * (b < 0 ? max.y : min.y) +
           c * (c < 0 ? max.z : min.z) -
-          bedTop >=
+          (bedTop + 0.03) >=
         lowest
       )
         return
@@ -376,24 +380,31 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         ry = dx * e[4] + dz * e[6],
         rz = dx * e[8] + dz * e[10],
         origin = dx * (e[12] - x) + dz * (e[14] - z)
+      const sx = dz * e[0] - dx * e[2],
+        sy = dz * e[4] - dx * e[6],
+        sz = dz * e[8] - dx * e[10]
+      const lateral = dz * (e[12] - x) - dx * (e[14] - z)
       const pos = g.attributes.position
       for (let i = 0; i < pos.count; i++) {
         const px = pos.getX(i),
           py = pos.getY(i),
           pz = pos.getZ(i),
           y = h + a * px + b * py + c * pz
-        if (y - bedTop >= lowest) continue
-        let floor = bedTop
-        if (bedTop - bedBottom > 0.0001) {
+        if (y - bedTop - 0.03 >= lowest) continue
+        const across = Math.abs(lateral + sx * px + sy * py + sz * pz)
+        const supported = across <= 1.117
+        let floor = supported ? bedTop : surface
+        if (supported && bedTop - bedBottom > 0.0001) {
           const u = clamp(96 + 32 * (origin + rx * px + ry * py + rz * pz), 0, 191.999)
           const j = Math.floor(u)
           floor = bedHeights[j] + (bedHeights[j + 1] - bedHeights[j]) * (u - j)
         }
+        if (supported && across > 0.94) floor += 0.028
         lowest = Math.min(lowest, y - floor)
       }
     })
-    root.position.y += 0.002 - lowest
-    if (fault >= 2.15) restHeight = root.position.y - base
+    root.position.y += 0.002 - lowest + fall.bounce
+    if (fault >= crashTiming.rest) restHeight = root.position.y - base
   }
   function setState(next) {
     state = next
@@ -437,7 +448,11 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       scale = 512 / 46,
       seen = new Set()
     for (const route of course.tracks)
-      for (let d = 0; d < (state.level.demo ? route.edges.home[1] : route.length); d += 0.46) {
+      for (
+        let d = -course.apron;
+        d < (state.level.demo ? route.edges.home[1] : route.length);
+        d += 0.46
+      ) {
         const [x, z, dx, dz] = route.point(d),
           y = route.heightAt(d)
         for (const side of [-1, 1]) bounds.push(V(x - side * 1.13 * dz, y, z + side * 1.13 * dx))
@@ -681,21 +696,36 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       ((phase === 'run' ? smooth(0.66, 1, departure) : id && !getting ? 1 : 0) - walk) * ease(dt, 10)
     const carved = !wrong && id === 'board' ? boardRide(distance, stop.center, stop.half, p) : null
     const side = flight?.side ?? (carved?.wet ?? 0) * 0.07 * Math.sin(p * 6.28)
+    if (phase === 'failed' && !fault) {
+      const visibleSide = Math.sin(angle) * dz - Math.cos(angle) * dx
+      fallPath = course.rollSite(distance, track, visibleSide > 0 ? 1 : -1)
+    }
     fault = phase === 'failed' ? fault + dt : 0
     celebration = phase === 'won' ? celebration + dt : 0
     const fall = phase === 'failed' ? shutdownFall(fault) : null
+    if (fall) {
+      const roll = smooth(1.61, 2.67, fault)
+      fall.sign = fallPath.sign
+      fall.steer = roll * fallPath.steer
+      fall.skid += roll * fallPath.shift
+      fall.side += roll * (fallPath.range - 2.75)
+    }
     const skid = fall?.skid ?? 0
+    const lateral = fall ? fall.sign * fall.side : -side
     robot.root.position.set(
-      x - dz * side + dx * skid,
+      x + dz * lateral + dx * skid,
       base + motion.lift + (carved?.heave ?? 0),
-      z + dx * side + dz * skid,
+      z - dx * lateral + dz * skid,
     )
     robot.root.rotation.order = 'YXZ'
     robot.root.rotation.y = yaw + (gag?.spin ?? 0)
-    robot.root.rotation.z = fall?.roll ?? flight?.bank ?? carved?.roll ?? 0
+    robot.root.rotation.z = flight?.bank ?? carved?.roll ?? 0
     const slope = (track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12
-    if (fall) robot.root.rotation.x = fall.angle - Math.atan(slope)
-    else robot.root.rotation.x += (-Math.atan(slope) - robot.root.rotation.x) * ease(dt, 10)
+    if (fall) {
+      robot.root.rotation.y += fall.steer
+      robot.root.rotation.x = fall.angle - Math.atan(slope) * (1 - fall.drop)
+      robot.root.rotateY(fall.sign * fall.spin)
+    } else robot.root.rotation.x += (-Math.atan(slope) - robot.root.rotation.x) * ease(dt, 10)
     const onRamp =
       (id === 'signal' && !wrong) ||
       (phase === 'run' && distance > track.rise[0] - 0.7 && distance < track.rise[1] + 0.7)
@@ -710,7 +740,9 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       turn,
       departure: pivot ? departure : 1,
       glance: junctionGaze,
-      crouch: motion.crouch + (fall ? 0.8 * fall.buckle - 0.36 * fall.settled : 0),
+      crouch:
+        motion.crouch +
+        (fall ? 0.8 * fall.buckle - 0.5 * fall.brace - 0.63 * fall.tuck - 0.69 * fall.settled : 0),
       fall,
       w: motion.w,
       discardTime,
@@ -727,7 +759,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         : null,
       celebration: smooth(0, 0.46, celebration),
     })
-    if (fall) seatOnDeck(distance, base, x, z, dx, dz)
+    if (fall) seatOnDeck(distance, base, x, z, dx, dz, fall)
     if (gag) {
       robot.body.rotation.x += gag.lean
       robot.body.rotation.z += 0.21 * gag.wobble + gag.shake
@@ -822,20 +854,31 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     footprint.visible = !['board', 'foam', 'jet'].includes(id)
     footprint.position.set(x, base + 0.012, z)
     if (fall) {
-      const back = 0.58 * Math.sin(-fall.angle)
-      footprint.position.x -= dx * back
-      footprint.position.z -= dz * back
+      const back = 1.28 * Math.sin(-fall.angle)
+      footprint.position.set(
+        robot.root.position.x - Math.sin(forward + fall.steer) * back,
+        fall.side > 1.14 ? studioFloorY + 0.014 : base + 0.012,
+        robot.root.position.z - Math.cos(forward + fall.steer) * back,
+      )
     }
-    footprint.scale.z = fall ? 1 + 0.85 * Math.abs(Math.sin(fall.angle)) : 1
-    footprint.rotation.y = forward
-    footprint.material.opacity = 0.37 / (1 + 1.9 * motion.lift)
-    if (footprint.visible && (footprint.userData.track !== track || footprint.userData.d !== distance)) {
+    footprint.scale.z = fall ? 1 + 1.93 * Math.abs(Math.sin(fall.angle)) : 1
+    footprint.rotation.y = forward + (fall?.steer ?? 0)
+    footprint.material.opacity = fall
+      ? (0.31 - 0.9 * fall.bounce) * (1 - smooth(0.48, 1.14, fall.side) + fall.drop)
+      : 0.37 / (1 + 1.9 * motion.lift)
+    if (
+      footprint.visible &&
+      (footprint.userData.track !== track ||
+        footprint.userData.d !== distance ||
+        !!fall !== footprint.userData.flat)
+    ) {
       const vertices = footprint.geometry.attributes.position
       for (let i = 0; i < vertices.count; i += 3) {
-        const y = track.walkHeight(distance + vertices.getZ(i)) - base
+        const y = fall ? 0 : track.walkHeight(distance + vertices.getZ(i)) - base
         for (let j = i; j < i + 3; j++) vertices.setY(j, y)
       }
       vertices.needsUpdate = true
+      footprint.userData.flat = !!fall
       footprint.userData.d = distance
       footprint.userData.track = track
     }
@@ -866,6 +909,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       bagMount: state.active ? packs[state.active.bag] : null,
       pixels: (ratio * height) / frustum,
       dropSite: course.dropSite,
+      fall,
     })
     course.update(time, state, p, wake)
     if (!input.active() && distance > lastD) angle += (distance - lastD) * 0.009
@@ -918,18 +962,29 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     }
     if (state.level.demo) {
       const jet = state.level.stock[0] === 'jet'
-      worldX = 0
+      const apronShift = -course.apron * 0.46
+      worldX = apronShift * right.x
       const rain = state.level.stops[0].kind === 'umbrella'
-      worldY = (rain ? 2.756 : jet ? 1.53 : 1.685) * up.y
+      worldY = (rain ? 2.756 : jet ? 1.53 : 1.685) * up.y + apronShift * up.x
       // Keep the closer presentation centred even after rotating a long diorama.
-      const projectedDepth = 3.6 * Math.abs(Math.sin(angle)) + 1.14 * Math.abs(Math.cos(angle))
+      const projectedDepth =
+        (3.6 - apronShift) * Math.abs(Math.sin(angle)) + 1.14 * Math.abs(Math.cos(angle))
       span = Math.max(
         rain ? 7.633 : jet ? 6.32 : 5.78,
-        8.74 / aspect,
+        (8.74 + course.apron) / aspect,
         2.14 * (projectedDepth * Math.sin(elevation) + 1.51 * Math.cos(elevation)),
       )
+      // Keep the ground clear of the persistent pair selectors during the toss.
+      const landing = smooth(0.08, 0.81, discardTime)
+      worldY -= landing * (rain ? 0.92 : 0.58)
+      span += landing * 0.4
+      if (fall) {
+        const focus = smooth(0.19, 1.31, fault)
+        worldX += (footprint.position.dot(right) - worldX) * focus * 0.72
+        worldY += (footprint.position.dot(up) + 0.55 * up.y - worldY) * focus * 0.74
+      }
       shiftX = 0
-      frameOffset = -0.024 * height
+      frameOffset = (-0.024 + 0.057 * landing) * height
     }
     const desired = span * zoom,
       k = first ? 1 : ease(dt, 8)
@@ -938,6 +993,17 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       .copy(right)
       .multiplyScalar(worldX + offsetX - (frustum * shiftX) / height)
       .addScaledVector(up, worldY + offsetY - (frustum * frameOffset) / height)
+    if (fall && !state.level.demo && zoom >= 0.98) {
+      // Only move the wide view if the roll would leave the playable frame.
+      const inset = frustum * 0.14 + 1.16
+      const limitX = Math.max(0, (frustum * aspect) / 2 - inset)
+      const limitY = Math.max(0, frustum / 2 - inset)
+      const x = footprint.position.dot(right) - look.dot(right)
+      const y = footprint.position.dot(up) - look.dot(up)
+      look
+        .addScaledVector(right, x - clamp(x, -limitX, limitX))
+        .addScaledVector(up, y - clamp(y, -limitY, limitY))
+    }
     target.lerp(look, k)
     camera.position.copy(target).addScaledVector(eye, 45)
     camera.lookAt(target)
