@@ -312,7 +312,7 @@ export function buildStation(fixed, moving, kit, stop, level) {
       plate(f, side * 1.0, 0.22, 0, 0.35, 0.43, 0.53, 0.065, M.white)
     }
     plate(f, 0, 2.81, 0, 2.22, 0.37, 0.46, 0.06, M.white)
-    box(f, 0, 2.78, -0.242, 1.79, 0.065, 0.022, M.gun)
+
     door = group(anim)
     door.name = 'Power shutter'
     plate(door, 0, 1.35, 0, 1.82, 2.56, 0.165, 0.065, M.pearl)
@@ -386,12 +386,18 @@ export function buildStation(fixed, moving, kit, stop, level) {
     socket = group(anim, -0.55, 0.425, -h + 0.25 - 0.146)
     socket.name = 'Relay impact'
     plate(f, 0, -0.144, 0, 2.15, 0.29, 2 * h, 0.065, graphite)
-    box(f, -0.55, 0.02, 0, 0.52, 0.05, 2 * h - 0.13, M.pearl)
-    for (let i = 0; i < 8; i++) {
-      const pivot = group(anim, -0.55, 0.055, -h + 0.25 + i * 0.289)
-      plate(pivot, 0, 0.29, 0, 0.346, 0.57, 0.103, 0.037, i % 3 === 0 ? M.orange : M.white)
-      box(pivot, 0, 0.29, -0.055, 0.268, 0.021, 0.009, M.gun)
-      for (const x of [-0.084, 0.084]) oval(pivot, x, 0.44, -0.061, 0.025, 0.025, 0.01, M.ink)
+    // A quarter-circle of dominoes turns the impulse towards the side lane.
+    for (let i = 0; i < 11; i++) {
+      const u = (Math.max(0, i - 7) * PI) / 6
+      const x = -0.55 + 0.566 * (1 - Math.cos(u)),
+        z = -h + 0.25 + Math.min(7, i) * 0.274 + 0.566 * Math.sin(u)
+      const frame = group(anim, x, 0.036, z)
+      frame.rotation.y = u
+      const pivot = group(frame)
+      cyl(f, x, 0.013, z, 0.16, 0.16, 0.026, M.brass, 14)
+      plate(pivot, 0, 0.265, 0, 0.254, 0.525, 0.096, 0.027, i % 3 === 0 ? M.orange : M.ceramic)
+      box(pivot, 0, 0.265, -0.05, 0.226, 0.018, 0.008, M.gun)
+      for (const b of [-1, 1]) oval(pivot, b * 0.06, 0.392, -0.054, 0.021, 0.021, 0.01, M.ink)
       bake(pivot)
       tiles.push(pivot)
     }
@@ -418,7 +424,7 @@ export function buildStation(fixed, moving, kit, stop, level) {
     for (const [i, tile] of tiles.entries())
       tile.rotation.x =
         0.34 * kick * Math.sin(35 * miss - i * 0.58) +
-        1.17 * T.MathUtils.smoothstep(p, 0.16 + i * 0.045, 0.27 + i * 0.045)
+        (i === 10 ? 1.49 : 1.16) * smooth(0.16 + i * 0.035, 0.246 + i * 0.035, p)
     if (fire) {
       fire(t, p < quenchTime(8) + 0.065 ? 1 + 0.19 * kick : 0, p)
       bed(t, p)
@@ -616,7 +622,7 @@ export function buildCourse(scene, level, patrolAlert) {
       root.traverse((o) => {
         if (o.userData.rigidBatch || o.userData.ownGeometry || o.userData.ownFx) batches.add(o.geometry)
         if (o.isInstancedMesh) o.dispose()
-        if (o.userData.ownFx) o.material.dispose()
+        if (o.userData.ownFx || o.userData.ownMaterial) o.material.dispose()
       })
       for (const g of batches) g.dispose()
     },

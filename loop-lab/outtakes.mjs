@@ -1,3 +1,4 @@
+import { jobKeys } from './fieldwork.mjs'
 // Each row is the tool KIP tries. Columns are the machines it meets.
 // The first character directs the physical gag, the rest is the punch line.
 export const cast = [
@@ -16,6 +17,7 @@ export const cast = [
   'magnet',
   'carrot',
   'umbrella',
+  ...jobKeys,
 ]
 export const beats = {
   Z: 'zap',
@@ -259,7 +261,7 @@ const reels = Object.fromEntries(
   cast.map((tool) => [
     tool,
     Object.fromEntries(
-      scripts[tool]
+      (scripts[tool] ?? '-')
         .split('\n')
         .map((line, i) => [
           cast[i],
@@ -268,5 +270,73 @@ const reels = Object.fromEntries(
     ),
   ]),
 )
+// A tool sets up a gag and the obstacle answers it. Keep these beats
+// separate so the animation follows the tool and the object it touches.
+const setup = [
+  'Liftoff!',
+  'Knock knock!',
+  'Surf’s up!',
+  'Foam delivery!',
+  'Full charge!',
+  'Boots on!',
+  'Tap tap!',
+  'More air!',
+  'Stop right there!',
+  'Ice delivery!',
+  'Snip snip!',
+  'Big gust!',
+  'Magnet on!',
+  'Snack time!',
+  'Umbrella up!',
+  'One extra turn!',
+  'Shower time!',
+  'Click!',
+  'Sweep!',
+  'Round and round!',
+  'Pop!',
+  'Wake up!',
+  'Spotlight!',
+  'Catch!',
+  'All wrapped up!',
+  'Tiny prick!',
+]
+const replies = [
+  'The sparks tickle KIP.',
+  'The bricks win again.',
+  'KIP takes a bath.',
+  'KIP comes out toasted.',
+  'The socket hiccups.',
+  'The wind takes it for a spin.',
+  'All the pins applaud.',
+  'The van honks for help.',
+  'The train whistles goodbye.',
+  'KIP gets a steam bath.',
+  'The ribbon catapults KIP.',
+  'The joker laughs.',
+  'The bolts all rattle.',
+  'The rabbit thumps twice.',
+  'The cloud rains harder.',
+  'The wheel wobbles even more.',
+  'The flower sneezes.',
+  'The padlock laughs and clicks back.',
+  'The leaves dance around KIP.',
+  'The winch spins KIP instead.',
+  'The drain burps.',
+  'The bear snores even louder.',
+  'The bats start a wave.',
+  'The ball bounces off KIP.',
+  'A cold shower for KIP!',
+  'The balloon bounces back.',
+]
+const reactions = 'ZDW HZTD BDH B DDDW BDDBG WDTBWB'.replaceAll(' ', '')
+for (const [i, k] of cast.entries())
+  for (const [j, m] of cast.entries()) {
+    if (i === j) {
+      reels[k][m] = null
+      continue
+    }
+    if (reels[k][m]) continue
+    reels[k][m] = { beat: beats[reactions[j]], caption: setup[i] + ' ' + replies[j] }
+  }
 export const outtake = (tool, machine) => reels[tool][machine]
 export const mishapSeconds = 2.48

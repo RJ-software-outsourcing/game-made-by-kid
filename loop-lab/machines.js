@@ -7,6 +7,7 @@ const blue = mat(0x3372bb, 0.41, 0.28),
   scarlet = mat(0xda1101, 0.19, 0.28, { emissive: 0xff1601, emissiveIntensity: 0.28 })
 const hot = mat(0xff591c, 0.28, 0.25, { emissive: 0xf12a04, emissiveIntensity: 0.64 })
 const clear = mat(0x60dd86, 0.12, 0.23, { emissive: 0x15b846, emissiveIntensity: 0.67 })
+const matIce = mat(0x8be6ff, 0.32, 0.139, { emissive: 0x157edf, emissiveIntensity: 0.18 })
 const mist = mat(0xedf6fa, 0.09, 0.58, { transparent: true, opacity: 0.48, depthWrite: false })
 function spokes(g, x, y, z, r, colour) {
   const wheel = group(g, x, y, z)
@@ -170,7 +171,62 @@ function cog(a, x, y, z, n, m) {
   axle(rotor, r - 0.09, 0, -0.078, 0.046, 0.072, M.white, 'z')
   return bake(rotor)
 }
-export function steamPress(f, a) {
+// The moving hot-to-cold front is in world space, so it crosses every
+// independently animated part without restarting at each material boundary.
+function thermalShell(root) {
+  const frost = { value: 0 },
+    clock = { value: 0 },
+    materials = new Map()
+  root.traverse((o) => {
+    if (!o.isMesh || o.material.transparent) return
+    const base = o.material
+    if (!materials.has(base)) {
+      const m = base.clone()
+      m.metalness = Math.min(0.61, base.metalness)
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.freezeLevel = frost
+        shader.uniforms.furnaceTime = clock
+        shader.vertexShader =
+          'varying vec3 shellP;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\n shellP=(modelMatrix*vec4(position,1.)).xyz;',
+          )
+        shader.fragmentShader =
+          'varying vec3 shellP; uniform float freezeLevel, furnaceTime;\n' +
+          shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            `
+          float grain=sin(dot(shellP,vec3(30.,24.,11.)))*sin(dot(shellP,vec3(-7.,33.,18.)));
+          float h=shellP.y-.56;
+          float blaze=.5+.5*sin(h*2.5-furnaceTime*2.8+grain*.04);
+          float heat=clamp(1.-h*.271+blaze*.273-.17,0.,1.);
+          float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+          float frostOn=smoothstep(-.24,.22,freezeLevel*4.36-.36-h+.111*grain);
+          float shine=dot(outgoingLight,vec3(.28,.56,.16));
+          vec3 red=mix(vec3(.27,.001,.001),vec3(1.53,.154,.002),heat*heat);
+          vec3 heated=red*(.275+1.27*shine+.21*blaze)+outgoingLight*.064+vec3(.26,.025,.002)*edge;
+          float lace=pow(max(.0,grain),6.);
+          vec3 ice=mix(vec3(.024,.37,.75),vec3(.72,1.,1.),clamp(.15+edge*.6+lace*.67+normal.y*.168,0.,1.));
+          outgoingLight=mix(heated,ice*(.37+shine*1.17)+.14*lace+vec3(.04,.12,.22)*edge,frostOn);
+          #include <opaque_fragment>
+        `,
+          )
+      }
+      materials.set(base, m)
+    }
+    o.material = materials.get(base)
+    o.userData.ownMaterial = true
+  })
+  return (t, chill) => {
+    clock.value = t
+    frost.value = chill
+  }
+}
+export function steamPress(_, parent) {
+  const a = group(parent),
+    f = group(a)
+
   const gearA = cog(a, -1.108, 1.972, -0.302, 12, M.gold)
   const gearB = cog(a, -1.108, 2.752, -0.302, 18, M.steel)
   for (const y of [1.972, 2.752]) axle(f, -1.108, y, 0.029, 0.068, 0.741, M.gun, 'z')
@@ -199,7 +255,7 @@ export function steamPress(f, a) {
   axle(window, 0, 0, 0.411, 0.261, 0.016, M.ink, 'z')
   torus(window, 0, 0, 0.413, 0.271, 0.018, M.brass)
   const tongues = [-1, 0, 1].map((s) => {
-    const tongue = group(a, -1.11, -0.01, -0.543)
+    const tongue = group(parent, -1.11, -0.01, -0.543)
     tongue.rotation.y = -2.31
     const flame = group(tongue, s * 0.091, 0.533, 0.44)
     oval(flame, 0, 0.091, 0, 0.082, 0.096, 0.012, hot)
@@ -222,18 +278,21 @@ export function steamPress(f, a) {
   cyl(tank, 0, 0.733, 0, 0.327, 0.327, 1.257, M.brass)
   for (const y of [0.126, 0.372, 0.988, 1.297]) torus(tank, 0, y, 0, 0.326, 0.041, M.ink, 'y')
   oval(tank, 0, 1.343, 0, 0.33, 0.186, 0.33, M.steel)
-  tube(
-    tank,
-    [
-      [0, 1.4, 0],
-      [0, 1.736, 0],
-      [0, 1.948, 0.364],
-      [0, 2.06, 0.905],
-      [0, 3.2, 0.905],
-    ],
-    0.051,
-    M.brass,
-  )
+  // A steam pipe feeds the piston to the left of the flywheel.
+  const pipe = [
+    [-1.382, 0.926, -0.523],
+    [-1.717, 0.96, -0.523],
+    [-1.771, 0.996, -0.523],
+  ]
+  tube(f, pipe, 0.081, M.brass)
+  cyl(f, -1.771, 0.958, -0.523, 0.153, 0.153, 0.383, M.orange)
+  for (const y of [0.774, 1.151]) cyl(f, -1.771, y, -0.523, 0.187, 0.187, 0.058, M.gun)
+  const piston = group(a, -1.771, 1.79, -0.523)
+  cyl(piston, 0, -0.401, 0, 0.064, 0.064, 0.81, M.steel)
+  axle(piston, 0, 0, 0, 0.096, 0.157, M.brass, 'z')
+  const coupling = cyl(a, 0, 0, 0, 0.047, 0.047, 1, M.ceramic, 12)
+  const crankPin = axle(a, 0, 0, -0.478, 0.067, 0.345, M.orange, 'z')
+  const steam = sides.map(() => oval(parent, 0, 0, 0, 0.054, 0.054, 0.054, M.light))
   axle(tank, 0, 1.234, -0.31, 0.247, 0.156, M.gun, 'z')
   axle(tank, 0, 1.234, -0.395, 0.204, 0.021, M.white, 'z')
   const needle = group(a, -1.11, 1.234, -0.96)
@@ -263,6 +322,34 @@ export function steamPress(f, a) {
   bake(spring)
 
   axle(stamp, -1.108, 0.229, -0.402, 0.073, 0.957, M.gun, 'z')
+  bake(f)
+  const thermal = thermalShell(a)
+  const freeze = group(parent, 0, 3.189, 0)
+  const ice = matIce
+  for (let i = 0; i < 15; i++) {
+    const h = 0.102 + 0.215 * (0.5 + 0.5 * Math.cos(i * 16.1))
+    cyl(freeze, (i - 7) * 0.152, -h / 2, 0.034, 0.071, 0.002, h, ice, 6)
+  }
+  bake(freeze)
+  const crystals = group(parent)
+  for (let i = 0; i < 19; i++) {
+    const s = i % 2 ? -1 : 1
+    const u = i * 2.4
+    const h = 0.196 + 0.301 * (0.5 + 0.5 * Math.sin(i * 3.56))
+    const o = cyl(
+      crystals,
+      s * 1.037 + 0.235 * Math.cos(u),
+      0.32 * h,
+      (s < 0 ? -0.62 : 0.385) + 0.267 * Math.sin(u),
+      0.005,
+      0.107,
+      h,
+      ice,
+      5,
+    )
+    o.rotation.z = Math.sin(i) * 0.59
+  }
+  bake(crystals)
   const plume = Array.from({ length: 4 }, () => oval(a, 0, 0, 0, 0.1, 0.1, 0.1, mist))
   return (t, p, kick) => {
     const chill = smooth(0.149, 0.483, p)
@@ -270,7 +357,28 @@ export function steamPress(f, a) {
     last = t
     gearB.rotation.z = hub.rotation.z = driveAngle
     gearA.rotation.z = -driveAngle * 1.5
-    firebox.children[0].material = chill < 0.51 ? scarlet : chill < 0.76 ? M.orange : M.cyan
+    thermal(t, chill)
+    freeze.visible = chill > 0.764
+    freeze.scale.y = smooth(0.764, 0.999, chill)
+    crystals.visible = chill > 0.128
+    crystals.scale.y = smooth(0.128, 0.487, chill)
+    const angle = gearA.rotation.z
+    const ax = -1.108 + 0.222 * Math.cos(angle),
+      ay = 1.972 + 0.222 * Math.sin(angle)
+    const px = -1.771,
+      py = ay - Math.sqrt(0.927 ** 2 - (ax - px) ** 2)
+    // Slider and connecting rod share both pin locations.
+    piston.position.y = py
+    crankPin.position.set(ax, ay, -0.478)
+    const dy = ay - piston.position.y
+    coupling.position.set((ax + px) / 2, (ay + piston.position.y) / 2, -0.548)
+    coupling.rotation.z = -Math.atan2(ax - px, dy)
+    coupling.scale.y = Math.hypot(ax - px, dy)
+    steam.forEach((o, i) => {
+      const u = (t * 1.9 + i * 0.5) % 1
+      o.visible = chill < 0.39
+      o.position.set(-1.431 - 0.34 * Math.min(u * 1.5, 1), 0.96 + 0.298 * u * u, -0.598)
+    })
     const press = 0.5 + 0.5 * Math.sin(driveAngle)
 
     const y = 0.04 + (1 - chill) * 1.19 * press + 2.56 * chill
@@ -282,8 +390,9 @@ export function steamPress(f, a) {
     drive.rotation.z = -Math.atan2(hx, hy - bottom)
     drive.scale.y = Math.hypot(hx, hy - bottom)
     tongues.forEach((flame, i) => {
-      flame.visible = chill < 0.99
-      flame.scale.y = (1 - chill) * ((i === 1 ? 1.22 : 0.79) + 0.124 * Math.sin(13 * t + 7 * i))
+      flame.visible = chill < 0.37
+      flame.scale.y =
+        (1 - smooth(0.075, 0.37, chill)) * ((i === 1 ? 1.22 : 0.79) + 0.124 * Math.sin(13 * t + 7 * i))
       flame.rotation.z = 0.105 * Math.sin(t * 17 + i)
     })
     rodCore.position.y = (y + 0.32 + 3.121) / 2
@@ -291,8 +400,7 @@ export function steamPress(f, a) {
     spring.position.y = y + 0.389
     spring.scale.y = 3.11 - y - 0.389
     needle.rotation.z = (chill - 0.5) * 2.39 + 0.093 * Math.sin(14 * t) + kick * 0.5
-    for (const part of coils.children)
-      part.material = chill > 0.65 ? M.cyan : chill > 0.34 ? M.gold : hot
+
     plume.forEach((o, i) => {
       const u = (t * 1.49 + i * 0.25) % 1
       o.visible = chill < 1
@@ -302,26 +410,20 @@ export function steamPress(f, a) {
   }
 }
 
-// The last domino tips the latch. A ball rolls across the lane into the pins,
-// then settles in the catch tray. Nothing has to lift out of the path.
+// The last tile faces +X on the same centre line as the ball and first pin.
 export function bowling(f, a, h) {
-  const lane = group(f, 0, 0, h - 0.226)
-  plate(lane, 0.433, 0.042, 0, 2.627, 0.098, 0.467, 0.067, M.brass)
-  plate(lane, 1.63, -0.023, 0, 1.18, 0.18, 1.334, 0.07, M.gun)
-  box(lane, 2.185, 0.142, 0, 0.082, 0.321, 1.31, M.brass)
-  for (const s of sides) box(lane, 0.01, 0.104, s * 0.232, 1.58, 0.069, 0.049, M.gun)
-  // The angled kicker converts the last tile's forward motion into a sideways push.
-  const kicker = group(a, -0.822, 0.093, h - 0.468)
-  axle(kicker, 0, 0.144, 0, 0.059, 0.281, M.gun, 'y')
-  plate(kicker, 0.073, 0.176, 0.168, 0.148, 0.217, 0.438, 0.041, M.orange).rotation.y = 0.367
-  bake(kicker)
-  const ball = group(a, -0.434, 0.352, h - 0.226)
+  const z = h - 0.226
+  plate(f, 1.564, 0.019, z, 2.585, 0.094, 0.594, 0.055, M.brass)
+  plate(f, 2.026, -0.072, z, 2.134, 0.251, 1.73, 0.103, M.gun)
+  box(f, 3.037, 0.122, z, 0.09, 0.354, 1.624, M.orange)
+  for (const s of sides) box(f, 2.062, 0.112, z + s * 0.824, 1.961, 0.181, 0.059, M.steel)
+  const ball = group(a, 0.476, 0.327, z)
   oval(ball, 0, 0, 0, 0.26, 0.26, 0.26, M.red)
   for (const z of [-0.093, 0.088]) torus(ball, 0, 0, z, 0.247, 0.015, M.white)
   for (const x of [-0.064, 0.063]) oval(ball, x, 0.049, -0.243, 0.027, 0.026, 0.012, M.gun)
   bake(ball)
-  const pins = [0.181, 0.551, 0.92].map((x, i) => {
-    const pivot = group(a, x, 0.097, h - 0.226)
+  const pins = [1.357, 1.715, 1.715].map((x, i) => {
+    const pivot = group(a, x, 0.068, z + [0, -0.201, 0.201][i])
     oval(pivot, 0, 0.212, 0, 0.149, 0.213, 0.143, M.white)
     cyl(pivot, 0, 0.407, 0, 0.062, 0.092, 0.227, M.white)
     cyl(pivot, 0, 0.465, 0, 0.078, 0.083, 0.06, M.red)
@@ -330,16 +432,18 @@ export function bowling(f, a, h) {
   })
   pins.forEach(bake)
   return (t, p, kick) => {
-    const roll = smooth(0.538, 0.767, p)
-    kicker.rotation.y = 0.471 * pulse(0.508, 0.563, 0.588, 0.694, p)
-    ball.position.x = -0.434 + 1.626 * roll
-    ball.rotation.z = -6.25 * roll + kick * 0.34
+    const tRoll = Math.max(0, Math.min(1, (p - 0.55) / 0.255))
+    const distance = 1.431 * tRoll * (1.39 - 0.39 * tRoll)
+    ball.position.x = 0.476 + distance
+    ball.rotation.z = -distance / 0.26 + kick * 0.34
     pins.forEach((o, i) => {
-      const u = smooth(0.588 + i * 0.039, 0.715 + i * 0.039, p)
-      o.rotation.z = -1.49 * u + 0.13 * kick
-      o.position.x = 0.181 + 0.37 * i + (1.26 - 0.37 * i) * u
-      o.position.z = h - 0.226 + 0.406 * (i - 1) * u
-      o.position.y = 0.097 + 0.32 * Math.sin(PI * u) + 0.111 * u
+      const u = smooth(i ? 0.667 : 0.615, i ? 0.826 : 0.775, p)
+      const side = [0, -1, 1][i]
+      o.rotation.z = -(i ? 1.49 : 1.34) * u + kick * 0.13
+      o.rotation.y = -side * 0.542 * u
+      o.position.x = (i ? 1.715 : 1.357) + (i ? 0.322 : 0.926) * u
+      o.position.z = z + side * (0.201 + 0.124 * u)
+      o.position.y = 0.068 + 0.297 * Math.sin(PI * u) + 0.098 * u
     })
   }
 }

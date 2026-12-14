@@ -18,7 +18,7 @@ import { cast, outtake } from '../outtakes.mjs'
 import { gestures, pumpStroke, castPose, durations, actionAt, approach } from '../motion.mjs'
 import { makeTrack } from '../track.mjs'
 
-test('all 225 bench pairings use the exposed card exactly once, with a distinct caption for each miss', () => {
+test('all 676 bench pairings use the exposed card exactly once, with a distinct caption for each miss', () => {
   assert.deepEqual(cast, Object.keys(gear))
   const captions = new Set()
   for (const machine of cast)
@@ -52,7 +52,7 @@ test('all 225 bench pairings use the exposed card exactly once, with a distinct 
       assert.deepEqual(state.loadout, [[0]])
       assert.deepEqual(state.used, [0])
     }
-  assert.equal(captions.size, 210)
+  assert.equal(captions.size, 650)
 })
 test('one missing card causes shutdown without a phantom attempt', () => {
   const s = prepare()

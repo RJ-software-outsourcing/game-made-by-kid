@@ -1,3 +1,5 @@
+import { byJob } from './fieldwork.mjs'
+const jobHeights = byJob((j) => j[7])
 import { gestures, castPose } from './motion.mjs'
 import { outtake } from './outtakes.mjs'
 import { pratfall } from './stagecraft.js'
@@ -470,6 +472,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         [x, z, dx, dz] = road.point(stop.center),
         y = road.heightAt(stop.center)
       const h = {
+        ...jobHeights,
         pump: 1.31,
         signal: 2.05,
         frost: 3.47,
@@ -477,7 +480,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         fan: 2.21,
         magnet: 1.31,
         carrot: 1.84,
-        umbrella: 4.52,
+        umbrella: 5.15,
         hammer: 1.65,
         cell: 2.9,
         boots: 1.68,
@@ -557,12 +560,24 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       const kind = state.level.stock[0]
       angle =
         {
+          screw: -0.74,
+          key: -0.8,
+          water: -0.62,
+          drain: -0.58,
+          pin: -0.41,
+          crank: -0.786,
+          tape: -0.69,
+          torch: -0.696,
+          clock: -0.63,
+          broom: -0.52,
+          glove: -0.53,
+          magnet: -0.58,
           signal: -0.726,
           pump: -0.897,
           snips: -0.517,
           cell: -0.524,
           fan: -0.593,
-          frost: -0.846,
+          frost: -1.012,
           hammer: -0.33,
           boots: 0.801,
           striker: -0.57,
@@ -884,11 +899,11 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       const jet = state.level.stock[0] === 'jet'
       worldX = 0
       const rain = state.level.stock[0] === 'umbrella'
-      worldY = (rain ? 2.526 : jet ? 1.53 : 1.685) * up.y
+      worldY = (rain ? 2.756 : jet ? 1.53 : 1.685) * up.y
       // Keep the closer presentation centred even after rotating a long diorama.
       const projectedDepth = 3.6 * Math.abs(Math.sin(angle)) + 1.14 * Math.abs(Math.cos(angle))
       span = Math.max(
-        rain ? 7.411 : jet ? 6.32 : 5.78,
+        rain ? 7.633 : jet ? 6.32 : 5.78,
         8.74 / aspect,
         2.14 * (projectedDepth * Math.sin(elevation) + 1.51 * Math.cos(elevation)),
       )

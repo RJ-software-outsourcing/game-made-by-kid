@@ -33,7 +33,7 @@ function joint(parent, name, x = 0, y = 0, z = 0) {
   part.name = name
   return part
 }
-export function carrot(g) {
+export function carrot(g, edible = false) {
   const profile = [
     [0.005, 0],
     [0.027, 0.06],
@@ -44,14 +44,26 @@ export function carrot(g) {
     [0.094, 0.66],
     [0.02, 0.678],
   ]
-  mesh(
-    g,
-    new T.LatheGeometry(
-      profile.map(([x, y]) => new T.Vector2(x, y)),
-      22,
-    ),
-    rootSkin,
-  )
+  // Expose the cut faces one at a time. Neither the root nor its leaves
+  // change diameter as the rabbit pulls each mouthful in.
+  const bites = edible ? Array.from({ length: 4 }, () => group(g)) : [g]
+  const cuts = edible ? [0, 2, 3, 4, 7] : [0, 7]
+  bites.forEach((piece, i) => {
+    const segment = profile.slice(cuts[i], cuts[i + 1] + 1)
+    mesh(
+      piece,
+      new T.LatheGeometry(
+        segment.map(([x, y]) => new T.Vector2(x, y)),
+        22,
+      ),
+      rootSkin,
+    )
+    if (i) {
+      const [r, y] = segment[0]
+      cyl(piece, 0, y, 0, r, r * 0.94, 0.006, M.orange, 16)
+      for (const s of sides) oval(piece, s * r * 0.317, y - 0.011, r * 0.17, 0.024, 0.015, 0.021, tip)
+    }
+  })
   for (let i = 0; i < 8; i++) {
     const y = 0.131 + i * 0.062,
       r = Math.min(0.126, 0.004 + y * 0.282)
@@ -60,7 +72,13 @@ export function carrot(g) {
       const theta = i * 2.387 + j * 0.18
       pts.push([Math.cos(theta) * r, y + 0.006 * Math.sin(j), Math.sin(theta) * r])
     }
-    tube(g, pts, 0.005, tip, 8)
+    tube(
+      bites.find((_, n) => profile[cuts[n + 1]][1] >= y),
+      pts,
+      0.005,
+      tip,
+      8,
+    )
   }
   for (let i = -2; i <= 2; i++) {
     const stem = group(g, 0, 0.65, 0)
@@ -78,6 +96,13 @@ export function carrot(g) {
           0.014,
           j === 1 ? leaf : leafTip,
         ).rotation.z = -s * 0.61
+  }
+  if (edible) {
+    for (let i = 0; i < bites.length; i++) {
+      bake(bites[i])
+      bites[i].name = 'bite' + i
+    }
+    return g
   }
   return bake(g)
 }

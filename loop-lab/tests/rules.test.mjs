@@ -86,13 +86,13 @@ function solve(l) {
   assert.ok(search(ids), l.name)
   return bags
 }
-test('five levels of six distinct trials, preserving the original five save keys', () => {
-  assert.equal(itinerary.length, 30)
-  assert.equal(new Set(levels.map((l) => l.name)).size, 30)
+test('five levels of nine distinct trials, preserving the original five save keys', () => {
+  assert.equal(itinerary.length, 45)
+  assert.equal(new Set(levels.map((l) => l.name)).size, 45)
   itinerary.forEach((index, i) => {
-    assert.equal(levels[index].difficulty, Math.floor(i / 6) + 1)
-    assert.equal(levels[index].trial, (i % 6) + 1)
-    if (i % 6 === 0) assert.equal(index, i / 6)
+    assert.equal(levels[index].difficulty, Math.floor(i / 9) + 1)
+    assert.equal(levels[index].trial, (i % 9) + 1)
+    if (i % 9 === 0) assert.equal(index, i / 9)
   })
 })
 function loaded(i) {

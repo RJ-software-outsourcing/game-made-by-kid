@@ -113,7 +113,12 @@ export function atlas(body, state, complete, routeCount, select, tone, openTools
     Array.from(tabs.children).forEach((b, i) => b.setAttribute('aria-pressed', String(d === i + 1)))
     const courses = itinerary.filter((i) => levels[i].difficulty === d)
     caption.textContent =
-      topics[d - 1] + '  ·  ' + courses.filter((i) => complete.has(i)).length + ' of 6 cleared'
+      topics[d - 1] +
+      '  ·  ' +
+      courses.filter((i) => complete.has(i)).length +
+      ' of ' +
+      courses.length +
+      ' cleared'
     grid.replaceChildren()
     for (const i of courses) {
       const l = levels[i],

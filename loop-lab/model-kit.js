@@ -162,7 +162,9 @@ export function plate(p, x, y, z, w, h, d, r, m, b = Math.min(0.035, h * 0.16)) 
 }
 export function tube(p, points, r, m, n = 24) {
   const c = new T.CatmullRomCurve3(points.map((a) => V(...a)))
-  return mesh(p, new T.TubeGeometry(c, n, r, 7, false), m)
+  const piece = mesh(p, new T.TubeGeometry(c, n, r, 7, false), m)
+  piece.userData.ownGeometry = true
+  return piece
 }
 export function rod(p, a, b, r, m, r2 = r) {
   const start = V(...a),

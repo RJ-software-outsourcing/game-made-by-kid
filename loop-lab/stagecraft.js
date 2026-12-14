@@ -1,3 +1,4 @@
+import { hits } from './fieldwork.mjs'
 import { T, M, V, PI, group, oval, cyl, box, torus, bake } from './model-kit.js'
 import { pulse, smooth } from './motion.mjs'
 import { outtake } from './outtakes.mjs'
@@ -5,6 +6,7 @@ import { outtake } from './outtakes.mjs'
 // Each device supplies its own point of contact, material and debris. Rebounds
 // retain the station's colour even when two tools provoke the same pratfall.
 const impact = {
+  ...hits,
   jet: [0, -0.21, 0, 0x47ceff, 'arc'],
   hammer: [0, 1, -0.3, 0xdbc4a1, 'smoke'],
   board: [0, 0.05, -0.5, 0x34cbe4, 'spray'],
@@ -74,6 +76,26 @@ export function stagecraft(scene, robot, pool, burst) {
         s * 0.814
     }
   bake(bolts)
+  const frostJet = group(fx)
+  for (let i = 0; i < 2; i++) {
+    const m = new T.MeshBasicMaterial({
+      color: i ? 0xf0ffff : 0x53c7ff,
+      transparent: true,
+      opacity: i ? 0.54 : 0.32,
+      depthWrite: false,
+      side: T.DoubleSide,
+    })
+    const plume = new T.Mesh(new T.CylinderGeometry(i ? 0.144 : 0.244, 0.036, 1, 13, 1, true), m)
+    plume.rotation.x = PI / 2
+    plume.position.z = 0.5
+    frostJet.add(plume)
+  }
+  const flakes = Array.from({ length: 19 }, (_, i) => {
+    const g = group(fx)
+    for (let j = 0; j < 3; j++)
+      box(g, 0, 0, 0, 0.132, 0.019, 0.014, i % 2 ? M.light : M.cyan).rotation.z = (PI * j) / 3
+    return bake(g)
+  })
   const waves = Array.from({ length: 4 }, (_, i) => {
     const ring = torus(
       fx,
@@ -114,11 +136,35 @@ export function stagecraft(scene, robot, pool, burst) {
     robot.head.getWorldPosition(top)
     if (tool)
       tool.localToWorld(
-        source.set(0, id === 'hammer' ? 0.88 : id === 'board' ? 0.18 : id === 'cell' ? 0.69 : 0.76, 0),
+        id === 'frost'
+          ? source.set(0, 0.36, 0.69)
+          : source.set(
+              0,
+              id === 'hammer' ? 0.88 : id === 'board' ? 0.18 : id === 'cell' ? 0.69 : 0.76,
+              0,
+            ),
       )
     else robot.root.localToWorld(source.set(0, 0.25, 0.16))
+    if (id === 'frost' && !wrong && p > 0.113 && p < 0.491) {
+      const strength = pulse(0.113, 0.172, 0.44, 0.491, p)
+      const d = dir.subVectors(target, source)
+      frostJet.visible = true
+      frostJet.position.copy(source)
+      frostJet.scale.set(strength, strength, d.length())
+      frostJet.quaternion.setFromUnitVectors(forward, d.normalize())
+      flakes.forEach((o, i) => {
+        const v = (i * 0.618 + time * 2.5) % 1
+        o.visible = true
+        o.position.lerpVectors(source, target, v)
+        o.position.y += v * 0.552 * Math.sin(i * 7)
+        o.position.x += v * 0.423 * Math.sin(11 * i + time)
+        o.position.z += v * 0.393 * Math.cos(11 * i + time)
+        o.rotation.set(time + i, time * 4, i + time * 6)
+        o.scale.setScalar(strength * Math.sin(v * PI))
+      })
+    }
     const outgoing = ['magnet', 'fan', 'frost'].includes(id)
-    if (outgoing && p > 0.107 && p < 0.48) {
+    if (outgoing && p > 0.107 && p < (id === 'magnet' ? 0.326 : 0.48)) {
       if (['fan', 'magnet'].includes(id)) {
         waves.forEach((ring, i) => {
           const u = ((p - 0.104) * 5 + i * 0.25) % 1

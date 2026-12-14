@@ -1,3 +1,4 @@
+import { byJob, jobGear } from './fieldwork.mjs'
 import { buildTrials } from './trials.mjs'
 // Every physical copy has its own inventory index. A large tool is still one stack entry.
 export const gear = {
@@ -53,7 +54,7 @@ export const gear = {
     span: 1.9,
   },
   frost: {
-    name: 'Frost coil',
+    name: 'Freeze sprayer',
     size: 2,
     obstacle: 'Steam press',
     action: 'Cooling the boiler',
@@ -77,7 +78,7 @@ export const gear = {
     name: 'Flux magnet',
     size: 2,
     obstacle: 'Scrap pile',
-    action: 'Sorting the scrap',
+    action: 'Flinging the scrap',
     span: 1.32,
   },
   carrot: {
@@ -94,6 +95,7 @@ export const gear = {
     action: 'Sheltering from the rain',
     span: 1.5,
   },
+  ...jobGear,
 }
 const S = (edge, kind, t = 0.5) => ({ edge, kind, t })
 const originals = [
@@ -203,13 +205,13 @@ export const itinerary = levels
   .map((_, i) => i)
   .sort((a, b) => levels[a].difficulty - levels[b].difficulty || levels[a].trial - levels[b].trial)
 export const clues = {
+  ...byJob((j) => j[4]),
   pump: 'The van leans to one side. Look for the squashed tyre and its little air valve.',
   signal: 'The train circles the bridge. Signal the driver to stop before stepping on the rails.',
   frost: 'The glowing boiler drives the gears. Take away the heat to stop the press.',
   snips: 'One strip of satin stretches across the track. A single cut will free both ends.',
   fan: 'Each card rests on another. A puff of air will send the whole house tumbling.',
-  magnet:
-    'The rusty cubes are all iron. Pull them up without touching them and sort them into the bins.',
+  magnet: 'The rusty cubes are all iron. Lift them together and swing them off the path.',
   carrot: 'A hungry rabbit is sniffing the path. Offer a crunchy snack at the side.',
   umbrella: 'Keep water out of KIP’s circuits. Unfold a roof that moves with KIP.',
   jet: 'Blue current crackles across the bottom of the trench. Keep clear of the live rails and reach the far bank.',

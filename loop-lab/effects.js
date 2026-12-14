@@ -1,3 +1,4 @@
+import { jobs } from './fieldwork.mjs'
 import { animateProp } from './props.js'
 import { stagecraft } from './stagecraft.js'
 import { gear } from './rules.mjs'
@@ -406,31 +407,41 @@ export function effects(scene, robot) {
       const tool = held[id],
         cast = castPose(id, p)
       robot.root.getWorldQuaternion(rot)
-      const yaw = {
-        carrot: -0.423,
-        frost: -0.51,
-        fan: 0.178 + 0.227 * Math.cos(18 * p),
-        signal: -2.176,
-      }[id]
+      const yaw =
+        cast.yaw ??
+        {
+          carrot: -0.423,
+          frost: -0.51,
+          fan: 0.178 + 0.227 * Math.cos(18 * p),
+          signal: -2.176,
+        }[id]
       if (yaw) rot.multiply(pitchRotation.setFromAxisAngle(yawAxis, cast.aim * yaw))
       const target = rot.multiply(pitchRotation.setFromAxisAngle(pitchAxis, cast.pitch))
+      if (cast.roll) target.multiply(pitchRotation.setFromAxisAngle(yawAxis, cast.roll))
       if (id === 'snips') target.multiply(pitchRotation.setFromAxisAngle(yawAxis, PI / 2))
       tool.quaternion.copy(palm.getWorldQuaternion(basis).invert().multiply(target))
       animateProp(tool, id, p, wrong)
       const size =
         {
+          frost: 0.966,
           signal: 0.942,
           fan: 0.94,
           carrot: 0.88,
           pump: 0.66 + 0.34 * cast.aim,
           umbrella: 1,
           snips: 0.922,
-        }[id] ?? 0.72
+        }[id] ?? (jobs[id] ? 1 : 0.72)
       tool.scale.setScalar(size)
       const offset = gripHeight[id] + (id === 'pump' ? tool.getObjectByName('plunger').position.y : 0)
       tool.position
         .set(0, -0.49, 0.09)
         .addScaledVector(end.set(0, offset, 0).applyQuaternion(tool.quaternion), -size)
+      if (jobs[id] && !wrong) {
+        robot.root.localToWorld(end.set(cast.x, cast.y, cast.z))
+        const grip = palm.worldToLocal(end)
+        grip.addScaledVector(anchor.set(0, offset, 0).applyQuaternion(tool.quaternion), -size)
+        tool.position.lerp(grip, cast.aim)
+      }
       if (id === 'pump') {
         robot.root.localToWorld(end.set(-0.391, 0.003, 0.434))
         tool.position.lerp(palm.worldToLocal(end), pulse(0.054, 0.136, 0.489, 0.595, p))

@@ -152,7 +152,12 @@ function sync() {
   $('tools').disabled = active || graphicsPaused
   $('number').textContent = level.bench
     ? 'TEST BENCH'
-    : 'LEVEL ' + level.difficulty + ' · ' + String(level.trial).padStart(2, '0') + ' / 06'
+    : 'LEVEL ' +
+      level.difficulty +
+      ' · ' +
+      String(level.trial).padStart(2, '0') +
+      ' / ' +
+      String(levels.filter((l) => l.difficulty === level.difficulty).length).padStart(2, '0')
   $('title').textContent = level.name
   $('choose').disabled = active || graphicsPaused
   $('run').disabled = !ready || graphicsPaused || (planning && !state.stacks.some((s) => s.length))
@@ -540,8 +545,8 @@ function tick(dt) {
       tone(810, 0.19, 0.12, 840)
     }
     if (stop.kind === 'striker')
-      for (let j = 0; j < 8; j++) {
-        const at = 0.16 + j * 0.045
+      for (let j = 0; j < 11; j++) {
+        const at = 0.16 + j * 0.035
         if (prev < at && p >= at) tone(245 + j * 45, 0.045, 0, 200 + j * 40, 'triangle')
       }
     if (p === 1) discard(kind)

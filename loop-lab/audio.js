@@ -1,3 +1,4 @@
+import { byJob } from './fieldwork.mjs'
 // KIP speaks in short, pitched syllables. Each tuple is a three-point
 // pitch contour in Hz with a duration in seconds. No downloaded samples.
 const calls = {
@@ -31,6 +32,21 @@ const calls = {
 }
 // Start, end, length, noise filter, accent time. Tuned separately for each material.
 const cues = {
+  ...byJob((j, k) =>
+    ({
+      screw: [299, 160, 0.19, 1714],
+      water: [805, 467, 0.68, 2853],
+      key: [1250, 903, 0.105, 1437],
+      broom: [174, 102, 0.31, 2360],
+      crank: [361, 177, 0.221, 550],
+      drain: [126, 524, 0.214, 837],
+      clock: [1753, 1669, 0.189, 0],
+      torch: [328, 1733, 0.154, 0],
+      glove: [234, 89, 0.117, 424],
+      tape: [753, 544, 0.165, 4104],
+      pin: [471, 71, 0.109, 514],
+    })[k].concat(k === 'pin' ? 0.274 : 0.187),
+  ),
   jet: [95, 311, 0.72, 368, 0.12],
   hammer: [138, 55, 0.147, 1750, 0.33],
   board: [712, 388, 0.21, 2424, 0.26],
@@ -130,10 +146,35 @@ export function soundscape() {
   }
   function machineSound(kind, prev, p) {
     const crossed = (beat) => prev < beat && p >= beat
+    if (kind === 'clock')
+      for (let j = 0; j < 6; j++)
+        if (crossed(0.138 + j * 0.034)) {
+          tone(1483 + (j % 2) * 366, 0.217, 0, 1465, 'sine', 0.057)
+          tone(2304, 0.069, 0.021, 1948, 'triangle', 0.048)
+        }
+    if (['key', 'screw', 'crank', 'tape'].includes(kind))
+      for (let j = 0; j < 7; j++)
+        if (crossed(0.192 + j * 0.039)) {
+          play(0, 0.072, 0, 0, '', 0.086, 0, kind === 'tape' ? 3673 : 1183)
+          tone(458 + j * 53, 0.064, 0.016, 197, 'triangle', 0.047)
+        }
+    if (kind === 'broom' || kind === 'water' || kind === 'drain') {
+      for (let i = 0; i < 6; i++)
+        if (crossed(0.16 + i * 0.049)) {
+          play(0, 0.25, 0, 0, '', 0.109, 0, kind === 'broom' ? 1864 : 912)
+          if (kind !== 'broom') tone(539 - 53 * i, 0.101, 0.051, 705, 'sine', 0.047)
+        }
+    }
+    if (kind === 'glove' && crossed(0.278)) play(0, 0.11, 0, 0, '', 0.358, 0, 486)
+    if (kind === 'magnet')
+      for (let i = 0; i < 6; i++)
+        if (crossed(0.599 + i * 0.016)) tone(427 + i * 115, 0.162, 0, 292, 'triangle', 0.045)
+    if (kind === 'torch' && crossed(0.23))
+      for (let i = 0; i < 4; i++) play(1660, 0.14, i * 0.083, 1132, 'sine', 0.04, 2354)
     if (kind === 'striker') {
-      if (crossed(0.537)) play(0, 0.64, 0, 0, '', 0.17, 0, 362)
+      if (crossed(0.55)) play(0, 0.64, 0, 0, '', 0.17, 0, 362)
       for (let i = 0; i < 3; i++)
-        if (crossed(0.588 + i * 0.039)) {
+        if (crossed(i ? 0.661 + i * 0.006 : 0.615)) {
           tone(830 - i * 101, 0.128, 0, 291, 'triangle', 0.082)
           play(0, 0.106, 0.009, 0, '', 0.167, 0, 1765)
         }

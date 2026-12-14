@@ -1,13 +1,13 @@
+import { stations } from './jobs.js'
 import { crossing, steamPress } from './machines.js'
 import { flatTyre, cardHouse, ribbon, rain, bunny } from './encounters.js'
 import { PI, M, mat, group, box, cyl, torus, axle, plate, tube, bake } from './model-kit.js'
-import { smooth, pulse } from './motion.mjs'
-const azure = mat(0x3874c3, 0.4, 0.24),
-  ice = mat(0x90dcfd, 0.23, 0.14, { emissive: 0x065c97, emissiveIntensity: 0.4 })
+import { smooth, pulse, castPose, clamp } from './motion.mjs'
+const azure = mat(0x3874c3, 0.4, 0.24)
 const sides = [-1, 1]
 export function invention(g, k) {
-  if (k !== 'magnet' && k !== 'frost') return
-  const accent = k === 'magnet' ? M.red : azure
+  if (k !== 'magnet') return
+  const accent = M.red
   cyl(g, 0, 0.195, 0, 0.069, 0.08, 0.36, M.rubber, 16)
   for (let i = 0; i < 4; i++)
     torus(g, 0, 0.065 + i * 0.068, 0, 0.074, 0.011, i === 0 ? accent : M.gun, 'y')
@@ -34,14 +34,6 @@ export function invention(g, k) {
       if (s > 0) box(g, s * w, 0.724, 0.091, 0.02, 0.093, 0.01, M.white)
     }
   }
-  if (k === 'frost') {
-    cyl(g, 0, 0.63, 0, 0.166, 0.17, 0.49, azure)
-    for (let i = 0; i < 5; i++)
-      torus(g, 0, 0.456 + i * 0.078, 0, 0.17, 0.032, i % 2 ? M.steel : M.cyan, 'y')
-    cyl(g, 0, 0.832, 0, 0.096, 0.207, 0.123, M.ceramic)
-    cyl(g, 0, 0.923, 0, 0.107, 0.098, 0.082, M.gun)
-    torus(g, 0, 0.963, 0, 0.09, 0.019, ice, 'y')
-  }
 }
 
 function rail(f, h) {
@@ -58,35 +50,74 @@ function rail(f, h) {
   }
 }
 function scrap(f, a) {
-  for (const s of sides) {
-    plate(f, 1.21 * s, 0.103, 0, 0.56, 0.402, 1.41, 0.073, M.rubber)
-    plate(f, 1.21 * s, 0.247, 0, 0.579, 0.117, 1.433, 0.071, M.orange)
-  }
-  const chunks = Array.from({ length: 12 }, (_, i) => {
+  const pieces = Array.from({ length: 12 }, (_, i) => {
     const g = group(a)
-    plate(g, 0, 0, 0, 0.409, 0.382, 0.389, 0.045, i % 3 ? M.gun : M.brass)
-    axle(g, 0, 0, -0.2, 0.123, 0.036, M.steel, 'z', 6)
-    axle(g, 0, 0, -0.22, 0.064, 0.048, M.ink, 'z', 6)
+    const m = i % 3 === 0 ? M.brass : i % 2 ? M.gun : M.steel
+    if (i % 3 === 1) {
+      torus(g, 0, 0, 0, 0.127, 0.045, m)
+      for (let j = 0; j < 9; j++)
+        box(
+          g,
+          0.156 * Math.cos(0.698 * j),
+          0.156 * Math.sin(0.698 * j),
+          0,
+          0.083,
+          0.056,
+          0.072,
+          m,
+        ).rotation.z = 0.698 * j
+    } else if (i % 3 === 2) {
+      axle(g, 0, 0, 0, 0.074, 0.298, m, 'x', 8)
+      axle(g, -0.106, 0, 0, 0.141, 0.106, M.steel, 'x', 6)
+      for (let j = 0; j < 4; j++) torus(g, 0.045 * j, 0, 0, 0.079, 0.009, M.gun, 'x')
+    } else {
+      plate(g, 0, 0, 0, 0.312, 0.287, 0.271, 0.033, m)
+      axle(g, 0, 0, -0.141, 0.105, 0.038, M.steel, 'z', 6)
+    }
     return bake(g)
   })
-  return (t, p, kick) =>
-    chunks.forEach((g, i) => {
-      const u = smooth(0.14 + 0.015 * i, 0.427 + 0.015 * i, p),
-        s = i % 2 ? 1 : -1,
-        lift = Math.sin(PI * u)
-      g.position.set(
-        s * ((0.223 + 0.427 * (i % 4 > 1)) * (1 - u) + 1.208 * u),
-        kick * (0.195 + 0.119 * Math.sin(31 * t + i)) +
-          0.196 +
-          0.395 * Math.floor(i / 4) * (1 - u) +
-          (0.32 + 0.391 * (i % 4 > 1)) * u +
-          1.14 * lift,
-        Math.floor(i / 4) * 0.457 * u - 0.46 * u - 0.39 * lift,
+  return (t, p, kick) => {
+    const cast = castPose('magnet', Math.min(0.413, p))
+    const r = 0.58 * Math.sin(cast.pitch)
+    const x = cast.x + r * Math.sin(cast.yaw),
+      y = cast.y + 0.58 * Math.cos(cast.pitch),
+      z = -1.728 + cast.z + r * Math.cos(cast.yaw)
+    pieces.forEach((o, i) => {
+      const n = i % 4,
+        j = i >> 2
+      const u = smooth(0.106 + 0.006 * i, 0.274 + 0.006 * i, p)
+      const fly = clamp((p - 0.413) / (0.219 + 0.031 * Math.cos(i * 5)))
+      const loose = clamp((p - 0.413) / (0.219 + 0.031 * Math.cos(i * 5)) - 1)
+      const lift = 0.46 * Math.sin(u * PI)
+      const bounce = 0.159 * Math.abs(Math.sin(PI * 2 * loose)) * (1 - loose)
+      const startX = (n - 1.5) * 0.381,
+        startY = 0.158 + j * 0.312
+      const dx = -1.72 - 0.622 * ((i * 1.67) % 1) - 0.234 * j
+      const dz = -0.914 + 1.99 * ((i * 0.61) % 1)
+      const gy = [-0.406, -0.429, -0.428][i % 3]
+      o.position.set(
+        (startX * (1 - u) + (x + 0.172 * Math.sin(i * 2.41)) * u) * (1 - fly) + dx * fly - 0.143 * loose,
+        (startY * (1 - u) + (y - 0.126 + j * 0.136) * u) * (1 - fly) +
+          lift +
+          fly * gy +
+          3.2 * fly * (1 - fly) +
+          bounce +
+          kick * 0.169,
+        (0.177 - j * 0.083) * (1 - u) +
+          (z + 0.205 * Math.cos(i * 2.4)) * u * (1 - fly) +
+          dz * fly +
+          0.106 * Math.sin(i) * loose,
       )
-      g.rotation.set(PI * 2 * u, s * 0.35 * lift, s * lift)
+      o.rotation.set(
+        u * PI * 0.57 + fly * PI * (2 + j) + loose * 0.29,
+        0.21 * i + fly * (3 + n),
+        0.079 * Math.cos(i) + fly * PI * 2 + u * 0.614 + bounce * 1.88,
+      )
     })
+  }
 }
 const machines = {
+  ...stations,
   pump: flatTyre,
   signal: crossing,
   frost: steamPress,
@@ -98,7 +129,7 @@ const machines = {
 }
 export function buildInvention(k, f, a, h) {
   if (!machines[k]) return
-  if (k !== 'signal') rail(f, h)
+  if (k !== 'signal' && k !== 'crank') rail(f, h)
   const animate = machines[k](f, a, h)
   return (t, p, wake, miss) => animate(t, p, pulse(0.249, 0.337, 0.38, 0.613, miss))
 }

@@ -469,7 +469,7 @@ export function chargeDisplay(parent, door) {
         x ? conduit : gauge,
         x,
         x ? 1.4 : 2.81,
-        face * (x ? 0.225 : 0.252),
+        face * (x ? 0.228 : 0.266),
       )
       panel.rotation.y = face < 0 ? PI : 0
       panel.castShadow = panel.receiveShadow = false

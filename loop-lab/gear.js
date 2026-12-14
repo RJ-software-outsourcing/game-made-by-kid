@@ -1,9 +1,10 @@
+import { handTool } from './handtools.js'
 import { makeProp } from './props.js'
 import { invention } from './inventions.js'
 import { PI, M, group, box, oval, cyl, axle, torus, plate, tube, rod, print, bake } from './model-kit.js'
 export function buildGear(kind, looseHose = false) {
   const g = group()
-  if (makeProp(g, kind)) return g
+  if (handTool(g, kind) || makeProp(g, kind)) return g
   if (kind === 'hammer') {
     cyl(g, 0, 0.46, 0, 0.049, 0.061, 0.72, M.brass, 16)
     cyl(g, 0, 0.19, 0, 0.072, 0.081, 0.32, M.rubber, 18)

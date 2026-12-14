@@ -108,6 +108,8 @@ export function ribbon(f, a) {
     cyl(f, x, 0.6, -0.331, 0.056, 0.089, 1.093, M.steel)
     for (const y of [0.24, 0.921, 1.137]) torus(f, x, y, -0.331, 0.075, 0.021, brass, 'y')
     oval(f, x, 1.253, -0.331, 0.112, 0.145, 0.112, M.gold)
+    box(f, side * 0.914, 1.052, -0.331, 0.201, 0.204, 0.081, brass)
+    box(f, side * 0.833, 1.052, -0.331, 0.052, 0.222, 0.091, M.gun)
     const segments = []
     for (let i = 0; i < 11; i++) {
       const s = group(a)
@@ -119,16 +121,16 @@ export function ribbon(f, a) {
   }
   return (t, p, kick) => {
     for (const { side, segments } of ribbons) {
-      const step = (1.021 + side * 0.314) / segments.length
-      let x = side * 1.021,
+      const step = (0.811 + side * 0.314) / segments.length
+      let x = side * 0.811,
         y = 1.052
       segments.forEach((s, i) => {
         const u = smooth(0.312 + 0.006 * (10 - i), 0.513 + 0.01 * (10 - i), p)
         const theta =
-          u * (PI / 2 + side * 0.22 * Math.sin(6 * u + i * 0.66)) +
+          u * (1.448 + 0.124 * Math.sin(6 * u + i * 0.66)) +
           0.043 * Math.cos(i * 0.32 + t * 2) +
           kick * 0.317 * Math.cos(t * 24 + i * 0.2)
-        const dx = -side * step * Math.cos(theta),
+        const dx = -side * step * Math.cos(y < 0.157 ? 0.19 : theta),
           dy = -step * Math.sin(theta)
         s.position.set(
           x + dx / 2,
@@ -136,7 +138,7 @@ export function ribbon(f, a) {
           -0.331 + 0.069 * u * Math.sin(t * 3 + i * 0.39),
         )
         s.scale.x = step + 0.001
-        s.rotation.z = side * theta
+        s.rotation.z = side * (y < 0.157 ? 0.19 : theta)
         x += dx
         y += dy
       })
@@ -316,22 +318,44 @@ export function bunny(f, a) {
     oval(ear, 0, 0.286, -0.036, 0.059, 0.289, 0.024, pink)
     return bake(ear)
   })
-  const snack = carrot(group(a))
+  const snack = carrot(group(a), true)
+  snack.scale.setScalar(0.88)
+  const bites = [0.689, 0.761, 0.833, 0.905]
+  const chunks = bites.map((_, i) => snack.getObjectByName('bite' + i))
+  const crumbs = Array.from({ length: 7 }, () => oval(a, 0, 0, 0, 0.023, 0.018, 0.021, M.orange))
   return (t, p, kick) => {
     const fly = smooth(0.195, 0.325, p),
       u = smooth(0.34, 0.475, p),
       v = smooth(0.475, 0.615, p),
       hop = Math.sin(PI * u) + Math.sin(PI * v)
     const look = smooth(0.241, 0.361, p) - smooth(0.464, 0.616, p)
-    const bites = [0.689, 0.761, 0.833, 0.905].reduce((n, q) => n + smooth(q, q + 0.045, p), 0)
-    snack.visible = p >= 0.195 && p < 0.97
+    let pull = 0,
+      chew = 0
+    bites.forEach((q, i) => {
+      const d = smooth(q - 0.031, q, p)
+      pull += d * [0.203, 0.164, 0.158, 0.091][i]
+      chew += pulse(q - 0.049, q - 0.009, q, q + 0.032, p)
+      chunks[i].visible = p < q
+    })
+    const elapsed = p - (bites.filter((q) => p >= q).at(-1) ?? -2)
+    crumbs.forEach((o, i) => {
+      const u = Math.min(1, elapsed / 0.063)
+      o.visible = u < 1
+      o.position.set(
+        -1.218 + 0.206 * Math.sin(i * 19) * u,
+        0.164 + 0.153 * Math.sin(PI * u) - 0.09 * u,
+        -0.345 + 0.169 * Math.cos(i * 7) * u,
+      )
+    })
+    snack.visible = p >= 0.195
     snack.position.set(
       -0.529 - 0.693 * fly,
       1.017 * (1 - fly) + 0.173 * fly + 0.47 * Math.sin(PI * fly),
-      -1.289 + 0.961 * fly,
+      -1.289 + 0.961 * fly + 0.88 * pull,
     )
     snack.rotation.set(1.14 - 2.718 * fly, 0, -0.22 * (1 - fly), 'YXZ')
-    snack.scale.setScalar(0.88 * (1 - bites * 0.25))
+    // Leave the leafy crown on the grass.
+    snack.position.y -= 0.088 * smooth(0.909, 0.967, p)
     root.position.set(
       -0.604 * (u + v),
       0.006 + 0.033 * v + 0.32 * hop + 0.171 * kick,
@@ -342,7 +366,8 @@ export function bunny(f, a) {
     body.rotation.x = 0.173 * hop
     body.scale.y = 1 + 0.018 * Math.sin(5 * t)
     const eat = v - smooth(0.933, 1, p)
-    neck.rotation.x = 0.049 * Math.sin(3 * t) - 0.184 * hop - 1.09 * eat + 0.061 * eat * Math.sin(20 * t)
+    neck.rotation.x =
+      0.049 * Math.sin(3 * t) - 0.184 * hop - 1.09 * eat + 0.062 * eat * Math.sin(20 * t) - 0.147 * chew
     neck.rotation.y = 0.136 * (1 - u) + 0.25 * look + 0.52 * kick * Math.sin(t * 27)
     nose.position.y = 0.064 + 0.008 * Math.sin(t * 22)
     const blink = 1 - 0.947 * pulse(2.8, 2.87, 2.914, 2.99, t % 3.67)
@@ -354,71 +379,182 @@ export function bunny(f, a) {
   }
 }
 
-const drizzle = mat(0x348ddd, 0.045, 0.23, { transparent: true, opacity: 0.73, depthWrite: false })
-const storm = mat(0x71849a, 0.015, 0.83),
-  haze = mat(0xc1ccd6, 0, 0.86)
+// The underside of the cloud gets a cool occlusion gradient. Shape the
+// surface once, then move the whole formation as a single rigid batch.
+const cloudSkin = mat(0xffffff, 0.01, 0.965, { vertexColors: true })
+const streak = mat(0x2e74bd, 0.086, 0.17, { transparent: true, opacity: 0.61, depthWrite: false })
+const bead = mat(0x71d8ff, 0.24, 0.094, { emissive: 0x188aff, emissiveIntensity: 0.134 })
+const foamRing = mat(0xb3edff, 0.17, 0.19, { transparent: true, opacity: 0.74, depthWrite: false })
+function rainCloud(a) {
+  const root = group(a)
+  for (let i = -3; i <= 3; i++) {
+    const h = 4.04 + 0.18 * Math.cos(i * 1.31)
+    oval(
+      root,
+      i * 0.324,
+      h,
+      0.176 * Math.sin(i * 2.12),
+      0.499,
+      0.481 + 0.077 * Math.cos(i * 1.77),
+      0.613,
+      cloudSkin,
+    )
+  }
+  for (let j = 0; j < 19; j++) {
+    const r = 0.339 + 0.101 * Math.cos(j * 7.351),
+      theta = (j * 2 * PI) / 19
+    oval(
+      root,
+      1.082 * Math.cos(theta),
+      3.907 + 0.122 * Math.sin(j * 2.163),
+      0.587 * Math.sin(theta),
+      r,
+      r * 0.908,
+      r,
+      cloudSkin,
+    )
+  }
+  oval(root, 0, 3.819, 0, 1.162, 0.35, 0.822, cloudSkin)
+  bake(root)
+  const surface = root.children[0].geometry
+  const pos = surface.attributes.position,
+    norm = surface.attributes.normal
+  const colors = []
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    const grain = Math.sin(17 * x + 8 * z) * Math.sin(y * 21 + x * 7) * Math.cos(z * 16 - y * 5)
+    const value = 0.094 + 0.68 * smooth(3.46, 4.678, y) + 0.057 * norm.getY(i) + 0.037 * grain
+    colors.push(value * 0.91, value * 1.056 + 0.032, value * 1.144 + 0.134)
+    pos.setXYZ(
+      i,
+      x + grain * 0.022 * norm.getX(i),
+      y + grain * 0.022 * norm.getY(i),
+      z + grain * 0.022 * norm.getZ(i),
+    )
+  }
+  surface.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  surface.computeVertexNormals()
+  return root
+}
+function wetDeck(a) {
+  const u = { tick: { value: 0 }, canopy: { value: -5 } }
+  const m = new T.ShaderMaterial({
+    uniforms: u,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 st;uniform float tick,canopy;
+    void main(){
+     vec2 p=(st-.5)*vec2(1.85,2.56);
+     float rad=length(p*vec2(.97,.776))+.062*sin(p.x*8.+p.y*9.)+.047*cos(p.x*16.-p.y*6.);
+     float pool=1.-smoothstep(.796,.85,rad);
+     float wave=sin(35.*p.x+2.8*sin(p.y*21.+tick*3.)+tick*5.);
+     for(int i=0;i<6;i++){
+       float n=float(i);
+       vec2 hit=vec2(cos(n*7.31),sin(5.11*n))*.55;
+       float d=length(p-hit);
+       float life=fract(tick*1.9+n*.413);
+       wave+=sin(118.*(d-.59*life))*exp(-13.*abs(d-life*.46))*(1.-life)*3.14;
+     }
+     float reflection=.5+.5*sin(p.x*7.-p.y*2.7+.22*wave+.36*sin(7.*p.y+tick));
+     vec3 sky=mix(vec3(.028,.13,.222),vec3(.27,.58,.79),reflection);
+     sky+=pow(reflection,9.)*.27+.021*wave;
+     sky+=.226*smoothstep(.769,.822,rad);
+     sky*=.65+.35*smoothstep(.41,1.22,length(p-vec2(.069,canopy)));
+     gl_FragColor=vec4(sky,pool*.845);
+     #include <colorspace_fragment>
+   }`,
+  })
+  const water = new T.Mesh(new T.PlaneGeometry(1.85, 2.56), m)
+  water.position.y = 0.013
+  water.rotation.x = -PI / 2
+  water.userData.ownFx = true
+  a.add(water)
+  return u
+}
 export function rain(f, a, h) {
-  const cloud = group(a)
-  // Offset the puffs in depth so the silhouette reads from either track direction.
-  oval(cloud, 0.02, 3.798, -0.043, 1.17, 0.316, 0.803, storm)
-  oval(cloud, -0.847, 3.904, 0.014, 0.515, 0.429, 0.676, storm)
-  oval(cloud, 0.817, 3.949, 0.106, 0.536, 0.482, 0.624, storm)
-  oval(cloud, -0.389, 4.026, -0.032, 0.732, 0.683, 0.68, haze)
-  oval(cloud, 0.455, 4.056, -0.111, 0.58, 0.527, 0.667, haze)
-  oval(cloud, 0.169, 3.878, 0.473, 0.71, 0.421, 0.471, storm)
-  oval(cloud, -0.279, 3.831, -0.485, 0.752, 0.391, 0.411, storm)
-  bake(cloud)
-  for (let i = 0; i < 7; i++)
-    oval(f, 0.633 * Math.cos(5.4 * i), 0.014, Math.sin(i * 2.43), 0.327, 0.014, 0.232, drizzle)
-  const drops = new T.InstancedMesh(new T.CylinderGeometry(0.011, 0.022, 0.2, 6), drizzle, 91)
-  const ripples = new T.InstancedMesh(new T.TorusGeometry(1, 0.042, 4, 16), drizzle, 7)
-  for (const mesh of [drops, ripples]) {
+  const cloud = rainCloud(a),
+    water = wetDeck(a)
+  function instances(geo, m, count) {
+    const mesh = new T.InstancedMesh(geo, m, count)
     mesh.userData.ownGeometry = true
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    a.add(mesh)
+    return mesh
   }
-  a.add(ripples)
-
+  const drops = instances(new T.CylinderGeometry(0.003, 0.012, 0.253, 5), streak, 189)
+  const spray = instances(new T.SphereGeometry(0.019, 6, 4), bead, 160)
+  const rings = instances(new T.TorusGeometry(1, 0.036, 4, 24), foamRing, 23)
   const temp = new T.Object3D()
-  a.add(drops)
+  const update = (mesh, i) => {
+    temp.updateMatrix()
+    mesh.setMatrixAt(i, temp.matrix)
+  }
+  // Fixed impact points, with a separate clock for each strand of rain.
+  const lanes = Array.from({ length: drops.count }, (_, i) => {
+    const r = Math.sqrt((i * 0.531173 + 0.218) % 1) * (i < 23 ? 0.751 : 1.04)
+    return [Math.sin(i * 2.41) * r, Math.cos(i * 2.41) * r, 1.62 + 0.047 * (i % 11), i * 0.61803]
+  })
   return (t, p, kick) => {
     cloud.position.set(
-      0.079 * Math.sin(2 * t),
-      0.037 * Math.cos(3 * t) + kick * 0.144,
-      0.059 * Math.sin(t),
+      0.077 * Math.sin(t * 1.59),
+      0.426 + 0.036 * Math.sin(t * 2.5) + 0.127 * kick,
+      0.064 * Math.cos(t),
     )
     const z = (2 * actionAt('umbrella', p).travel - 1) * (h + approach)
+    water.tick.value = t
+    water.canopy.value = -z
+    let j = 0
     for (let i = 0; i < drops.count; i++) {
-      const u = (i * 0.61803399 + t * (1.24 + 0.046 * (i % 9))) % 1
-      const x = 2.12 * (((i * 0.42657) % 1) - 0.5) + 0.107 * u,
-        d = 1.485 * (((i * 0.81429) % 1) - 0.5)
-      const r = Math.hypot(x + 0.071, d - z)
-      const dry = p > 0.16 && p < 0.87 && r < 1.168
-      const y = 3.667 - 3.64 * u,
-        roof = 3.13 - 0.31 * r * r
-      if (dry && y < roof) {
-        const off = roof - y,
-          scale = 1.197 / Math.max(0.004, r)
-        temp.position.set((x + 0.071) * scale - 0.071, 2.723 - off, d + (d - z) * (scale - 1))
-      } else temp.position.set(x, y, d)
-      temp.scale.set(1, temp.position.y < 0.072 ? 0.001 : 0.48 + 0.64 * Math.sin(u * PI), 1)
-      temp.rotation.z = 0.04
-      temp.updateMatrix()
-      drops.setMatrixAt(i, temp.matrix)
+      const [x, d, rate, offset] = lanes[i],
+        u = (t * rate + offset) % 1
+      const radius = Math.hypot(x + 0.076, d - z)
+      const covered = p > 0.137 && p < 0.899 && radius < 1.286
+      const floor = covered ? 3.174 - 0.257 * radius * radius : 0.014
+      const y = 4.082 - 4.05 * u
+      temp.position.set(x + 0.144 * (1 - u), y, d)
+      temp.rotation.set(0.013, 0, 0.039)
+      const show = y > floor + 0.034
+      temp.scale.setScalar(show ? 1 : 0)
+      temp.scale.y = show ? Math.min((y - floor) * 5, 0.529 + u * 0.706) : 0
+      update(drops, i)
+      if (i >= rings.count) continue
+      temp.rotation.set(-PI / 2, 0, 0)
+      temp.position.set(x, 0.024, d)
+      const scale = covered ? 0 : 0.021 + 0.166 * u
+      temp.scale.set(scale, scale, scale * 0.72)
+      update(rings, i)
+      const splash = covered ? (u + 1 - (4.082 - floor) / 4.05) % 1 : u
+      for (let b = 0; b < 4; b++) {
+        const q = splash * 2.217,
+          angle = 1.571 * b + i * 1.09
+        temp.position.set(
+          x + q * 0.105 * Math.sin(angle),
+          floor + 0.391 * q * (1 - q),
+          d + q * 0.114 * Math.cos(angle),
+        )
+        temp.scale.setScalar(q >= 1 ? 0 : 1.248 - 1.002 * q)
+        update(spray, j++)
+      }
     }
-    drops.instanceMatrix.needsUpdate = true
-    temp.rotation.set(-PI / 2, 0, 0)
-    for (let i = 0; i < ripples.count; i++) {
-      const u = (t * 2.37 + i * 0.347) % 1
-      temp.position.set(0.633 * Math.cos(5.4 * i), 0.03, Math.sin(i * 2.43))
-      const dry =
-        p > 0.16 && p < 0.87 && Math.hypot(temp.position.x + 0.071, temp.position.z - z) < 1.168
-      const r = dry ? 0.0001 : 0.021 + 0.179 * u
-      temp.scale.set(r, r * 0.82, r)
-      temp.updateMatrix()
-      ripples.setMatrixAt(i, temp.matrix)
+    temp.rotation.set(0, 0, 0.084)
+    // Beads travel across the canopy, then fall from the scalloped rim.
+    while (j < spray.count) {
+      const angle = j * 2.398,
+        v = (0.761 * j + t * 1.526) % 1
+      const r = 0.205 + 1.101 * Math.min(1, v * 3.74) + 0.223 * v
+      const q = Math.max(0, (v - 0.267) / 0.733)
+      const x = -0.076 + r * Math.cos(angle),
+        d = z + r * Math.sin(angle)
+      const y = q > 0 ? 2.712 - q * q * 2.749 : 3.186 - 0.246 * r * r
+      temp.position.set(x, y, d)
+      const size = p > 0.173 && p < 0.863 && Math.abs(z) < 2.013 && Math.abs(d) < 1.58 ? 1 : 0
+      temp.scale.set(size, size * (1 + q * 2.7), size)
+      update(spray, j++)
     }
-    ripples.instanceMatrix.needsUpdate = true
-    temp.rotation.set(0, 0, 0)
+    for (const o of [drops, rings, spray]) o.instanceMatrix.needsUpdate = true
   }
 }

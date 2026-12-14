@@ -1,3 +1,4 @@
+import { byJob } from './fieldwork.mjs'
 export const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
 export function smooth(lo, hi, x) {
   const t = clamp((x - lo) / (hi - lo))
@@ -56,6 +57,7 @@ export function shutdownFall(seconds) {
   }
 }
 export const durations = {
+  ...byJob((j) => j[10]),
   pump: 4.54,
   signal: 5.49,
   frost: 3.91,
@@ -73,12 +75,13 @@ export const durations = {
   striker: 3.82,
 }
 export const gestures = {
+  ...byJob((j) => [1, 0.55, 0, 0, 0.508]),
   // Wrist height, reach, pitch, cross-body sweep, final accent
   signal: [1.366, 0.422, 0, 0, 0.57],
-  frost: [1.169, 0.518, 1.967, 0.079, 0.474],
+  frost: [1.076, 0.518, 0.494, 0.079, 0.474],
   snips: [1.052, 0.528, 1.571, 0, 0.392],
   fan: [1.06, 0.524, 0.05, 0.236, 0.474],
-  magnet: [1.06, 0.49, 1.29, 0.36, 0.52],
+  magnet: [1.06, 0.49, 1.29, 0.36, 0.48],
   carrot: [1.113, 0.512, 1.141, 0.07, 0.244],
   umbrella: [1.342, 0.261, 0, 0, 0.852],
   pump: [1.104, 0.42, 0, 0, 0.526],
@@ -119,9 +122,88 @@ export function castPose(kind, p) {
     pose.y += 0.124 * Math.sin(p * Math.PI * 6)
     pose.pitch += 0.423 * Math.sin(19 * p)
   }
+  const turn = smooth(0.171, 0.466, p)
+  const engage = pulse(0.075, 0.179, 0.468, 0.548, p)
+  if (kind === 'screw' || kind === 'key') {
+    pose.x = kind === 'key' ? -0.36 : -0.38
+    pose.pitch = 1.571 * aim
+    pose.roll = (kind === 'key' ? 1.62 : 4 * Math.PI) * turn
+    pose.z = 0.437 + 0.096 * engage + (kind === 'screw' ? 0.096 * turn : 0)
+  }
+  if (kind === 'pin') {
+    pose.x = -0.35
+    pose.y = 1.16
+    pose.pitch = 1.57 * aim
+    pose.z = 0.43 + 0.272 * pulse(0.177, 0.277, 0.31, 0.418, p)
+  }
+  if (kind === 'water') {
+    pose.x = -0.767
+    pose.y = 1.196 + 0.292 * engage
+    pose.pitch = 0.746 * engage
+  }
+  if (kind === 'crank') {
+    pose.x = -0.812 + 0.182 * Math.cos(4 * Math.PI * turn)
+    pose.y = 1.01 + 0.182 * Math.sin(4 * Math.PI * turn)
+    pose.pitch = 1.571 * aim
+    pose.roll = 4 * Math.PI * turn
+    pose.z = 0.534
+  }
+  if (kind === 'broom') {
+    const swing = Math.cos(4 * Math.PI * turn)
+    pose.x = -0.244 + 0.339 * swing
+    pose.y = 0.903 + 0.077 * Math.sin(8 * Math.PI * turn)
+    pose.pitch = 2.598 * aim
+    pose.yaw = 0.84 * swing
+  }
+  if (kind === 'drain') {
+    pose.x = -0.38
+    pose.y =
+      0.994 -
+      0.194 * (0.5 - 0.5 * Math.cos(turn * 4 * Math.PI)) +
+      0.263 * pulse(0.395, 0.461, 0.51, 0.574, p)
+    pose.pitch = 2.66 * aim
+    pose.z = 0.592
+  }
+  if (kind === 'clock') {
+    pose.y = 1.33 + 0.044 * engage * Math.sin(88 * p)
+    pose.yaw = -2.22 * aim
+  }
+  if (kind === 'torch') {
+    pose.y = 1.263
+    pose.pitch = 1.313 * aim
+    pose.yaw = 0.34 + 0.32 * Math.sin(25 * p)
+  }
+  if (kind === 'glove') {
+    pose.y = 1.126
+    pose.x = -0.39 - 0.39 * smooth(0.316, 0.45, p)
+    pose.z = 0.59 - 0.266 * pulse(0.274, 0.31, 0.35, 0.446, p)
+    pose.pitch = 1.24 * smooth(0.39, 0.512, p)
+    pose.yaw = -1.067 * smooth(0.324, 0.478, p)
+  }
+  if (kind === 'tape') {
+    pose.y = 1 + 0.202 * Math.sin(6 * Math.PI * turn)
+    pose.x = -0.789 + 0.185 * Math.cos(6 * Math.PI * turn)
+    pose.pitch = 1.57 * aim
+    pose.z = 0.685
+  }
+  if (kind === 'magnet') {
+    const fling = smooth(0.292, 0.46, p)
+    pose.x = -0.313 - 0.49 * fling
+    pose.y = 1.11 + 0.293 * Math.sin(turn * Math.PI)
+    pose.yaw = -1.35 * fling
+    pose.pitch = 1.93 - 0.683 * fling
+  }
   return pose
 }
 const travelKeys = {
+  ...byJob(() => [
+    [0, 0],
+    [0.135, 0.0775],
+    [0.536, 0.0775],
+    [0.691, 0.282],
+    [0.926, 0.863],
+    [1, 1],
+  ]),
   signal: [
     [0, 0],
     [0.081, 0.037],

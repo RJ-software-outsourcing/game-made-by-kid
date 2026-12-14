@@ -260,7 +260,68 @@ function buildRover(parent, devil) {
   }
 }
 
+// Reusable arcade paint splashes stay on the service road, outside the puzzle.
+const paintColors = [0x14b5ff, 0xff4163].map((color) => new T.MeshBasicMaterial({ color }))
+function paintVolley(parent, team) {
+  const volley = group(parent),
+    paint = paintColors[team]
+  const pellet = group(volley)
+  oval(pellet, 0, 0, 0, 0.132, 0.132, 0.132, paint)
+  oval(pellet, -0.05, 0.078, 0.046, 0.049, 0.047, 0.045, M.light)
+  const trail = Array.from({ length: 4 }, (_, i) =>
+    oval(volley, 0, 0, 0, 0.089 - i * 0.017, 0.089 - i * 0.017, 0.089 - i * 0.017, paint),
+  )
+  const flecks = Array.from({ length: 9 }, (_, i) =>
+    oval(volley, 0, 0, 0, 0.046, 0.047, 0.046, i % 4 ? paint : M.gold),
+  )
+  volley.traverse((o) => (o.castShadow = o.receiveShadow = false))
+  let start = -10,
+    fromX,
+    fromZ,
+    stamp = -1
+  return (time, enabled, from, to) => {
+    const round = Math.floor((time + team * 0.821) / 1.664)
+    if (enabled && stamp !== round) {
+      start = time
+      stamp = round
+      fromX = from.x
+      fromZ = from.z
+    }
+    const u = (time - start) / 0.481
+    volley.visible = u >= 0 && u < 1.613 && to.visible && from.visible
+    if (!volley.visible) return
+    pellet.visible = u < 1
+    pellet.position.set(
+      fromX + (to.x - fromX) * u,
+      0.494 + 0.574 * Math.sin(PI * u),
+      fromZ + (to.z - fromZ) * u,
+    )
+    trail.forEach((o, i) => {
+      const w = u - (i + 1) * 0.073
+      o.visible = w > 0 && u < 1
+      o.position.set(
+        fromX + (to.x - fromX) * w,
+        0.494 + 0.574 * Math.sin(PI * w),
+        fromZ + (to.z - fromZ) * w,
+      )
+    })
+    const v = Math.max(0, (u - 1) / 0.613)
+    flecks.forEach((o, i) => {
+      const dx = Math.cos(i * 2.4),
+        dz = Math.sin(i * 2.4)
+      o.visible = u >= 1
+      o.position.set(
+        to.x + dx * v * 0.723,
+        0.477 + v * (1.27 + 0.33 * dx) - 1.581 * v * v,
+        to.z + dz * v * 0.723,
+      )
+      o.scale.setScalar(0.088 * (1 - v * 0.91))
+    })
+  }
+}
 export function serviceRovers(parent, level, onAlert) {
+  const blue = paintVolley(parent, 0),
+    pink = paintVolley(parent, 1)
   const traffic = patrolTraffic(level.nodes)
   const patrol = buildRover(parent, false),
     devil = buildRover(parent, true)
@@ -271,5 +332,7 @@ export function serviceRovers(parent, level, onAlert) {
     chasing = state.chasing
     patrol(state.patrol, state.chasing, time)
     devil(state.devil, false, time)
+    blue(time, chasing, state.patrol, state.devil)
+    pink(time, chasing, state.devil, state.patrol)
   }
 }

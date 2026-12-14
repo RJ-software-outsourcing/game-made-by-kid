@@ -64,6 +64,10 @@ export function patrolTraffic(nodes, random = Math.random) {
     direction = 1,
     patrolD = 0,
     devilD = 0
+  let weave = 0,
+    pursuit = 0,
+    escape = 0,
+    sprint = 0
   let duration = 18,
     speed = 2.8,
     lost = 0,
@@ -75,6 +79,7 @@ export function patrolTraffic(nodes, random = Math.random) {
     age = 0
     lost = 0
     speed = 2.8
+    weave = pursuit = escape = sprint = 0
     state.chasing = false
     direction = random() < 0.5 ? -1 : 1
     patrolD = random() * road.length
@@ -114,12 +119,20 @@ export function patrolTraffic(nodes, random = Math.random) {
     }
     age += dt
     const spacing = (devilD - patrolD) * direction
-    const target = state.chasing ? clamp(3.7 + (spacing - 2.3) * 1.25, 2.6, 5.6) : 2.8
+    const activeChase = state.chasing && age < duration - 5.5
+    escape += ((activeChase ? 1 : 0) - escape) * (1 - Math.exp(-dt * 4))
+    const surge = 0.5 + 0.5 * Math.sin(age * 2.76 + Math.sin(age * 1.4))
+    const evade = 1.19 * Math.sin(age * 3.057 + 0.57 * Math.sin(5.61 * age)) + 0.32 * Math.cos(age * 5.9)
+    weave += (0.57 * (1 - escape) + escape * evade - weave) * (1 - Math.exp(-dt * 9))
+    // The patrol car chases the devil's last lane with damping and a turning delay.
+    sprint += (19 * (weave * escape - pursuit) - 6.2 * sprint) * dt
+    pursuit = clamp(pursuit + sprint * dt, -1.14, 1.21)
+    const target = state.chasing ? clamp(4.44 + (spacing - 2.67) * 1.86, 2.17, 6.81) : 2.8
     speed += (target - speed) * (1 - Math.exp(-dt * 3))
     patrolD += dt * direction * speed
-    devilD += dt * direction * (state.chasing ? 3.7 : 2.22)
-    pose(patrol, patrolD, age, duration, lane, 3.1)
-    if (!solo) pose(devil, devilD, age - 0.75, duration - 2.8, lane + 0.57, 3.2)
+    devilD += dt * direction * (state.chasing ? 3.02 + 2.84 * surge : 2.22)
+    pose(patrol, patrolD, age, duration, lane + pursuit, 3.1)
+    if (!solo) pose(devil, devilD, age - 0.75, duration - 2.8, lane + weave, 3.2)
     if (seesDevil(patrol, devil)) {
       state.chasing = true
       lost = 0
