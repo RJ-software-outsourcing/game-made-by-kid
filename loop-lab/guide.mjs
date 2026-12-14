@@ -22,6 +22,7 @@ export const lessons = {
 export function demonstration(kind) {
   const level = testBench(kind, kind)
   level.demo = true
+  level.startOffset = 0.64
   // Only the straight between home and the start of the bend is built.
   level.nodes = { home: [-3.6, 0], east: [4.92, 0], rear: [4.92, -6], west: [-7, -6], bend: [-7, 0] }
   level.stops[0].t = 0.5

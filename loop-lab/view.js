@@ -565,9 +565,9 @@ export function createView({ wrap, pins, leaders, callbacks }) {
           boots: 0.801,
           striker: -0.57,
           bubble: 0.534,
-          seed: 0.68,
+          seed: -0.463,
         }[kind] ?? 0.41
-      elevation = { fan: 0.55, prism: 0.626, striker: 0.587, frost: 0.324, seed: 0.446 }[kind] ?? 0.385
+      elevation = { fan: 0.55, prism: 0.626, striker: 0.587, frost: 0.324, seed: 0.391 }[kind] ?? 0.385
     }
     zoom = 1
     offsetX = offsetY = 0

@@ -120,7 +120,8 @@ test('each guide row plays one real match, centred on its own straight with room
     const [stop] = track.stations
     assert.equal(track.stations.length, 1)
     assert.ok(Math.abs(track.point(stop.center)[0]) < 1e-6)
-    assert.ok(stop.center - stop.half - approach > 0.85)
+    assert.ok(l.startOffset >= 0.5)
+    assert.ok(stop.center - stop.half - approach - l.startOffset > 0.6)
     assert.ok(stop.center + stop.half + approach + 0.85 < track.edges.home[1])
     const s = prepare(0, [[0]], l)
     assert.ok(launch(s))

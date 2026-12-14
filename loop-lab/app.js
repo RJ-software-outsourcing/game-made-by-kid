@@ -331,6 +331,7 @@ function showDemo(kind) {
   $('demo-info').textContent = lessons[kind]
   $('demo-info').prepend(art(kind))
   restart(state.index, [[0]], demonstration(kind))
+  distance = state.level.startOffset
   launch(state)
   voice('hello')
   sync()

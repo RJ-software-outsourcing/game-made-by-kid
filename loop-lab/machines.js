@@ -255,6 +255,11 @@ function makeRabbit(parent) {
 
 export function bunny(f, a) {
   const { root, neck, ears } = makeRabbit(a)
+  // The planter and landing share a shelf, flush with the white kerb.
+  plate(f, -1.363, -0.117, -0.134, 0.862, 0.283, 1.925, 0.082, M.gun)
+  plate(f, -1.433, 0.024, 0.194, 0.682, 0.041, 1.126, 0.065, M.teal)
+  for (let i = -2; i <= 2; i++) box(f, -1.431, 0.046, 0.191 + i * 0.19, 0.518, 0.007, 0.033, M.pearl)
+  for (const z of [-0.848, 0.631]) cyl(f, -1.697, 0.04, z, 0.046, 0.046, 0.033, M.brass, 8)
   plate(f, -1.143, 0.14, -0.689, 0.656, 0.396, 0.624, 0.088, M.teal)
   plate(f, -1.143, 0.345, -0.689, 0.729, 0.087, 0.674, 0.075, M.brass)
   plate(f, -1.143, 0.39, -0.689, 0.613, 0.038, 0.55, 0.069, M.rubber)
@@ -279,10 +284,14 @@ export function bunny(f, a) {
       hop = Math.sin(PI * u) + Math.sin(PI * v)
     const turn = smooth(0.246, 0.354, p),
       look = turn - smooth(0.493, 0.65, p)
-    root.position.set(-0.561 * (u + v), 0.012 + 0.338 * hop + 0.177 * kick, 0.112 + 0.054 * hop)
+    root.position.set(
+      -0.561 * (u + v),
+      0.006 + 0.044 * v + 0.338 * hop + 0.177 * kick,
+      0.112 + 0.054 * hop,
+    )
     root.rotation.y = 0.95 * look
-    neck.rotation.x = 0.061 * Math.sin(t * 3) - 0.17 * hop - 0.6 * v + 0.094 * v * Math.sin(t * 12)
-    neck.rotation.y = 0.23 * look + 0.48 * kick * Math.sin(t * 27)
+    neck.rotation.x = 0.061 * Math.sin(t * 3) - 0.17 * hop - 0.61 * v + 0.094 * v * Math.sin(t * 12)
+    neck.rotation.y = 0.21 * (1 - turn) + 0.23 * look + 0.48 * kick * Math.sin(t * 27)
     ears.forEach((ear, i) => {
       ear.rotation.z = sides[i] * (0.195 + 0.181 * hop + 0.061 * Math.sin(t * 3.4 + i))
       ear.rotation.x = 0.217 + 0.13 * Math.sin(t * 4 + i) + 0.51 * hop + 0.63 * kick
