@@ -83,6 +83,8 @@ export function crossing(f, a, h) {
         M.steel,
       )
   }
+  // Enamel warning stripes mark the approach, immediately ahead of the buffer.
+  for (const z of [-1.56, -1.28, -1.0]) box(f, 1.26, 0.012, z, 0.096, 0.016, 0.15, M.gold)
   const lamps = []
   for (const s of sides) {
     const post = group(f, s * 1.021, 0, -1.786)
@@ -113,6 +115,15 @@ export function crossing(f, a, h) {
     box(shell, -0.396, 0.674, s * 0.309, 0.084, 0.032, 0.015, M.cyan)
     box(shell, 0.086, 0.298, s * 0.29, 0.73, 0.035, 0.042, M.brass)
   }
+  for (const s of sides) {
+    axle(shell, 0.646, 0.206, 0.177 * s, 0.064, 0.078, M.gun)
+    axle(shell, 0.688, 0.206, 0.177 * s, 0.052, 0.019, M.brass)
+    for (let i = 0; i < 5; i++)
+      axle(shell, -0.505 + 0.099 * i, 0.359, 0.297 * s, 0.017, 0.018, M.gold, 'z', 9)
+    rod(shell, [-0.628, 0.427, 0.278 * s], [-0.628, 0.721, 0.278 * s], 0.017, M.brass)
+  }
+  cyl(shell, -0.009, 0.683, 0, 0.095, 0.097, 0.113, M.brass)
+  oval(shell, -0.009, 0.747, 0, 0.094, 0.053, 0.094, M.brass)
   bake(shell)
   const wheels = []
   for (const s of sides)
@@ -154,8 +165,8 @@ export function crossing(f, a, h) {
   }
 }
 
-// Heat is visible at the pressure vessel, gauge and sliding ram. Spring return
-// seats the hot stamp above the antennae as soon as pressure bleeds away.
+// Isolate the jacket from the gearbox. The rod carries progressively less
+// heat towards its crankpin and returns to bare metal as pressure falls.
 function cog(a, x, y, z, n, m) {
   const rotor = group(a, x, y, z),
     r = n * 0.026
@@ -173,10 +184,11 @@ function cog(a, x, y, z, n, m) {
 }
 // The moving hot-to-cold front is in world space, so it crosses every
 // independently animated part without restarting at each material boundary.
-function thermalShell(root) {
+function thermalShell(root, link) {
   const frost = { value: 0 },
     clock = { value: 0 },
     materials = new Map()
+  const origin = { value: 0 }
   root.traverse((o) => {
     if (!o.isMesh || o.material.transparent) return
     const base = o.material
@@ -185,6 +197,7 @@ function thermalShell(root) {
       m.metalness = Math.min(0.61, base.metalness)
       m.onBeforeCompile = (shader) => {
         shader.uniforms.freezeLevel = frost
+        shader.uniforms.baseHeight = origin
         shader.uniforms.furnaceTime = clock
         shader.vertexShader =
           'varying vec3 shellP;\n' +
@@ -193,16 +206,16 @@ function thermalShell(root) {
             '#include <begin_vertex>\n shellP=(modelMatrix*vec4(position,1.)).xyz;',
           )
         shader.fragmentShader =
-          'varying vec3 shellP; uniform float freezeLevel, furnaceTime;\n' +
+          'varying vec3 shellP; uniform float freezeLevel, furnaceTime, baseHeight;\n' +
           shader.fragmentShader.replace(
             '#include <opaque_fragment>',
             `
           float grain=sin(dot(shellP,vec3(30.,24.,11.)))*sin(dot(shellP,vec3(-7.,33.,18.)));
-          float h=shellP.y-.56;
+          float h=shellP.y-baseHeight;
           float blaze=.5+.5*sin(h*2.5-furnaceTime*2.8+grain*.04);
-          float heat=clamp(1.-h*.271+blaze*.273-.17,0.,1.);
+          float heat=clamp(1.-h*.49+blaze*.213-.124,0.,1.);
           float edge=1.-abs(dot(normal,normalize(vViewPosition)));
-          float frostOn=smoothstep(-.24,.22,freezeLevel*4.36-.36-h+.111*grain);
+          float frostOn=smoothstep(-.24,.22,freezeLevel*2.13-.28-h+.088*grain);
           float shine=dot(outgoingLight,vec3(.28,.56,.16));
           vec3 red=mix(vec3(.27,.001,.001),vec3(1.53,.154,.002),heat*heat);
           vec3 heated=red*(.275+1.27*shine+.21*blaze)+outgoingLight*.064+vec3(.26,.025,.002)*edge;
@@ -218,14 +231,38 @@ function thermalShell(root) {
     o.material = materials.get(base)
     o.userData.ownMaterial = true
   })
+  const metal = M.steel.clone()
+  link.material = metal
+  link.userData.ownMaterial = true
+  metal.onBeforeCompile = (shader) => {
+    shader.uniforms.coalesce = frost
+    shader.vertexShader =
+      'varying float reach;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nreach=position.y+.5;',
+      )
+    shader.fragmentShader =
+      'varying float reach;uniform float coalesce;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      float heat=(1.-smoothstep(0.,.93,reach))*(1.-smoothstep(.04,.72,coalesce));
+      outgoingLight=mix(outgoingLight,vec3(.82,.033,.002)*(.56+outgoingLight.r),heat);
+      #include <opaque_fragment>
+    `,
+      )
+  }
   return (t, chill) => {
+    origin.value = root.matrixWorld.elements[13]
     clock.value = t
     frost.value = chill
   }
 }
 export function steamPress(_, parent) {
   const a = group(parent),
-    f = group(a)
+    f = group(a),
+    boiler = group(a)
 
   const gearA = cog(a, -1.108, 1.972, -0.302, 12, M.gold)
   const gearB = cog(a, -1.108, 2.752, -0.302, 18, M.steel)
@@ -246,7 +283,7 @@ export function steamPress(_, parent) {
       0.014,
       i > 1 ? M.red : i < -1 ? M.teal : M.gun,
     ).rotation.z = -i * 0.29
-  const firebox = group(a, -1.11, 0.681, -0.543)
+  const firebox = group(boiler, -1.11, 0.681, -0.543)
   cyl(firebox, 0, 0, 0, 0.332, 0.332, 0.622, scarlet)
 
   const window = group(f, -1.11, 0.681, -0.543)
@@ -274,7 +311,7 @@ export function steamPress(_, parent) {
   plate(f, 0, 3.24, 0.364, 2.31, 0.264, 0.639, 0.1, M.ceramic)
   for (let i = -3; i <= 3; i++)
     box(f, i * 0.246, 3.247, 0.036, 0.141, 0.155, 0.019, M.orange).rotation.z = 0.37
-  const tank = group(f, -1.11, 0, -0.543)
+  const tank = group(boiler, -1.11, 0, -0.543)
   cyl(tank, 0, 0.733, 0, 0.327, 0.327, 1.257, M.brass)
   for (const y of [0.126, 0.372, 0.988, 1.297]) torus(tank, 0, y, 0, 0.326, 0.041, M.ink, 'y')
   oval(tank, 0, 1.343, 0, 0.33, 0.186, 0.33, M.steel)
@@ -284,9 +321,9 @@ export function steamPress(_, parent) {
     [-1.717, 0.96, -0.523],
     [-1.771, 0.996, -0.523],
   ]
-  tube(f, pipe, 0.081, M.brass)
-  cyl(f, -1.771, 0.958, -0.523, 0.153, 0.153, 0.383, M.orange)
-  for (const y of [0.774, 1.151]) cyl(f, -1.771, y, -0.523, 0.187, 0.187, 0.058, M.gun)
+  tube(boiler, pipe, 0.081, M.brass)
+  cyl(boiler, -1.771, 0.958, -0.523, 0.153, 0.153, 0.383, M.orange)
+  for (const y of [0.774, 1.151]) cyl(boiler, -1.771, y, -0.523, 0.187, 0.187, 0.058, M.gun)
   const piston = group(a, -1.771, 1.79, -0.523)
   cyl(piston, 0, -0.401, 0, 0.064, 0.064, 0.81, M.steel)
   axle(piston, 0, 0, 0, 0.096, 0.157, M.brass, 'z')
@@ -294,12 +331,12 @@ export function steamPress(_, parent) {
   const crankPin = axle(a, 0, 0, -0.478, 0.067, 0.345, M.orange, 'z')
   const steam = sides.map(() => oval(parent, 0, 0, 0, 0.054, 0.054, 0.054, M.light))
   axle(tank, 0, 1.234, -0.31, 0.247, 0.156, M.gun, 'z')
-  axle(tank, 0, 1.234, -0.395, 0.204, 0.021, M.white, 'z')
+  axle(f, -1.11, 1.234, -0.938, 0.204, 0.021, M.white, 'z')
   const needle = group(a, -1.11, 1.234, -0.96)
   box(needle, 0, 0.074, 0, 0.024, 0.189, 0.026, M.red)
-  const coils = group(a, -1.11, 0.675, -0.543)
+  const coils = group(boiler, -1.11, 0.675, -0.543)
   for (let i = -2; i <= 2; i++) torus(coils, 0, i * 0.102, 0, 0.337, 0.035, hot, 'y')
-  bake(coils)
+
   const stamp = group(a, 0, 0, 0.364)
   plate(stamp, 0, 0.136, 0, 1.833, 0.258, 0.678, 0.07, M.gun)
   plate(stamp, 0, 0.255, 0, 2.217, 0.175, 0.517, 0.043, M.orange)
@@ -323,24 +360,48 @@ export function steamPress(_, parent) {
 
   axle(stamp, -1.108, 0.229, -0.402, 0.073, 0.957, M.gun, 'z')
   bake(f)
-  const thermal = thermalShell(a)
-  const freeze = group(parent, 0, 3.189, 0)
+  for (let i = 0; i < 15; i++) {
+    const angle = (i * PI * 2) / 15
+    for (const y of [0.216, 1.09])
+      oval(
+        boiler,
+        -1.11 + 0.323 * Math.cos(angle),
+        y,
+        -0.543 + 0.323 * Math.sin(angle),
+        0.022,
+        0.023,
+        0.022,
+        M.brass,
+      )
+  }
+  bake(boiler)
+  const thermal = thermalShell(boiler, coupling)
+  const freeze = group(parent, -1.11, 1.297, -0.543)
   const ice = matIce
   for (let i = 0; i < 15; i++) {
     const h = 0.102 + 0.215 * (0.5 + 0.5 * Math.cos(i * 16.1))
-    cyl(freeze, (i - 7) * 0.152, -h / 2, 0.034, 0.071, 0.002, h, ice, 6)
+    cyl(
+      freeze,
+      0.351 * Math.sin((i * 2 * PI) / 15),
+      -h / 2,
+      0.351 * Math.cos((i * 2 * PI) / 15),
+      0.047,
+      0.002,
+      h,
+      ice,
+      6,
+    )
   }
   bake(freeze)
   const crystals = group(parent)
   for (let i = 0; i < 19; i++) {
-    const s = i % 2 ? -1 : 1
     const u = i * 2.4
     const h = 0.196 + 0.301 * (0.5 + 0.5 * Math.sin(i * 3.56))
     const o = cyl(
       crystals,
-      s * 1.037 + 0.235 * Math.cos(u),
+      -1.11 + 0.371 * Math.cos(u),
       0.32 * h,
-      (s < 0 ? -0.62 : 0.385) + 0.267 * Math.sin(u),
+      -0.543 + 0.392 * Math.sin(u),
       0.005,
       0.107,
       h,
@@ -399,7 +460,7 @@ export function steamPress(_, parent) {
     rodCore.scale.y = 3.121 - y - 0.32
     spring.position.y = y + 0.389
     spring.scale.y = 3.11 - y - 0.389
-    needle.rotation.z = (chill - 0.5) * 2.39 + 0.093 * Math.sin(14 * t) + kick * 0.5
+    needle.rotation.z = (chill - 0.5) * 2.39 + (1 - chill) * 0.093 * Math.sin(14 * t) + kick * 0.5
 
     plume.forEach((o, i) => {
       const u = (t * 1.49 + i * 0.25) % 1

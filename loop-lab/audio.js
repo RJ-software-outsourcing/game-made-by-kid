@@ -1,3 +1,4 @@
+import { batImpact } from './motion.mjs'
 import { byJob } from './fieldwork.mjs'
 // KIP speaks in short, pitched syllables. Each tuple is a three-point
 // pitch contour in Hz with a duration in seconds. No downloaded samples.
@@ -42,7 +43,7 @@ const cues = {
       drain: [126, 524, 0.214, 837],
       clock: [1753, 1669, 0.189, 0],
       torch: [328, 1733, 0.154, 0],
-      glove: [234, 89, 0.117, 424],
+      bat: [234, 89, 0.117, 424],
       tape: [753, 544, 0.165, 4104],
       pin: [471, 71, 0.109, 514],
     })[k].concat(k === 'pin' ? 0.274 : 0.187),
@@ -165,7 +166,13 @@ export function soundscape() {
           if (kind !== 'broom') tone(539 - 53 * i, 0.101, 0.051, 705, 'sine', 0.047)
         }
     }
-    if (kind === 'glove' && crossed(0.278)) play(0, 0.11, 0, 0, '', 0.358, 0, 486)
+    if (kind === 'bat' && crossed(0.27)) play(0, 0.19, 0, 0, '', 0.08, 0, 1333)
+    if (kind === 'bat' && crossed(batImpact)) {
+      play(0, 0.051, 0, 0, '', 0.52, 0, 2510)
+      tone(970, 0.107, 0.001, 466, 'triangle', 0.18)
+      tone(285, 0.078, 0, 157, 'sine', 0.19)
+      tone(1500, 0.47, 0.086, 682, 'sine', 0.042)
+    }
     if (kind === 'magnet')
       for (let i = 0; i < 6; i++)
         if (crossed(0.599 + i * 0.016)) tone(427 + i * 115, 0.162, 0, 292, 'triangle', 0.045)

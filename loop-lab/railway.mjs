@@ -38,26 +38,22 @@ export function railPoint(distance) {
   }
   return { x, y: 0.044 - 0.435 * ease(depth), z, yaw }
 }
-export const trainSpeed = 3.55
+// The locomotive faces -X at the crossing. Its nose is 0.45 ahead of
+// its centre. Keep the buffer beam behind the right-hand stop line.
+export const trainSpeed = 4.72
+export const stopPhase = circuit - 0.304
 export function driveTrain(train, dt, p) {
-  // Choose a stopping point before braking. If the engine is already
-  // committed to the crossing it clears it first. Never reverse onto KIP.
-  const hold = p >= 0.135 && p < 0.79
+  const hold = p >= 0.094 && p < 0.79
   if (hold && train.stop == null) {
-    const brake = 0.62
-    train.stop = train.d + brake
-    const phase = train.stop % circuit
-    // Park on a visible bend rather than under the bridge.
-    if (phase < 3.47) train.stop += 3.47 - phase
-    else if (phase > 4.97 && phase < 9.55) train.stop += 9.55 - phase
-    else if (phase > circuit - 0.15) train.stop += circuit + 3.47 - phase
+    const margin = trainSpeed ** 2 / 26
+    train.stop = stopPhase + circuit * Math.ceil((train.d + margin - stopPhase) / circuit)
   }
   if (!hold) train.stop = null
-  const remaining = hold ? train.stop - train.d : Infinity
-  const v = hold
-    ? Math.min(trainSpeed, Math.sqrt(Math.max(0, remaining) * 12))
-    : Math.min(trainSpeed, train.v + dt * 6.7)
+  const remaining = hold ? Math.max(0, train.stop - train.d) : Infinity
+  // Finite braking distance. Clamp the last step to the mark at any tick rate.
+  const v = Math.min(trainSpeed, train.v + dt * 7.8, Math.sqrt(remaining * 26))
   train.d += Math.min(remaining, dt * v)
-  train.v = v
-  return hold && remaining < 0.005
+  const arrived = hold && train.stop - train.d < 1e-6
+  train.v = arrived ? 0 : v
+  return arrived
 }

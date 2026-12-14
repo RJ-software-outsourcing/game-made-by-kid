@@ -13,6 +13,11 @@ test('the hammer clears the helmet, chest and arms from either compartment', asy
     beginPath() {},
     moveTo() {},
     lineTo() {},
+    quadraticCurveTo() {},
+    bezierCurveTo() {},
+    createLinearGradient() {
+      return { addColorStop() {} }
+    },
     stroke() {},
   }
   const oldDocument = globalThis.document

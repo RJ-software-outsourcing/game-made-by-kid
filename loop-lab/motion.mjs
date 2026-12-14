@@ -1,4 +1,4 @@
-import { byJob } from './fieldwork.mjs'
+import { byJob, jobGear } from './fieldwork.mjs'
 export const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
 export function smooth(lo, hi, x) {
   const t = clamp((x - lo) / (hi - lo))
@@ -59,7 +59,7 @@ export function shutdownFall(seconds) {
 export const durations = {
   ...byJob((j) => j[10]),
   pump: 4.54,
-  signal: 5.49,
+  signal: 7.56,
   frost: 3.91,
   snips: 3.26,
   fan: 3.98,
@@ -157,12 +157,11 @@ export function castPose(kind, p) {
   }
   if (kind === 'drain') {
     pose.x = -0.38
-    pose.y =
-      0.994 -
-      0.194 * (0.5 - 0.5 * Math.cos(turn * 4 * Math.PI)) +
-      0.263 * pulse(0.395, 0.461, 0.51, 0.574, p)
-    pose.pitch = 2.66 * aim
-    pose.z = 0.592
+    const plunge = 0.5 - 0.5 * Math.cos(4 * Math.PI * turn)
+    pose.compression = 1 - 0.119 * plunge
+    pose.y = 1.038 - 0.118 * plunge + 0.227 * pulse(0.444, 0.513, 0.548, 0.65, p)
+    pose.pitch = 3.03 * aim
+    pose.z = 0.689
   }
   if (kind === 'clock') {
     pose.y = 1.33 + 0.044 * engage * Math.sin(88 * p)
@@ -173,12 +172,15 @@ export function castPose(kind, p) {
     pose.pitch = 1.313 * aim
     pose.yaw = 0.34 + 0.32 * Math.sin(25 * p)
   }
-  if (kind === 'glove') {
-    pose.y = 1.126
-    pose.x = -0.39 - 0.39 * smooth(0.316, 0.45, p)
-    pose.z = 0.59 - 0.266 * pulse(0.274, 0.31, 0.35, 0.446, p)
-    pose.pitch = 1.24 * smooth(0.39, 0.512, p)
-    pose.yaw = -1.067 * smooth(0.324, 0.478, p)
+  if (kind === 'bat') {
+    const hit = smooth(0.252, 0.448, p),
+      ready = pulse(0.06, 0.207, 0.437, 0.613, p)
+    const windup = pulse(0.071, 0.201, 0.267, batImpact, p)
+    pose.x = -0.448 + 0.26 * ready + 0.242 * hit * ready - 0.153 * windup
+    pose.y = 1.065 + 0.242 * ready - 0.208 * Math.sin(hit * Math.PI) + 0.113 * hit * ready
+    pose.z = 0.42 + 0.235 * ready + 0.081 * Math.sin(hit * Math.PI)
+    pose.pitch = 0.49 + ready * (0.23 + 0.826 * Math.sin(hit * Math.PI))
+    pose.yaw = -1.8 + ready * (-0.76 + 3.36 * hit) + 0.247 * windup
   }
   if (kind === 'tape') {
     pose.y = 1 + 0.202 * Math.sin(6 * Math.PI * turn)
@@ -195,6 +197,20 @@ export function castPose(kind, p) {
   }
   return pose
 }
+export const batImpact = 0.333
+// The ball meets the side of the barrel, one radius ahead of its axis.
+export function batContact() {
+  const pose = castPose('bat', batImpact)
+  const forward = 0.788 * Math.sin(pose.pitch)
+  return [
+    pose.x + forward * Math.sin(pose.yaw) + 0.276 * Math.cos(pose.yaw),
+    pose.y + 0.788 * Math.cos(pose.pitch),
+    -(jobGear.bat.span + approach) * (1 - 0.0775 * 2) +
+      pose.z +
+      forward * Math.cos(pose.yaw) -
+      0.276 * Math.sin(pose.yaw),
+  ]
+}
 const travelKeys = {
   ...byJob(() => [
     [0, 0],
@@ -207,7 +223,7 @@ const travelKeys = {
   signal: [
     [0, 0],
     [0.081, 0.037],
-    [0.462, 0.037],
+    [0.49, 0.037],
     [0.58, 0.24],
     [0.724, 0.547],
     [0.897, 0.889],
@@ -455,6 +471,8 @@ export function actionAt(kind, p) {
     crouch = 0.58 * w
   } else if (kind === 'pump') crouch = 0.15 * w + 0.51 * pumpStroke(p)
   else if (kind === 'umbrella') crouch = 0.19 * pulse(0.026, 0.072, 0.088, 0.157, p)
+  else if (kind === 'bat')
+    crouch = 0.56 * pulse(0.03, 0.207, 0.287, 0.408, p) + 0.16 * pulse(0.36, 0.46, 0.5, 0.59, p)
   else if (kind === 'signal') crouch = 0.124 * w
   else if (kind === 'snips') crouch = 0.235 * w
   else if (kind === 'boots') crouch = 0.49 * w
@@ -493,6 +511,7 @@ export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime
     return (rest + 0.78 * reach) * (1 - open) + rest * smooth(0.54, 0.83, discardTime)
   }
   if (hand === 1) {
+    if (mode === 'bat') return rest + 0.8 * pulse(0.052, 0.148, 0.5, 0.62, p)
     if (mode === 'foam') return rest + 0.76 * pulse(0.015, 0.085, 0.56, 0.67, p)
     return mode === 'won' ? 0.01 : rest
   }

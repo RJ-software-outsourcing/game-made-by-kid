@@ -31,6 +31,11 @@ export function buildGear(kind, looseHose = false) {
         torus(pod, 0, 0.14 + i * 0.025, 0, 0.146 - i * 0.007, 0.012, M.steel, 'y')
       cyl(pod, 0, 0.117, 0, 0.12, 0.136, 0.023, M.glass)
       torus(pod, 0, 0.105, 0, 0.098, 0.01, M.cyan, 'y')
+      for (const y of [0.355, 0.664]) {
+        torus(pod, 0, y, 0, 0.146, 0.014, M.steel, 'y')
+        cyl(pod, 0, y + 0.025, 0, 0.151, 0.151, 0.018, M.gun)
+      }
+      for (let i = 0; i < 5; i++) axle(pod, s * 0.141, 0.4 + i * 0.045, -0.021, 0.012, 0.017, M.gun)
       for (let i = 0; i < 3; i++) box(pod, 0, 0.43 + i * 0.055, 0.149, 0.083, 0.016, 0.008, M.gun)
     }
     plate(g, 0, 0.513, 0.145, 0.176, 0.26, 0.08, 0.032, M.dark)
@@ -51,6 +56,8 @@ export function buildGear(kind, looseHose = false) {
     plate(g, 0, 0.13, 0, 0.51, 0.14, 1.12, 0.205, M.dark)
     plate(g, 0, 0.196, 0, 0.53, 0.095, 1.13, 0.2, M.teal)
     for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++)
+        cyl(g, s * 0.219, 0.244, -0.258 + i * 0.175, 0.018, 0.018, 0.012, M.steel, 9)
       oval(g, s * 0.252, 0.122, 0.008, 0.094, 0.089, 0.45, M.pearl)
       box(g, s * 0.22, 0.182, 0.19, 0.033, 0.034, 0.34, M.orange)
     }
@@ -97,6 +104,9 @@ export function buildGear(kind, looseHose = false) {
     }
     cyl(g, 0, 0.699, 0, 0.092, 0.108, 0.092, M.brass)
     for (const side of [-1, 1]) box(g, side * 0.145, 0.362, 0.133, 0.027, 0.34, 0.039, M.cyan)
+    for (let i = 0; i < 4; i++)
+      box(g, 0, 0.225 + i * 0.03, 0.204, 0.097, 0.016, 0.014, i < 2 ? M.cyan : M.gun)
+    for (const y of [0.176, 0.56]) torus(g, 0, y, 0, 0.204, 0.008, M.steel, 'y')
     print(g, '+', 0, 0.41, 0.21, 0.2, 0.17, '#f5f2df')
   }
   if (kind === 'boots') {
@@ -106,6 +116,12 @@ export function buildGear(kind, looseHose = false) {
       plate(boot, 0, 0.085, 0.043, 0.289, 0.13, 0.53, 0.084, M.gun)
       plate(boot, 0, 0.16, 0.061, 0.274, 0.09, 0.506, 0.066, M.orange)
       plate(boot, 0, 0.24, -0.03, 0.247, 0.17, 0.265, 0.062, M.pearl)
+      for (let i = 0; i < 6; i++) box(boot, 0, 0.027, -0.157 + 0.077 * i, 0.241, 0.046, 0.048, M.rubber)
+      for (const x of [-0.13, 0.13]) {
+        axle(boot, x, 0.242, -0.034, 0.071, 0.03, M.dark)
+        axle(boot, x * 1.14, 0.242, -0.034, 0.053, 0.017, M.teal)
+        axle(boot, x * 1.23, 0.242, -0.034, 0.024, 0.017, M.cyan)
+      }
       for (let i = 0; i < 3; i++) box(boot, 0, 0.23, 0.123 + i * 0.044, 0.169, 0.032, 0.026, M.rubber)
       for (const x of [-0.109, 0.109]) cyl(boot, x, 0.046, 0.13, 0.047, 0.047, 0.042, M.cyan)
     }

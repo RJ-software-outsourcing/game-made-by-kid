@@ -557,7 +557,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     angle = width < height * 0.83 ? -0.64 : -0.53
     elevation = width < height * 0.83 ? 0.67 : 0.55
     if (state?.level.demo) {
-      const kind = state.level.stock[0]
+      const kind = state.level.stops[0].kind
       angle =
         {
           screw: -0.74,
@@ -567,12 +567,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
           pin: -0.41,
           crank: -0.786,
           tape: -0.69,
-          torch: -0.696,
+          torch: -1.024,
           clock: -0.63,
           broom: -0.52,
-          glove: -0.53,
+          bat: -0.937,
           magnet: -0.58,
-          signal: -0.726,
+          signal: 0.79,
           pump: -0.897,
           snips: -0.517,
           cell: -0.524,
@@ -585,9 +585,16 @@ export function createView({ wrap, pins, leaders, callbacks }) {
           carrot: -0.463,
         }[kind] ?? 0.41
       elevation =
-        { fan: 0.55, signal: 0.571, umbrella: 0.277, striker: 0.587, frost: 0.29, carrot: 0.391 }[
-          kind
-        ] ?? 0.385
+        {
+          bat: 0.34,
+          drain: 0.59,
+          fan: 0.55,
+          signal: 0.524,
+          umbrella: 0.277,
+          striker: 0.587,
+          frost: 0.29,
+          carrot: 0.391,
+        }[kind] ?? 0.385
     }
     zoom = 1
     offsetX = offsetY = 0
@@ -778,6 +785,20 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       const cast = castPose(id, p)
       robot.root.localToWorld(gripTarget.set(cast.x, cast.y, cast.z))
       robot.reachArm(0, gripTarget, cast.aim)
+      if (id === 'bat') {
+        // Bottom hand trails the top knuckles as the barrel accelerates.
+        const gap = 0.139
+        robot.root.localToWorld(
+          gripTarget.set(
+            cast.x - gap * Math.sin(cast.yaw) * Math.sin(cast.pitch),
+            cast.y - gap * Math.cos(cast.pitch),
+            cast.z - gap * Math.cos(cast.yaw) * Math.sin(cast.pitch),
+          ),
+        )
+        robot.reachArm(1, gripTarget, cast.aim)
+        robot.head.rotation.y += cast.aim * (0.34 * smooth(0.29, 0.485, p) - 0.23)
+        robot.head.rotation.x -= 0.48 * cast.aim * smooth(0.335, 0.49, p)
+      }
       if (id === 'pump') {
         robot.root.localToWorld(gripTarget.set(-0.138, cast.y, 0.43))
         robot.reachArm(1, gripTarget, cast.aim)
@@ -898,7 +919,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     if (state.level.demo) {
       const jet = state.level.stock[0] === 'jet'
       worldX = 0
-      const rain = state.level.stock[0] === 'umbrella'
+      const rain = state.level.stops[0].kind === 'umbrella'
       worldY = (rain ? 2.756 : jet ? 1.53 : 1.685) * up.y
       // Keep the closer presentation centred even after rotating a long diorama.
       const projectedDepth = 3.6 * Math.abs(Math.sin(angle)) + 1.14 * Math.abs(Math.cos(angle))

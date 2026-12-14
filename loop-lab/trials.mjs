@@ -476,24 +476,24 @@ export function buildTrials(originals, gear, stop) {
   loop('Sunrise Garden', 'key water', [0, 2], 1, 'key water')
   loop('Fix and Sweep', 'screw broom', [0, 2], 1, 'broom screw')
   loop('Party Time', 'clock pin', [0, 3], 4, 'clock pin')
-  loop('Night Shift', 'torch crank glove', [0, 1, 3], 4, 'glove torch fan crank')
+  loop('Night Shift', 'torch crank bat', [0, 1, 3], 4, 'bat torch fan crank')
   loop('Water Works', 'tape drain screw', [0, 1, 2], 3, 'tape screw water drain')
   loop('Picnic Patch', 'water clock broom', [0, 1, 4], 2, 'clock carrot broom water')
   loop('Cave Rescue', 'key torch drain crank', [0, 1, 2, 3], 4, 'torch key crank drain')
-  loop('Ballpark', 'screw glove pin tape', [0, 1, 3, 4], 2, 'pin screw tape glove')
+  loop('Ballpark', 'screw bat pin tape', [0, 1, 3, 4], 2, 'pin screw tape bat')
   loop('Morning Rounds', 'clock water key broom', [0, 1, 2, 4], 3, 'key clock broom water')
   yards.push(
     { x: 9, y: 0, z: -7, left: -8, canal: [4, 0], endC: [-4, 0], lift: 0 },
     { x: 8, y: 1, z: -7, left: -9, canal: [4, -1], endC: [-3, -1], lift: 1.6 },
     { x: 9, y: 0, z: -6, left: -9, canal: [4, 1.8], endC: [-4, 1.8], lift: -1.7 },
   )
-  split('Double Header', 'glove', 'crank', 'pin', 'pin glove screw boots crank', 'screw')
+  split('Double Header', 'bat', 'crank', 'pin', 'pin bat screw boots crank', 'screw')
   split('Spring Cleaning', 'tape', 'drain', 'broom', 'drain tape water key broom', 'water')
   split('Midnight Chime', 'torch', 'clock', 'key', 'clock pin magnet key torch', 'pin')
   relay(
     'Overtime',
-    'crank glove drain tape key jet',
-    'key glove drain foam jet crank tape',
+    'crank bat drain tape key jet',
+    'key bat drain foam jet crank tape',
     [4, 4],
     -4.25,
     -3.8,
@@ -510,8 +510,8 @@ export function buildTrials(originals, gear, stop) {
   )
   relay(
     'Closing Ceremony',
-    'screw tape crank glove hammer drain',
-    'glove hammer screw board drain tape crank',
+    'screw tape crank bat hammer drain',
+    'bat hammer screw board drain tape crank',
     [4, 3],
     -4.13,
     -4.1,

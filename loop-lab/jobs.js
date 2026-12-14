@@ -14,15 +14,15 @@ import {
   rod,
   bake,
 } from './model-kit.js'
-import { pulse, smooth, clamp, castPose } from './motion.mjs'
+import { contact, maple, plant, plush, grain, flyingFox } from './organic.js'
+import { pulse, smooth, clamp, batContact, batImpact, castPose } from './motion.mjs'
 const sides = [-1, 1],
   sun = mat(0xffbc1c, 0.05, 0.46),
   bark = mat(0x7e4327, 0, 0.76),
-  green = mat(0x62983c, 0, 0.69),
-  lime = mat(0x99bc3f, 0, 0.68)
+  dirt = grain(0x613719)
 const drop = mat(0x39adfc, 0.14, 0.18, { transparent: true, opacity: 0.78, depthWrite: false })
-const chocolate = mat(0xa36439, 0, 0.96),
-  cream = mat(0xffe1a8, 0, 0.85),
+const chocolate = plush(0xad6238),
+  cream = plush(0xffe6ba),
   grape = mat(0x64568f, 0.16, 0.53)
 const turn = (p) => smooth(0.171, 0.466, p)
 const phase = (p, a, b) => clamp((p - a) / (b - a))
@@ -38,6 +38,28 @@ function screw(f, a) {
   plate(chassis, 0, 0.482, -0.03, 1.261, 0.225, 0.657, 0.073, M.orange)
   plate(chassis, 0.04, 0.924, 0.014, 1.134, 0.748, 0.607, 0.087, M.teal)
   plate(chassis, 0.04, 1.345, 0.014, 1.177, 0.14, 0.671, 0.073, M.white)
+  contact(cart, 0, 0, 1.63, 1.088)
+  for (const s of sides) {
+    for (const x of [-0.471, 0.534]) {
+      box(chassis, x, 1.294, s * 0.319, 0.102, 0.153, 0.036, M.gun)
+      axle(chassis, x, 1.264, s * 0.347, 0.021, 0.026, M.brass, 'z', 8)
+    }
+    box(chassis, 0.513, 0.509, s * 0.334, 0.163, 0.073, 0.024, M.light)
+    box(chassis, -0.496, 0.509, s * 0.334, 0.106, 0.073, 0.024, M.red)
+    plate(chassis, s * 0.611, 0.792, 0, 0.065, 0.228, 0.419, 0.021, M.steel)
+  }
+  tube(
+    chassis,
+    [
+      [-0.234, 1.415, 0],
+      [-0.201, 1.536, 0],
+      [0.283, 1.536, 0],
+      [0.31, 1.415, 0],
+    ],
+    0.033,
+    M.gun,
+  )
+  box(chassis, 0.343, 0.696, -0.309, 0.281, 0.061, 0.021, M.gold)
   const hubs = []
   for (const s of sides)
     for (const x of [-0.466, 0.466]) {
@@ -54,6 +76,10 @@ function screw(f, a) {
   torus(wheel, 0, 0, 0, 0.392, 0.083, M.rubber)
   for (let i = 0; i < 6; i++) box(wheel, 0, 0, 0, 0.785, 0.049, 0.054, M.steel).rotation.z = (i * PI) / 6
   axle(wheel, 0, 0, 0, 0.223, 0.16, M.orange, 'z')
+  for (let j = 0; j < 24; j++) {
+    const u = (j * PI) / 12
+    box(wheel, 0.467 * Math.cos(u), 0.467 * Math.sin(u), 0, 0.023, 0.045, 0.086, M.rubber).rotation.z = u
+  }
   bake(wheel)
   const bolt = group(cart, -0.38, 1, -0.612)
   axle(bolt, 0, 0, 0.121, 0.086, 0.28, M.steel, 'z')
@@ -77,46 +103,42 @@ function screw(f, a) {
 function sunflower(f, a) {
   const x = -0.971,
     z = -0.44
+  contact(a, x + 0.108, z, 1.27, 1.039, 0.039)
   cyl(f, x, 0.231, z, 0.397, 0.288, 0.461, matClay)
   cyl(f, x, 0.429, z, 0.442, 0.42, 0.113, matClay)
   torus(f, x, 0.39, z, 0.412, 0.023, M.brass, 'y')
   const soil = cyl(a, x, 0.489, z, 0.393, 0.388, 0.022, bark)
   const stem = group(a, x, 0.507, z + 0.194)
   stem.rotation.order = 'YXZ'
-  stem.rotation.y = -0.549
-  cyl(stem, 0, 0.659, 0, 0.039, 0.063, 1.317, green)
-  for (const s of sides)
-    oval(stem, 0.195 * s, 0.631 + 0.133 * s, 0, 0.316, 0.113, 0.082, lime).rotation.z = s * 0.473
-  const face = group(stem, 0, 1.342, 0)
-  const petals = Array.from({ length: 16 }, (_, i) => {
-    const g = group(face)
-    g.rotation.z = (i * PI) / 8
-    const petal = group(g, 0, 0.135, 0)
-    oval(petal, 0, 0.142, 0, 0.085, 0.214, 0.069, i % 2 ? sun : M.gold)
-    return petal
-  })
-  oval(face, 0, 0, -0.042, 0.236, 0.236, 0.121, bark)
-  for (let i = 0; i < 24; i++) {
-    const r = 0.189 * Math.sqrt(i / 24)
-    oval(
-      face,
-      r * Math.sin(i * 2.4),
-      r * Math.cos(i * 2.4),
-      -0.164 + r * r * 1.64,
-      0.019,
-      0.019,
-      0.019,
-      M.gold,
+  stem.rotation.y = -0.118
+  const { face, rings } = plant(stem)
+  for (const y of [0.061, 0.102, 0.341, 0.449]) torus(f, x, y, z, 0.288 + 0.238 * y, 0.009, M.brass, 'y')
+  const clay = dirt
+  for (let i = 0; i < 28; i++) {
+    const r = 0.361 * Math.sqrt(i / 28),
+      theta = i * 2.4
+    const pebble = new T.Mesh(
+      new T.IcosahedronGeometry(0.024 + 0.013 * Math.cos(i)),
+      i % 3 ? clay : bark,
     )
+    pebble.position.set(x + Math.cos(theta) * r, 0.496, z + Math.sin(theta) * r)
+    pebble.scale.y = 0.56
+    f.add(pebble)
   }
   const stream = Array.from({ length: 19 }, () => oval(a, 0, 0, 0, 0.029, 0.049, 0.031, drop))
   return (t, p, k) => {
     const u = smooth(0.227, 0.554, p)
     stem.rotation.z = -1.372 * (1 - u) + 0.038 * Math.sin(3 * t) + k * 0.24
     face.rotation.x = -0.74 * (1 - u) - 0.12
-    face.rotation.y = 0.52 + 0.914 * u
-    petals.forEach((o, i) => (o.rotation.x = -(1 - u) * 1.081 + 0.084 * Math.cos(t * 4 + i)))
-    soil.material = p > 0.253 ? M.rubber : bark
+    face.rotation.y = 0.49 + 0.515 * u
+    rings.forEach((o, i) => {
+      o.scale.x = o.scale.y = 0.774 + 0.226 * u
+      o.scale.z = 1.97 - u + 0.094 * Math.sin(4 * t + i)
+      o.rotation.z = 0.056 * (1 - u) * Math.sin(3 * t + i)
+    })
+    face.rotation.x += 0.13 * Math.sin(PI * u * 2) * u
+    face.rotation.z = 0.069 * Math.sin(t * 1.73)
+    soil.material = p > 0.253 ? dirt : bark
     stream.forEach((o, i) => {
       const v = (i * 0.372 + t * 3.26) % 1
       o.visible = p > 0.183 && p < 0.443 + 0.069 * v
@@ -128,7 +150,7 @@ function sunflower(f, a) {
     })
   }
 }
-const matClay = mat(0xcc562c, 0.08, 0.56)
+const matClay = grain(0xe67149)
 function chain(f, a) {
   const lock = group(a, -0.36, 1, -0.56)
   plate(lock, 0, 0, 0, 0.651, 0.53, 0.231, 0.081, M.gold)
@@ -151,6 +173,8 @@ function chain(f, a) {
   axle(barrel, 0, 0.037, -0.027, 0.068, 0.012, M.ink, 'z')
   box(barrel, 0, -0.041, -0.029, 0.061, 0.129, 0.013, M.ink)
   const chains = sides.map((s) => {
+    for (const y of [0.086, 0.891, 1.046]) cyl(f, s * 0.992, y, -0.56, 0.133, 0.142, 0.054, M.brass)
+    plate(f, s * 0.992, 0.045, -0.56, 0.236, 0.084, 0.378, 0.039, M.gun)
     cyl(f, s * 0.992, 0.551, -0.56, 0.073, 0.116, 1.094, M.steel)
     oval(f, s * 0.992, 1.112, -0.56, 0.131, 0.131, 0.131, M.gold)
     const n = s < 0 ? 3 : 8,
@@ -178,15 +202,17 @@ function chain(f, a) {
 }
 function leaves(f, a) {
   bay(f, -1)
-  const pile = Array.from({ length: 35 }, (_, i) => {
-    const g = group(a)
-    const m = [sun, M.orange, M.red, bark, lime][i % 5]
-    for (let j = -1; j <= 1; j++)
-      oval(g, 0.048 * j, 0, 0.055, 0.077, 0.018, 0.147, m).rotation.y = 0.7 * j
-    rod(g, [0, 0.012, -0.164], [0, 0.012, 0.136], 0.009, bark, 0.004)
-    return bake(g)
-  })
-  return (t, p, k) =>
+  const pile = Array.from({ length: 42 }, (_, i) => maple(a, i))
+  const pads = Array.from({ length: 8 }, (_, i) =>
+    contact(a, 0.597 * Math.sin(i * 11), -0.8 + i * 0.206, 1.11, 0.716),
+  )
+  return (t, p, k) => {
+    pads.forEach((pad, i) => {
+      const v = smooth(0.17, 0.49, p)
+      pad.position.x = 0.597 * Math.sin(i * 11) * (1 - v) - 1.42 * v
+      pad.position.z = (-0.8 + i * 0.206) * (1 - 0.5 * v)
+      pad.position.y = 0.008 + v * 0.019
+    })
     pile.forEach((o, i) => {
       const x = 0.721 * Math.sin(i * 14.13),
         z = -0.971 + 1.791 * ((i * 0.6283) % 1)
@@ -194,14 +220,22 @@ function leaves(f, a) {
       const lift = Math.sin(PI * u)
       o.position.set(
         x * (1 - u) - (1.482 + 0.322 * Math.cos(i)) * u,
-        0.042 + 0.042 * (i % 4) + lift * (0.159 + (0.579 * (i % 5)) / 4) + 0.211 * k,
+        0.039 +
+          0.012 * (i % 3) +
+          u * 0.024 * (i % 5) +
+          lift * (0.159 + (0.579 * (i % 5)) / 4) +
+          0.211 * k,
         z * (1 - 0.44 * u) + 0.223 * lift,
       )
-      o.rotation.set(0.072 * Math.sin(t * 4 + i) + lift * i * 0.21, i * 0.729 + u * 4, lift * 3 + k)
+      o.rotation.set(
+        0.072 * Math.sin(t * 4 + i) + lift * i * 0.21,
+        i * 1.717 + u * (3 + Math.cos(i)),
+        lift * 3 + k,
+      )
     })
+  }
 }
 function drawbridge(f, a) {
-  const h = 1.36
   plate(f, 0, -0.254, -1.144, 2.2, 0.502, 0.44, 0.046, M.gun)
   plate(f, 0, -0.254, 1.193, 2.2, 0.502, 0.352, 0.046, M.gun)
   plate(f, 0, -0.494, 0, 2.164, 0.08, 2.31, 0.127, M.teal)
@@ -212,6 +246,13 @@ function drawbridge(f, a) {
     box(span, s * 0.931, -0.036, -0.979, 0.113, 0.177, 1.947, M.orange)
     cyl(f, s * 0.94, 1.11, 1.085, 0.067, 0.101, 2.225, M.gun)
     axle(f, s * 0.94, 2.171, 1.085, 0.129, 0.125, M.gold)
+  }
+  for (let j = 0; j < 9; j++) {
+    for (const s of sides) cyl(span, s * 0.798, 0.033, -0.108 - 0.217 * j, 0.029, 0.029, 0.01, M.gun, 8)
+  }
+  for (const s of sides) {
+    box(span, s * 0.72, 0.034, -0.97, 0.021, 0.01, 1.893, M.gun)
+    for (const y of [0.163, 1.864, 2.024]) cyl(f, s * 0.94, y, 1.085, 0.112, 0.118, 0.068, M.brass)
   }
   bake(span)
   const cables = sides.map(() => cyl(a, 0, 0, 0, 0.022, 0.022, 1, M.ink, 8))
@@ -258,79 +299,197 @@ function drawbridge(f, a) {
 }
 function drain(f, a) {
   const x = -0.38,
-    z = -0.68
-  for (const s of sides) box(f, s * 1.013, 0.143, 0, 0.125, 0.31, 2.571, M.steel)
-  cyl(f, x, 0.019, z, 0.317, 0.337, 0.041, M.ink)
-  torus(f, x, 0.039, z, 0.293, 0.025, M.steel, 'y')
-  for (let i = -2; i <= 2; i++)
-    box(f, x + i * 0.091, 0.043, z, 0.025, 0.029, 0.491 - 0.046 * Math.abs(i), M.pearl)
-  const pool = plate(a, 0, 0.168, 0, 1.927, 0.331, 2.582, 0.171, drop)
-  const whirl = group(a, x, 0, z)
-  for (let i = 0; i < 3; i++) {
-    const pts = []
-    for (let j = 0; j < 24; j++) {
-      const angle = (i * 2 * PI) / 3 + j * 0.137,
-        r = 0.044 + j * 0.02
-      pts.push([r * Math.sin(angle), 0, r * Math.cos(angle)])
-    }
-    tube(whirl, pts, 0.014, M.light)
+    z = -0.89
+  for (const s of sides) {
+    box(f, s * 1.018, 0.023, 0, 0.131, 0.047, 2.641, M.steel)
+    for (let i = 0; i < 6; i++)
+      cyl(f, s * 1.018, 0.048, -1.168 + 0.458 * i, 0.026, 0.031, 0.009, M.gun, 8)
   }
-  bake(whirl)
-  const clog = group(a)
-  for (let i = 0; i < 9; i++)
-    oval(
-      clog,
-      0.107 * Math.sin(i),
-      0.066 * Math.cos(i * 3),
-      0.097 * Math.cos(i),
-      0.095,
-      0.081,
-      0.069,
-      i % 2 ? bark : lime,
+  cyl(f, x, 0.008, z, 0.323, 0.339, 0.017, M.ink)
+  torus(f, x, 0.019, z, 0.304, 0.019, M.steel, 'y')
+  torus(f, x, 0.017, z, 0.251, 0.009, M.gun, 'y')
+  for (let i = -3; i <= 3; i++)
+    box(f, x + i * 0.074, 0.022, z, 0.028, 0.022, 2 * Math.sqrt(0.285 ** 2 - (i * 0.074) ** 2), M.pearl)
+  for (let i = 0; i < 8; i++)
+    cyl(
+      f,
+      x + 0.303 * Math.cos(i * 0.7854),
+      0.037,
+      z + 0.303 * Math.sin(i * 0.7854),
+      0.013,
+      0.016,
+      0.008,
+      M.gun,
+      6,
     )
-  bake(clog)
+  const uniforms = { clock: { value: 0 }, empty: { value: 0 }, surge: { value: 0 } }
+  const water = new T.Mesh(
+    new T.PlaneGeometry(1.926, 2.629),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms,
+      vertexShader: `varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 st;uniform float clock,empty,surge;
+  void main(){
+   vec2 pt=(st-.5)*vec2(1.926,-2.629),relative=pt+vec2(.38,.89);
+   float r=length(relative),a=atan(relative.y,relative.x);
+   float margin=min(.959-abs(pt.x),1.31-abs(pt.y));
+   float ripple=sin(r*38.-clock*7.)*.021+sin(pt.x*11.+pt.y*15.+clock*2.)*.014;
+   float shore=min(margin,.913-length(pt*vec2(1.,.69))+.144*sin(pt.x*5.+pt.y*3.)+ripple);
+   float wet=mix(shore,2.32*(1.-empty)-r,smoothstep(.035,.86,empty));
+   wet=min(shore,wet);
+   float wave=sin(r*62.-clock*13.)*exp(-r*2.1);
+   float whirl=sin(3.*a+21.*r-clock*(4.+5.*surge));
+   float bend=.21*sin(pt.y*11.+clock)+.123*cos(pt.x*21.-clock*.8);
+   float reflected=pt.x*2.5+pt.y*3.2+ripple*11.+.41*wave+.92*whirl*surge*exp(-r)+bend;
+   float light=clamp(.52+.28*cos(reflected)+.17*sin(1.6*reflected+pt.x*1.9)+.08*cos(pt.y*11.+clock),0.,1.);
+   vec3 water=mix(vec3(.021,.166,.243),vec3(.242,.667,.86),light);
+   water+=.53*pow(light,16.)+.27*(1.-smoothstep(.006,.034,wet));
+   water+=.047*wave+.036*whirl*exp(-r*3.);
+   water+=vec3(.73,.91,1.)*pow(.5+.5*whirl,12.)*smoothstep(.04,.24,r)*(1.-smoothstep(.16,.68,r))*(.21+surge*.84);
+   gl_FragColor=vec4(water,smoothstep(0.,.017,wet)*(.49+.25*light)*(.39+.61*smoothstep(.18,.41,r))*(1.-smoothstep(.86,1.,empty)));
+   #include <colorspace_fragment>
+  }`,
+    }),
+  )
+  water.userData.ownFx = true
+  water.rotation.x = -PI / 2
+  a.add(water)
+  const bubbles = Array.from({ length: 9 }, () => oval(a, 0, 0, 0, 0.02, 0.02, 0.02, drop))
   return (t, p, k) => {
-    const u = smooth(0.378, 0.599, p),
-      v = smooth(0.382, 0.51, p)
-    pool.visible = whirl.visible = u < 0.999
-    pool.scale.y = 1 - u
-    pool.position.y = 0.168 * (1 - u)
-    whirl.position.y = 0.347 * (1 - u)
-    whirl.rotation.y = t * (1 + u * 3)
-    clog.position.set(
-      x - v * 0.803,
-      0.329 + Math.sin(v * PI) * 0.78 - 0.705 * v + k * 0.22,
-      z + 0.24 * v,
-    )
-    clog.rotation.z = -v * 6
+    const u = smooth(0.394, 0.64, p),
+      flow = pulse(0.231, 0.428, 0.529, 0.641, p)
+    water.visible = u < 1
+    water.position.y = 0.046 - 0.036 * u
+    uniforms.empty.value = u
+    uniforms.clock.value = t
+    uniforms.surge.value = flow + k
+    bubbles.forEach((o, i) => {
+      const q = (t * 2.4 + i * 0.178) % 1,
+        theta = i * 2.4 + q * 1.9
+      o.visible = flow + k > 0.02
+      o.position.set(
+        x + (0.337 - q * 0.14) * Math.sin(theta),
+        0.037 + (0.076 + k * 0.149) * Math.sin(PI * q),
+        z + (0.337 - q * 0.14) * Math.cos(theta),
+      )
+      o.scale.setScalar(0.037 * (flow + k) * Math.sin(PI * q))
+    })
   }
 }
 
+const plushDark = plush(0x63301d),
+  toe = plush(0xc88869)
+const beadEye = mat(0x1d0c04, 0.12, 0.105),
+  piping = mat(0xffce8d, 0, 0.81)
+const tie = grain(0xd72a19),
+  cushion = plush(0x7160bd)
 function bear(f, a) {
   bay(f, -1)
-  plate(f, -1.438, 0.064, 0, 1.053, 0.164, 1.17, 0.191, grape)
-  for (const s of sides) plate(f, -1.438, 0.106, 0.52 * s, 0.945, 0.133, 0.079, 0.032, M.gold)
-  const root = group(a, 0, 0.097, 0),
-    body = group(root, 0, 0.155, 0),
-    head = group(body, 0, 0.806, -0.03)
-  oval(body, 0, 0.358, 0, 0.339, 0.406, 0.261, chocolate)
-  oval(body, 0, 0.36, -0.178, 0.264, 0.274, 0.113, cream)
-  oval(head, 0, 0.061, 0, 0.398, 0.343, 0.31, chocolate)
-  oval(head, 0, -0.008, -0.236, 0.19, 0.129, 0.124, cream)
-  oval(head, 0, 0.036, -0.356, 0.071, 0.05, 0.048, M.ink)
+  const shade = contact(a, 0, 0, 1.65, 1.05)
+  const bed = group(f, -1.443, 0.107, 0)
+  oval(bed, 0, 0, 0, 0.613, 0.119, 0.702, cushion)
+  torus(bed, 0, 0.003, 0, 0.579, 0.019, piping, 'y').scale.y = 1.143
+  const root = group(a),
+    body = group(root, 0, 0.154, 0),
+    head = group(body, 0, 0.815, -0.086)
+  const vest = group(body),
+    face = group(head)
+  oval(vest, 0, 0.335, 0, 0.361, 0.414, 0.307, chocolate)
+  oval(vest, 0, 0.341, -0.184, 0.289, 0.308, 0.149, cream)
+  oval(face, 0, 0.096, 0, 0.436, 0.383, 0.368, chocolate)
+  oval(face, 0, 0.009, -0.106, 0.413, 0.253, 0.275, chocolate)
+  oval(face, 0, -0.034, -0.303, 0.227, 0.159, 0.148, cream)
+  oval(face, 0, 0.017, -0.441, 0.083, 0.059, 0.046, beadEye)
+  oval(face, -0.03, 0.044, -0.479, 0.024, 0.009, 0.005, M.pearl)
+  rod(face, [0, 0.001, -0.449], [0, -0.067, -0.452], 0.008, plushDark)
+  // Double rows of thread along the forehead and belly seam.
+  for (let i = 0; i < 11; i++) {
+    const q = 0.445 + i * 0.185
+    rod(
+      face,
+      [-0.006, 0.096 + 0.384 * Math.sin(q), -0.37 * Math.cos(q)],
+      [0.009, 0.096 + 0.385 * Math.sin(q + 0.055), -0.37 * Math.cos(q + 0.055)],
+      0.0053,
+      plushDark,
+    )
+  }
+  for (let j = -3; j <= 3; j++) {
+    const y = 0.285 + 0.041 * j
+    const z = -0.186 - 0.149 * Math.sqrt(1 - ((y - 0.341) / 0.309) ** 2)
+    rod(vest, [-0.007, y, z], [0.008, y + 0.018, z], 0.005, chocolate)
+  }
   const eyes = [],
     feet = [],
     arms = []
   for (const s of sides) {
-    oval(head, s * 0.281, 0.303, 0, 0.151, 0.153, 0.104, chocolate)
-    oval(head, s * 0.284, 0.305, -0.053, 0.102, 0.102, 0.074, cream)
-    eyes.push(oval(head, s * 0.17, 0.144, -0.272, 0.044, 0.056, 0.043, M.ink))
-    feet.push(oval(root, s * 0.198, 0.044, -0.042, 0.146, 0.138, 0.18, chocolate))
-    const arm = group(body, s * 0.291, 0.518, 0)
-    oval(arm, 0, -0.135, 0, 0.129, 0.219, 0.13, chocolate)
-    arms.push(arm)
-    oval(body, s * 0.083, 0.611, -0.197, 0.112, 0.073, 0.069, M.red)
+    const ear = group(face, s * 0.317, 0.356, 0)
+    ear.rotation.y = -s * 0.4
+    oval(ear, 0, 0, 0, 0.166, 0.169, 0.113, chocolate)
+    oval(ear, 0, 0, -0.067, 0.109, 0.106, 0.064, toe)
+    oval(ear, 0, -0.017, -0.088, 0.077, 0.075, 0.046, plushDark)
+    const eye = group(head, s * 0.189, 0.104, -0.339)
+    eye.rotation.y = -0.32 * s
+    oval(eye, 0, 0, 0, 0.05, 0.057, 0.041, beadEye)
+    oval(eye, -0.013, 0.016, -0.038, 0.014, 0.014, 0.008, M.white)
+    oval(eye, 0.018, -0.018, -0.037, 0.006, 0.006, 0.004, M.light)
+    const lid = tube(
+      head,
+      [
+        [s * 0.139, 0.092, -0.361],
+        [s * 0.191, 0.067, -0.342],
+        [s * 0.249, 0.096, -0.31],
+      ],
+      0.012,
+      plushDark,
+      10,
+    )
+    eyes.push({ eye, lid })
+    tube(
+      face,
+      [
+        [0, -0.06, -0.451],
+        [s * 0.052, -0.09, -0.435],
+        [s * 0.107, -0.063, -0.428],
+      ],
+      0.009,
+      plushDark,
+      10,
+    )
+    tube(
+      face,
+      [
+        [s * 0.149, 0.204, -0.331],
+        [s * 0.19, 0.221, -0.315],
+        [s * 0.236, 0.217, -0.29],
+      ],
+      0.012,
+      plushDark,
+      10,
+    )
+    const foot = group(root, s * 0.222, 0.102, -0.105)
+    oval(foot, 0, 0, 0, 0.171, 0.166, 0.227, chocolate)
+    oval(foot, 0, 0.06, 0.073, 0.158, 0.239, 0.166, chocolate)
+    oval(foot, 0, -0.022, -0.165, 0.127, 0.119, 0.077, cream)
+    oval(foot, 0, -0.048, -0.226, 0.067, 0.054, 0.023, toe)
+    for (let i = -1; i <= 1; i++)
+      oval(foot, 0.057 * i, 0.036 - 0.016 * Math.abs(i), -0.222, 0.02, 0.026, 0.015, toe)
+    feet.push(bake(foot))
+    const arm = group(body, s * 0.311, 0.549, 0.001)
+    oval(arm, 0, -0.153, 0, 0.135, 0.257, 0.142, chocolate)
+    oval(arm, 0, -0.287, -0.034, 0.145, 0.145, 0.149, chocolate)
+    oval(arm, 0, -0.319, -0.135, 0.103, 0.089, 0.067, cream)
+    arms.push(bake(arm))
+    const loop = group(vest, s * 0.102, 0.622, -0.303)
+    loop.rotation.z = s * 0.15
+    oval(loop, 0, 0, 0, 0.115, 0.092, 0.055, tie)
+    oval(loop, s * 0.067, 0, -0.035, 0.031, 0.063, 0.023, M.red)
+    oval(loop, -s * 0.013, -0.091, 0.018, 0.051, 0.104, 0.031, tie).rotation.z = s * 0.44
   }
+  oval(vest, 0, 0.617, -0.337, 0.067, 0.073, 0.064, M.red)
+  bake(vest)
+  bake(face)
   const snores = [0, 1, 2].map((i) => {
     const g = group(a)
     for (const s of sides) box(g, 0, 0.084 * s, 0, 0.166, 0.026, 0.025, grape)
@@ -341,15 +500,33 @@ function bear(f, a) {
     const wake = smooth(0.152, 0.299, p),
       step = smooth(0.297, 0.597, p),
       walk = Math.sin(step * PI * 4)
-    root.rotation.y = 1.46 * Math.sin(PI * step)
-    root.position.set(-1.422 * step, 0.095 + 0.087 * Math.abs(walk) + 0.152 * step, 0)
-    body.rotation.x = 0.366 * (1 - wake) + 0.033 * Math.cos(4 * t)
-    head.rotation.x = -0.681 * (1 - wake) + k * 0.67 + 0.06 * Math.sin(t * 4)
-    eyes.forEach((o, i) => {
-      o.scale.y = 0.005 + 0.054 * wake
-      feet[i].position.z = -0.045 + sides[i] * walk * 0.141
-      arms[i].rotation.z = sides[i] * (0.28 + 1.9 * pulse(0.19, 0.273, 0.326, 0.521, p))
-      arms[i].rotation.x = walk * 0.65 * sides[i]
+    const stretch = pulse(0.166, 0.253, 0.313, 0.461, p)
+    const breath = Math.sin(3.22 * t)
+    const sit = 1 - wake + smooth(0.519, 0.64, p)
+    root.rotation.y = 0.51 + 1.06 * Math.sin(PI * step) + 0.052 * walk
+    root.rotation.z = 0.097 * walk
+    root.position.set(
+      -1.432 * step,
+      0.067 + 0.064 * Math.abs(walk) + 0.206 * step,
+      0.119 * Math.sin(step * PI),
+    )
+    shade.position.x = root.position.x
+    shade.position.y = 0.009 + 0.217 * smooth(0.71, 1, step)
+    body.position.y = 0.214 - 0.112 * sit + 0.034 * stretch
+    body.scale.y = 1 + 0.022 * breath
+    body.rotation.x = 0.109 * sit + 0.068 * walk
+    head.rotation.x = -0.442 * (1 - wake) + k * 0.47 + 0.036 * breath + 0.179 * stretch + 0.126 * step
+    head.rotation.z = 0.241 * (1 - wake) + 0.166 * step + 0.061 * walk
+    const open = wake * (1 - pulse(0.342, 0.358, 0.368, 0.391, p)) * (1 - smooth(0.68, 0.813, p))
+    eyes.forEach(({ eye, lid }, i) => {
+      eye.visible = open > 0.044
+      eye.scale.y = Math.max(0.006, open)
+      lid.visible = open <= 0.044
+      feet[i].position.z = -0.083 - 0.176 * sit + sides[i] * walk * 0.132
+      feet[i].position.y = 0.102 + 0.084 * Math.max(0, sides[i] * walk)
+      feet[i].rotation.x = 0.473 * sit + 0.23 * walk * sides[i]
+      arms[i].rotation.z = sides[i] * (0.23 + 2.17 * stretch - 0.479 * sit)
+      arms[i].rotation.x = walk * 0.583 * sides[i] + 0.832 * sit
     })
     snores.forEach((o, i) => {
       const u = (t * 0.641 + i / 3) % 1
@@ -367,40 +544,53 @@ const beamMat = mat(0xffe48c, 0.03, 0.7, {
   emissive: 0xffcc55,
   emissiveIntensity: 0.48,
 })
+const rockPalette = [0x4c4851, 0x776861, 0x615c63].map(grain)
 function cave(f, a) {
-  for (const s of sides) {
-    for (let i = 0; i < 5; i++) {
-      plate(f, s * 1.082, 0.282 + i * 0.549, 0, 0.396, 0.548, 1.35, 0.153, i % 2 ? M.gun : M.dark)
-      box(f, s * 0.969, 0.253 + i * 0.549, -0.682, 0.109, 0.207, 0.017, M.gold)
+  const basalt = rockPalette
+  // Broken rock faces stand on two steel footings. Each course locks into the arch.
+  function stone(x, y, z, w, h, d, i) {
+    const geo = new T.DodecahedronGeometry(1, 0),
+      pos = geo.attributes.position
+    for (let j = 0; j < pos.count; j++) {
+      const v = new T.Vector3().fromBufferAttribute(pos, j)
+      const rough = 1 + 0.116 * Math.sin(i * 3.3 + v.x * 6 + v.z * 7 + v.y * 8)
+      pos.setXYZ(j, v.x * rough, v.y * rough, v.z * rough)
     }
+    geo.computeVertexNormals()
+    const rock = new T.Mesh(geo, basalt[i % 3])
+    rock.position.set(x, y, z)
+    rock.scale.set(w, h, d)
+    rock.rotation.z = 0.18 * Math.sin(i * 1.96)
+    f.add(rock)
   }
-  plate(f, 0, 2.839, 0, 2.612, 0.393, 1.427, 0.156, M.gun)
-  for (let i = 0; i < 7; i++)
-    cyl(f, (i - 3) * 0.284, 2.622, 0.286, 0.119, 0.005, 0.28 + 0.163 * Math.sin(5 * i), M.steel, 6)
+  for (const s of sides) {
+    plate(f, 1.128 * s, 0.086, 0, 0.697, 0.172, 1.433, 0.102, M.steel)
+    for (let i = 0; i < 6; i++) {
+      const x = s * (1.163 - 0.191 * smooth(3, 6, i)),
+        y = 0.293 + i * 0.446
+      stone(x, y, 0.018, 0.43, 0.391, 0.769, i)
+      stone(x + 0.057 * s, y - 0.015, -0.52, 0.357, 0.327, 0.373, 2 * i + 1)
+      if (i % 2 === 0) stone(x + 0.312 * s, y - 0.066, -0.53, 0.159, 0.229, 0.286, 3 * i + 1)
+    }
+    for (let i = 0; i < 5; i++)
+      stone(
+        s * (1.06 + 0.314 * Math.sin(i * 4)),
+        0.121,
+        -0.812 + 0.095 * Math.cos(i * 5),
+        0.168,
+        0.118,
+        0.139,
+        i,
+      )
+  }
+  for (let i = -2; i <= 2; i++) {
+    stone(i * 0.397, 2.883 - 0.023 * i * i, 0, 0.491, 0.401, 0.788, i + 6)
+    stone(i * 0.397, 2.907 - 0.021 * i * i, -0.587, 0.383, 0.302, 0.367, i + 7)
+    cyl(f, i * 0.331, 2.607, 0.181, 0.132, 0.008, 0.34 + 0.161 * Math.sin(i * 7), basalt[0], 6)
+  }
   const beam = cyl(a, 0, 0, 0, 0.741, 0.042, 2.141, beamMat)
   beam.castShadow = false
-  const bats = Array.from({ length: 6 }, (_, i) => {
-    const g = group(a)
-    oval(g, 0, 0, 0, 0.099, 0.154, 0.093, M.ink)
-    const wings = sides.map((s) => {
-      cyl(g, s * 0.066, 0.142, 0, 0.005, 0.048, 0.108, M.ink, 5)
-      oval(g, s * 0.044, 0.051, -0.079, 0.021, 0.021, 0.02, sun)
-      const wing = group(g, s * 0.047, 0, 0)
-      for (let j = 0; j < 3; j++)
-        oval(
-          wing,
-          s * (0.05 + j * 0.074),
-          j * 0.033,
-          0,
-          0.099,
-          0.129 - j * 0.022,
-          0.031,
-          grape,
-        ).rotation.z = s * 0.38
-      return wing
-    })
-    return { g, wings }
-  })
+  const bats = Array.from({ length: 5 }, (_, i) => flyingFox(a, i))
   return (t, p, k) => {
     const u = pulse(0.088, 0.152, 0.422, 0.54, p)
     const yaw = castPose('torch', p).yaw
@@ -413,53 +603,91 @@ function cave(f, a) {
         s = i % 2 ? 1 : -1
       g.visible = v < 1
       g.position.set(
-        0.608 * Math.sin(i * 7.58) + 0.19 * Math.cos(t * 4 + i) + s * v * v * 2.33,
-        1.024 + 0.22 * i + 0.157 * Math.cos(t * 4 + i) + 0.864 * v * v + k * 0.227,
-        -0.364 - 0.991 * v,
+        s * (0.427 + 0.079 * Math.cos(t * 2.1 + i)) + s * v * v * 2.66,
+        0.781 + 0.321 * i + 0.109 * Math.cos(t * 3.22 + i) + 1.22 * v * v + k * 0.227,
+        -0.42 - 0.191 * Math.sin(t * 2.78 + i) - 1.26 * v,
       )
-      g.scale.setScalar(1 - smooth(0.78, 1, v))
-      wings.forEach((o, j) => (o.rotation.z = sides[j] * 0.846 * Math.sin((18 + i) * t)))
+      g.rotation.y = 0.467 + 0.19 * Math.cos(3 * t + i) - s * 1.39 * v
+      g.rotation.z = -s * (0.23 * Math.sin(2 * t + i) + 0.37 * Math.sin(PI * v))
+      g.scale.setScalar((0.851 + 0.084 * Math.sin(i)) * (1 - smooth(0.792, 1, v)))
+      wings.forEach((o, j) => {
+        const phase = (13.6 + i) * t + i * 0.87
+        o.rotation.z = sides[j] * (0.745 * Math.sin(phase) - 0.05)
+        o.rotation.y = sides[j] * (0.37 * Math.cos(phase) - 0.11)
+      })
     })
   }
 }
 function pitch(f, a) {
-  bay(f, -1, -0.431)
-  const basket = group(f, -1.512, 0.242, -0.621)
-  cyl(basket, 0, 0, 0, 0.388, 0.271, 0.49, M.teal)
-  torus(basket, 0, 0.257, 0, 0.383, 0.034, M.white, 'y')
-  cyl(basket, 0, 0.246, 0, 0.344, 0.343, 0.01, M.gun)
-  const ball = group(a)
-  oval(ball, 0, 0, 0, 0.197, 0.197, 0.197, M.ceramic)
+  // Two narrow foul poles and a stitched home plate leave the centre line open.
   for (const s of sides) {
-    torus(ball, 0, 0, s * 0.082, 0.179, 0.008, M.red)
-    for (let i = 0; i < 12; i++)
-      box(
-        ball,
-        0.181 * Math.cos((i * PI) / 6),
-        0.181 * Math.sin((i * PI) / 6),
-        s * 0.082,
-        0.016,
-        0.019,
-        0.042,
-        M.red,
-      )
+    cyl(f, s * 1.041, 0.659, 1.094, 0.031, 0.043, 1.317, sun)
+    for (let i = 0; i < 3; i++) cyl(f, s * 1.041, 0.933 + i * 0.139, 1.094, 0.035, 0.036, 0.065, M.ink)
+    for (let i = 0; i < 4; i++) box(f, s * 0.792, 0.009, -1.02 + 0.521 * i, 0.025, 0.01, 0.372, M.white)
+  }
+  plate(f, 0, 0.012, -0.635, 0.586, 0.018, 0.42, 0.029, M.white)
+  const ballShadow = contact(a, 0, 0, 0.466, 0.361, 0.033)
+  const ball = group(a)
+  oval(ball, 0, 0, 0, 0.171, 0.171, 0.171, M.ceramic)
+  const seam = (t) => {
+    const y = 0.093 * Math.cos(t * 2),
+      r = Math.sqrt(0.171 ** 2 - y * y)
+    return [r * Math.sin(t), y, r * Math.cos(t)]
+  }
+  tube(
+    ball,
+    Array.from({ length: 85 }, (_, i) => seam((i * PI) / 42)),
+    0.0045,
+    M.red,
+    96,
+  )
+  for (let j = 0; j < 40; j++) {
+    const t = (PI * j) / 20,
+      [x, y, z] = seam(t)
+    const stitch = box(ball, x, y, z, 0.008, 0.032, 0.009, M.red)
+    stitch.rotation.set(0.18, t, 0.73 * Math.sin(t * 4) + 0.36, 'YXZ')
   }
   bake(ball)
+  const [x, y, z] = batContact()
+  const flash = group(a, x, y, z)
+  for (let j = 0; j < 9; j++) {
+    const ray = group(flash)
+    ray.rotation.z = (PI * 2 * j) / 9
+    cyl(ray, 0, 0.29, 0, 0.002, 0.023, 0.136 + (j % 3) * 0.038, j % 2 ? M.gold : M.light, 6)
+  }
+  bake(flash)
+  const streaks = [-1, 0, 1].map(() => cyl(a, 0, 0, 0, 0.018, 0.002, 1, M.light, 7))
+  const flight = (v) => new T.Vector3(x + 3.89 * v, y + 6.2 * v - 4.78 * v * v, z + 6.2 * v)
   return (t, p, k) => {
-    const orbit = 0.5 + 0.5 * Math.cos(t * 5.4)
-    const enter = smooth(0, 0.095, p)
-    const incoming = phase(p, 0.095, 0.278)
-    const release = smooth(0.392, 0.57, p)
-    const reach = castPose('glove', p)
-    const y = 1.255 + 0.567 * Math.sin(PI * incoming) + 0.311 * Math.sin(PI * release) - 0.622 * release
-    ball.position.set(
-      -0.39 + (0.39 + reach.x) * incoming + (-1.512 - reach.x) * release,
-      (0.263 + 1.03 * Math.sin(orbit * PI)) * (1 - enter) + y * enter + 0.28 * k,
-      (orbit * 1.764 - 0.774) * (1 - enter) +
-        enter * (1.122 + (-2.676 + reach.z) * incoming) +
-        0.351 * release,
-    )
-    ball.rotation.x = p >= 0.277 ? 6 : 6 * incoming + orbit * 6 * (1 - enter)
+    const bounce = 0.5 - 0.5 * Math.cos(4.3 * t),
+      wind = smooth(0, 0.128, p)
+    const u = phase(p, 0.128, batImpact),
+      v = phase(p, batImpact, 0.753)
+    const resting = 0.19 + 1.152 * Math.abs(Math.sin(4.3 * t))
+    ball.visible = v < 0.999
+    if (v > 0) ball.position.copy(flight(v))
+    else
+      ball.position.set(
+        -0.196 + (x + 0.196) * u,
+        resting * (1 - wind) + (y + 0.39 * Math.sin(u * PI)) * wind + 0.31 * k,
+        (bounce * 1.55 - 0.453) * (1 - wind) + (1.285 + (z - 1.285) * u) * wind - 1.22 * k,
+      )
+    ballShadow.visible = v < 0.024
+    ballShadow.position.x = ball.position.x
+    ballShadow.position.z = ball.position.z
+    ball.rotation.set(7 * t * (1 - wind) + u * 7 + v * 27, u * 3.31, -0.32 - v * 18)
+    flash.visible = v > 0 && v < 0.128
+    flash.scale.setScalar(Math.sin(PI * clamp(v / 0.128)) * 1.245)
+    streaks.forEach((o, i) => {
+      o.visible = v > 0 && v < 0.74
+      if (!o.visible) return
+      const tail = flight(Math.max(0, v - 0.126 + i * 0.015)),
+        vec = ball.position.clone().sub(tail)
+      o.scale.y = vec.length()
+      o.position.lerpVectors(tail, ball.position, 0.5)
+      o.position.y += (i - 1) * 0.079
+      o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), vec.normalize())
+    })
   }
 }
 function leak(f, a) {
@@ -478,6 +706,26 @@ function leak(f, a) {
     M.steel,
   )
   for (const z of [-0.179, 0.227, 1.181]) torus(pipe, 0, 0, z, 0.146, 0.031, M.brass)
+  for (const z of [-0.378, 1.48]) {
+    cyl(pipe, 0, -0.936, z, 0.211, 0.217, 0.126, M.brass)
+    cyl(pipe, 0, -0.856, z, 0.169, 0.169, 0.038, M.gun)
+    for (let j = 0; j < 6; j++)
+      cyl(
+        pipe,
+        0.169 * Math.cos((j * PI) / 3),
+        -0.867,
+        z + 0.169 * Math.sin((j * PI) / 3),
+        0.024,
+        0.024,
+        0.024,
+        M.steel,
+        6,
+      )
+  }
+  for (const z of [0.414, 0.865]) {
+    torus(pipe, 0, 0, z, 0.131, 0.021, M.teal)
+    torus(pipe, 0, 0, z + 0.045, 0.129, 0.012, M.brass)
+  }
   box(pipe, 0.124, 0, 0, 0.016, 0.084, 0.074, M.ink)
   const wrap = Array.from({ length: 35 }, (_, i) => {
     const u = i / 34,
@@ -516,8 +764,21 @@ function leak(f, a) {
 }
 const latex = mat(0xed264e, 0.162, 0.181)
 function balloon(f, a) {
+  const balloonShade = contact(a, -0.138, 0, 1.972, 1.253)
   const g = group(a, -0.138, 1.17, 0.034)
-  oval(g, 0, 0, 0, 0.749, 0.879, 0.721, latex)
+  const skin = new T.SphereGeometry(1, 40, 28),
+    position = skin.attributes.position
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i),
+      r = 1 + 0.151 * y
+    position.setXYZ(i, position.getX(i) * 0.731 * r, y * 0.879, position.getZ(i) * 0.73 * r)
+  }
+  skin.computeVertexNormals()
+  const body = new T.Mesh(skin, latex)
+  body.userData.ownGeometry = true
+  body.castShadow = true
+  g.add(body)
+  torus(g, 0, -0.86, 0, 0.055, 0.021, latex, 'y')
   oval(g, -0.351, 0.449, -0.504, 0.098, 0.163, 0.027, M.light).rotation.x = 0.61
   cyl(g, 0, -0.856, 0, 0.026, 0.071, 0.097, latex)
   tube(
@@ -536,7 +797,7 @@ function balloon(f, a) {
   )
   return (t, p, k) => {
     const u = phase(p, 0.277, 0.69)
-    g.visible = p < 0.277
+    balloonShade.visible = g.visible = p < 0.277
     g.rotation.z = 0.074 * Math.cos(4 * t) + 0.5 * k
     g.scale.z = 1 - 0.144 * pulse(0.213, 0.269, 0.275, 0.31, p)
     confetti.forEach((o, i) => {
@@ -561,7 +822,7 @@ export const stations = {
   drain,
   clock: bear,
   torch: cave,
-  glove: pitch,
+  bat: pitch,
   tape: leak,
   pin: balloon,
 }

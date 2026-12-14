@@ -296,7 +296,7 @@ const setup = [
   'Pop!',
   'Wake up!',
   'Spotlight!',
-  'Catch!',
+  'Batter up!',
   'All wrapped up!',
   'Tiny prick!',
 ]

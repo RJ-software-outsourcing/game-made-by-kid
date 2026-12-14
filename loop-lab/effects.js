@@ -75,7 +75,10 @@ export function effects(scene, robot) {
     carryGrip = V()
   const gripHeight = {
     ...Object.fromEntries(
-      Object.keys(gestures).map((k) => [k, { pump: 1.096, umbrella: 0.245, carrot: 0.473 }[k] ?? 0.194]),
+      Object.keys(gestures).map((k) => [
+        k,
+        { bat: 0.309, pump: 1.096, umbrella: 0.245, carrot: 0.473 }[k] ?? 0.194,
+      ]),
     ),
     hammer: hammerGrip.y,
     board: 0.16,
@@ -413,7 +416,7 @@ export function effects(scene, robot) {
           carrot: -0.423,
           frost: -0.51,
           fan: 0.178 + 0.227 * Math.cos(18 * p),
-          signal: -2.176,
+          signal: 2.416,
         }[id]
       if (yaw) rot.multiply(pitchRotation.setFromAxisAngle(yawAxis, cast.aim * yaw))
       const target = rot.multiply(pitchRotation.setFromAxisAngle(pitchAxis, cast.pitch))
@@ -432,14 +435,15 @@ export function effects(scene, robot) {
           snips: 0.922,
         }[id] ?? (jobs[id] ? 1 : 0.72)
       tool.scale.setScalar(size)
+      if (id === 'drain') tool.scale.y = cast.compression
       const offset = gripHeight[id] + (id === 'pump' ? tool.getObjectByName('plunger').position.y : 0)
       tool.position
         .set(0, -0.49, 0.09)
-        .addScaledVector(end.set(0, offset, 0).applyQuaternion(tool.quaternion), -size)
+        .addScaledVector(end.set(0, offset, 0).applyQuaternion(tool.quaternion), -tool.scale.y)
       if (jobs[id] && !wrong) {
         robot.root.localToWorld(end.set(cast.x, cast.y, cast.z))
         const grip = palm.worldToLocal(end)
-        grip.addScaledVector(anchor.set(0, offset, 0).applyQuaternion(tool.quaternion), -size)
+        grip.addScaledVector(anchor.set(0, offset, 0).applyQuaternion(tool.quaternion), -tool.scale.y)
         tool.position.lerp(grip, cast.aim)
       }
       if (id === 'pump') {

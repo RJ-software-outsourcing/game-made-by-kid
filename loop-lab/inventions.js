@@ -36,11 +36,20 @@ export function invention(g, k) {
   }
 }
 
+const deck = mat(0x363b40, 0.158, 0.829, {
+  map: M.gun.roughnessMap,
+  bumpMap: M.gun.roughnessMap,
+  bumpScale: 0.004,
+})
 function rail(f, h) {
   plate(f, 0, -0.29, 0, 2.19, 0.42, h * 2, 0.09, M.gun)
-  plate(f, 0, -0.064, 0, 1.96, 0.126, h * 2, 0.06, M.ink)
+  plate(f, 0, -0.064, 0, 1.96, 0.126, h * 2, 0.06, deck)
   for (const side of sides) {
     plate(f, side * 1.009, -0.22, 0, 0.208, 0.51, h * 2, 0.052, M.white)
+    box(f, side * 0.882, 0.001, 0, 0.017, 0.004, 2 * h - 0.12, M.steel)
+    for (let i = -3; i <= 3; i++) {
+      box(f, side * 0.838, 0.003, i * h * 0.258, i % 3 ? 0.037 : 0.068, 0.004, 0.018, M.pearl)
+    }
     for (const z of [-h + 0.147, h - 0.147]) {
       cyl(f, side * 1.01, 0.041, z, 0.053, 0.055, 0.018, M.gun, 8)
       cyl(f, side * 1.01, 0.052, z, 0.023, 0.023, 0.009, M.brass, 6)

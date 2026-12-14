@@ -12,9 +12,10 @@ export const lessons = {
   boots: 'Clamp one foot to the steel track while the other steps into the crosswind.',
   striker: 'Tap the first domino. The last one sends the ball rolling into the pins.',
   pump: 'Pump air into the flat tyre. The van levels out and drives away.',
-  signal: 'Raise the red STOP sign. Cross on green, then walk over the train’s return track.',
+  signal:
+    'Raise the red STOP sign. Wait for the engine to brake at the stop line. Cross on green and walk over the bridge.',
   frost:
-    'Freeze the red-hot boiler. The piston stops driving the gears, the press lifts and frost spreads over the frame.',
+    'Freeze the red-hot boiler. The piston stops driving the gears, the press lifts and ice coats the boiler.',
   snips: 'Snip the ribbon between the posts. Both loose ends curl away from the lane.',
   fan: 'Aim the fan at the bottom row. The cards lose their support and flutter away.',
   magnet: 'Pull the iron pieces to the magnet. Swing outwards and let them scatter off the track.',
@@ -22,8 +23,9 @@ export const lessons = {
   umbrella: 'Open the umbrella overhead. Rain rolls off the rim while KIP walks underneath.',
   ...byJob((j) => j[5]),
 }
-export function demonstration(kind) {
-  const level = testBench(kind, kind)
+export function demonstration(kind, trialTool) {
+  const level = testBench(kind, trialTool ?? kind)
+  level.pair = trialTool !== undefined
   level.demo = true
   level.startOffset = 0.64
   // Only the straight between home and the start of the bend is built.

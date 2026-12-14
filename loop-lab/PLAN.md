@@ -4,7 +4,7 @@ KIP leaves the checkered gate, clears the machines and comes home. The player pa
 
 ## Course selection
 
-The course title opens five difficulty tabs. Each has nine unrestricted trials, an actual track preview and progress marks. The first 30 trials retain their original save keys. Trials 07–09 introduce the new tools at each difficulty. The next button advances in tab order. Test bench runs any of the 676 machine and tool pairs on a short circuit outside medal tracking.
+The course title opens five difficulty tabs. Each has nine unrestricted trials, an actual track preview and progress marks. The first 30 trials retain their original save keys. Trials 07–09 introduce the new tools at each difficulty. The next button advances in tab order. Test bench runs all 676 machine and tool pairs on a close-up straight outside medal tracking. Try pair keeps both selectors visible during playback. Change a selector or tap its arrows to immediately try the new combination. Replay repeats the same pair. Done restores the previous course and its loadout.
 
 The Tool guide lists every tool with a rendered machine thumbnail, slot cost and explanation. Each entry plays the real station on a single straight with a closer camera. The course and backpack stay intact during playback. Replay, Next demo, Tool guide and Done control the demonstration. Station clues still avoid naming the solution.
 
@@ -18,13 +18,13 @@ The Tool guide lists every tool with a rendered machine thumbnail, slot cost and
 | --- | --- | --- |
 | A train circles a level crossing | Raise the stop paddle | The engine brakes clear of the walking lane. The lights turn green. KIP walks over the return line. |
 | A van leans on a flat tyre | Connect the pump and press three times | The tyre fills, the cab levels and the van rolls into a bay. |
-| A boiler drives a press | Aim the freeze sprayer at the boiler | The piston stops driving the gears. Frost covers the whole frame and the press retracts. |
+| A boiler drives a press | Aim the freeze sprayer at the boiler | The piston stops driving the gears. Ice stays on the boiler and the press retracts. The connecting rod cools to bare steel towards the gears. |
 | A ribbon stretches between poles | Close scissors on the ribbon | The cut ends droop away. |
 | A tower balances on pairs of cards | Blow at its base with the hand fan | The bottom row slips, then the upper cards flutter down. |
 | A rabbit blocks the path | Toss a carrot onto the grass | The rabbit hops aside and takes four bites. |
 | A cloud rains over the track | Open an umbrella | Drops run off the canopy and KIP walks underneath. |
 
-The additional matches in `fieldwork.mjs` pair a loose wheel with a screwdriver, a wilted sunflower with a watering can, a padlock with a key, autumn leaves with a broom, a winch with a crank, a blocked drain with a plunger, a sleeping teddy with an alarm clock, a bat cave with a flashlight, a bouncing baseball with a mitt, a split pipe with repair tape and a confetti balloon with a push pin. Each has its own articulated model and action in `jobs.js`.
+The additional matches in `fieldwork.mjs` pair a loose wheel with a screwdriver, a wilted sunflower with a watering can, a padlock with a key, autumn leaves with a broom, a winch with a crank, a blocked drain with a plunger, a sleeping teddy with an alarm clock, a bat cave with a flashlight, an incoming baseball with a wooden bat, a split pipe with repair tape and a confetti balloon with a push pin. Each has its own articulated model and action in `jobs.js`.
 
 KIP swings the scrap off the deck in one motion and the pieces tumble to rest separately. The rabbit bites off four segments of carrot and leaves the greens on the grass. Falling rain, runoff and impact rings share droplet positions. The two rovers exchange bursts of blue and pink paint as the patrol car follows the weaving devil. These background effects do not affect course results.
 

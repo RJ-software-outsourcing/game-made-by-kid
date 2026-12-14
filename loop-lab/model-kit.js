@@ -58,7 +58,27 @@ function lacquerFinish() {
   return tex
 }
 const lacquer = lacquerFinish()
-for (const m of [M.white, M.pearl, M.ceramic, M.gun, M.steel]) m.roughnessMap = lacquer
+for (const m of [
+  M.white,
+  M.pearl,
+  M.ceramic,
+  M.gun,
+  M.steel,
+  M.teal,
+  M.orange,
+  M.red,
+  M.brass,
+  M.gold,
+  M.ink,
+  M.rubber,
+  M.dark,
+])
+  m.roughnessMap = lacquer
+// Different finishes under the same light, even on small flat panels.
+for (const m of [M.brass, M.steel, M.gun, M.rubber]) {
+  m.bumpMap = lacquer
+  m.bumpScale = m === M.rubber ? 0.008 : 0.0026
+}
 const cache = new Map()
 function geometry(key, create) {
   if (!cache.has(key)) cache.set(key, create())

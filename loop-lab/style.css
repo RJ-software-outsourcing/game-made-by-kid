@@ -1020,6 +1020,10 @@ dialog.atlas {
   align-items: end;
   margin-top: 8px;
 }
+.bench .pair-slot {
+  flex: 1;
+  min-width: 118px;
+}
 .bench label {
   flex: 1;
   font-size: 12px;
@@ -1045,6 +1049,126 @@ dialog.atlas {
   padding-inline: 21px;
 }
 
+#pair-controls {
+  display: none;
+}
+.pair #pair-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 710px);
+  gap: clamp(7px, 2vw, 20px);
+}
+.demo.pair #demo-info,
+.pair #next-demo,
+.pair #back-list {
+  display: none;
+}
+.pair .pair-slot {
+  display: flex;
+  gap: 1px;
+  align-items: stretch;
+  border: 1px solid #ccd5cf;
+  border-radius: 13px;
+  background: #fff;
+  min-width: 0;
+}
+.pair .pair-slot label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-self: center;
+  gap: 1px;
+  font: 600 11px var(--mono);
+  color: #587265;
+  padding: 5px 2px 3px 7px;
+}
+.pair .pair-slot select {
+  font: 650 15px system-ui;
+  min-width: 0;
+  background: transparent;
+  color: #183c2f;
+  border: none;
+  text-overflow: ellipsis;
+  padding: 0;
+  flex: auto;
+}
+.pair .pair-slot button {
+  width: 42px;
+  height: 52px;
+  flex-shrink: 0;
+  line-height: 1;
+  font-size: 27px;
+  border-radius: 11px;
+  color: #267358;
+  background: #edf4ef;
+}
+.pair .pair-slot button:active {
+  background: #d6e4d9;
+}
+.demo.pair footer {
+  justify-content: center;
+  gap: 16px;
+}
+.demo.pair #demo-controls {
+  width: auto;
+}
+.pair #demo-controls #replay {
+  background: #234539;
+  color: white;
+  height: 52px;
+}
+.pair #demo-title strong {
+  font-size: clamp(14px, 2vw, 20px);
+}
+@media (max-width: 720px) {
+  .demo.pair footer {
+    gap: 7px;
+  }
+  .pair #demo-controls #replay {
+    height: 40px;
+  }
+  .pair #pair-controls {
+    gap: 6px;
+  }
+  .pair .pair-slot button {
+    width: 34px;
+  }
+  .pair .pair-slot label {
+    padding-left: 3px;
+  }
+  .pair .pair-slot select {
+    font-size: 13px;
+  }
+}
+@media (max-width: 510px) {
+  .pair #pair-controls {
+    grid-template-columns: 1fr;
+  }
+  .pair .pair-slot button {
+    width: 46px;
+    height: 44px;
+  }
+  .pair .pair-slot label {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    padding: 0 5px;
+  }
+  .pair .pair-slot select {
+    height: 40px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 460px) and (min-width: 511px) {
+  .demo.pair footer {
+    flex-direction: row;
+  }
+  .pair #demo-controls #replay {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+}
 /* Keep the answers in the guide, separate from the clues on the course. */
 .controls #tools,
 .controls #done {

@@ -1,6 +1,6 @@
 import { lessons, tools, demonstration } from './guide.mjs'
 import { soundscape } from './audio.js'
-import { atlas } from './atlas.js'
+import { atlas, pairControls } from './atlas.js'
 import { outtake, mishapSeconds } from './outtakes.mjs'
 import { inventory, art } from './inventory.js'
 import {
@@ -146,6 +146,26 @@ function sync() {
   $('game').className = active ? 'running ' + phase : phase
   if (level.demo) {
     $('game').classList.add('demo')
+    if (level.pair) {
+      $('game').classList.add('pair')
+      const machine = level.stops[0].kind,
+        tool = level.stock[0]
+      const fail = state.mistake && (phase !== 'mishap' || p >= 0.51)
+      const caption = fail
+        ? outtake(tool, machine).caption
+        : phase === 'won'
+          ? 'Perfect match!'
+          : phase === 'cross'
+            ? gear[tool].action
+            : gear[tool].name + ' → ' + gear[machine].obstacle
+      note(fail ? (phase === 'failed' ? 'KIP offline' : 'Oops!') : caption, caption)
+      $('demo-title').replaceChildren()
+      const label = document.createElement('small'),
+        status = document.createElement('strong')
+      label.textContent = fail ? 'TEST BENCH  ·  OOPS!' : 'TEST BENCH'
+      status.textContent = caption
+      $('demo-title').append(label, status)
+    }
     view?.setState(state)
     return
   }
@@ -318,10 +338,23 @@ function openTools(focusKind) {
     selected.scrollIntoView?.({ block: 'center' })
   } else $('close-sheet').focus()
 }
-function showDemo(kind) {
+function pauseCourse() {
   if (!paused)
     paused = { state, track, distance, p, elapsed, velocity, departure, discardTime, pickup, switchTime }
   if ($('sheet').open) $('sheet').close()
+}
+const playPair = pairControls($('pair-controls'), (machine, tool) => {
+  if (graphicsPaused) return
+  pauseCourse()
+  restart(state.index, [[0]], demonstration(machine, tool))
+  distance = state.level.startOffset
+  departure = 1
+  launch(state)
+  tone(534, 0.059, 0, 713)
+  sync()
+})
+function showDemo(kind) {
+  pauseCourse()
   const g = gear[kind]
   $('demo-title').innerHTML =
     '<small>DEMO ' +
@@ -344,7 +377,8 @@ function showDemo(kind) {
 }
 function leaveDemo(backToList) {
   if (!paused) return
-  const kind = state.level.stock[0]
+  const kind = state.level.stock[0],
+    pair = state.level.pair
   ;({ state, track, distance, p, elapsed, velocity, departure, discardTime, pickup, switchTime } =
     paused)
   paused = null
@@ -352,12 +386,12 @@ function leaveDemo(backToList) {
   if (state.choice !== null) view.setRoute(state.choice)
   sync()
   $('tools').focus({ preventScroll: true })
-  if (backToList) openTools(kind)
+  if (backToList) pair ? openSheet('levels') : openTools(kind)
 }
 $('tools').onclick = () => openTools()
 $('done').onclick = () => leaveDemo(false)
 $('back-list').onclick = () => leaveDemo(true)
-$('replay').onclick = () => showDemo(state.level.stock[0])
+$('replay').onclick = () => (state.level.pair ? playPair() : showDemo(state.level.stock[0]))
 $('next-demo').onclick = () => showDemo(tools[(tools.indexOf(state.level.stock[0]) + 1) % tools.length])
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && paused && !$('sheet').open) leaveDemo(true)
@@ -388,18 +422,14 @@ function openSheet(type) {
       state,
       complete,
       routeCount,
-      (i, bench) => {
+      (i) => {
         $('sheet').close()
-        if (bench) {
-          restart(i, [[0]], bench)
-          $('run').click()
-          return
-        }
         restart(i)
         tone(675, 0.105, 0, 860)
       },
       tone,
       () => openTools(),
+      playPair,
     )
   else {
     body.innerHTML =
@@ -561,7 +591,7 @@ function tick(dt) {
 }
 function finishStation() {
   clearStation(state)
-  if (state.level.demo) {
+  if (state.level.demo && !state.mistake) {
     arrive(state)
     voice('proud')
   }

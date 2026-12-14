@@ -15,7 +15,16 @@ import {
   testBench,
 } from '../rules.mjs'
 import { cast, outtake } from '../outtakes.mjs'
-import { gestures, pumpStroke, castPose, durations, actionAt, approach } from '../motion.mjs'
+import {
+  batContact,
+  batImpact,
+  gestures,
+  pumpStroke,
+  castPose,
+  durations,
+  actionAt,
+  approach,
+} from '../motion.mjs'
 import { makeTrack } from '../track.mjs'
 
 test('all 676 bench pairings use the exposed card exactly once, with a distinct caption for each miss', () => {
@@ -79,6 +88,44 @@ test('all tools are needed on several courses and every wrist pose has finite co
         assert.ok(Object.values(castPose(k, i / 100)).every(Number.isFinite))
   }
 })
+test('test bench frames the machine even when the tool does not match', () => {
+  for (const machine of tools)
+    for (const tool of tools) {
+      const l = demonstration(machine, tool)
+      assert.ok(l.demo && l.bench && l.pair)
+      assert.equal(l.stops[0].kind, machine)
+      assert.deepEqual(l.stock, [tool])
+      const play = prepare(0, [[0]], l)
+      assert.ok(launch(play))
+      encounter(play)
+      assert.equal(play.phase, tool === machine ? 'cross' : 'mishap')
+    }
+})
+test('the pitch touches the bat barrel at the instant of contact', () => {
+  const [x, y, z] = batContact(),
+    pose = castPose('bat', batImpact)
+  const d = (actionAt('bat', batImpact).travel * 2 - 1) * (gear.bat.span + approach)
+  const direction = [
+    Math.sin(pose.yaw) * Math.sin(pose.pitch),
+    Math.cos(pose.pitch),
+    Math.cos(pose.yaw) * Math.sin(pose.pitch),
+  ]
+  const diff = [x - pose.x, y - pose.y, z - d - pose.z]
+  const along = diff.reduce((s, v, i) => s + v * direction[i], 0)
+  assert.ok(along > 0.719 && along < 0.961)
+  const distance = Math.hypot(...diff.map((v, i) => v - direction[i] * along))
+  assert.ok(Math.abs(distance - 0.276) < 0.001)
+  assert.ok(
+    castPose('bat', batImpact - 0.05).yaw < pose.yaw && castPose('bat', batImpact + 0.05).yaw > pose.yaw,
+  )
+})
+test('the plunger rim stays over the shallow grate through both compression strokes', () => {
+  for (let i = 0; i <= 60; i++) {
+    const pose = castPose('drain', 0.174 + i * 0.004)
+    assert.ok(Math.abs(pose.y + 0.998 * pose.compression * Math.cos(pose.pitch) - 0.046) < 0.011)
+    assert.ok(Math.abs(-1.69 + pose.z + 0.998 * pose.compression * Math.sin(pose.pitch) + 0.89) < 0.025)
+  }
+})
 test('the deck, approaches and exit signals clear the switch bezels on both routes', () => {
   for (const l of levels.filter((l) => l.branches))
     for (const i of [0, 1]) {
@@ -124,7 +171,8 @@ test('the train runs one way, clears the crossing before KIP steps on it, then r
         const pt = railPoint(train.d)
         if (green) {
           stopped = true
-          assert.ok(Math.abs(pt.x) > 1.39)
+          assert.ok(pt.x > 1.8 && pt.x < 1.9 && pt.z < -1.19)
+          assert.equal(train.v, 0)
         }
         if (Math.abs(z + 1.28) < 0.76)
           assert.ok(green, 'train still moving at ' + p + ' / ' + i + ' / ' + dt)

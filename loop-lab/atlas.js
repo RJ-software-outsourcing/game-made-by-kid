@@ -1,4 +1,4 @@
-import { levels, itinerary, gear, testBench } from './rules.mjs'
+import { levels, itinerary, gear } from './rules.mjs'
 import { makeTrack } from './track.mjs'
 
 // Draw the actual sampled routes, including the alternate track. No extra WebGL contexts.
@@ -48,7 +48,56 @@ function miniature(level) {
   dot(level.nodes.home, 7, '#197e64')
   return canvas
 }
-export function atlas(body, state, complete, routeCount, select, tone, openTools) {
+const lastPair = { machine: 'boots', tool: 'foam' }
+function picker(form, key, selected, label, step) {
+  const wrap = document.createElement('div')
+  wrap.className = 'pair-slot'
+  const name = document.createElement('label')
+  name.textContent = label
+  const el = document.createElement('select')
+  el.setAttribute('aria-label', label)
+  for (const [kind, item] of Object.entries(gear).sort((a, b) => a[1][key].localeCompare(b[1][key]))) {
+    const option = document.createElement('option')
+    option.value = kind
+    option.textContent = item[key]
+    option.selected = kind === selected
+    el.append(option)
+  }
+  name.append(el)
+  if (step) {
+    for (const d of [-1, 1]) {
+      const arrow = document.createElement('button')
+      const action = (d < 0 ? 'Previous ' : 'Next ') + label.toLowerCase()
+      arrow.setAttribute('aria-label', action)
+      arrow.title = action
+      arrow.textContent = d < 0 ? '‹' : '›'
+      arrow.onclick = () => {
+        el.selectedIndex = (el.selectedIndex + d + el.length) % el.length
+        step()
+      }
+      if (d > 0) wrap.append(name)
+      wrap.append(arrow)
+    }
+    el.onchange = step
+  } else wrap.append(name)
+  form.append(wrap)
+  return el
+}
+export function pairControls(form, play) {
+  const change = () => {
+    lastPair.machine = machine.value
+    lastPair.tool = tool.value
+    play(machine.value, tool.value)
+  }
+  const machine = picker(form, 'obstacle', lastPair.machine, 'Machine', change)
+  const tool = picker(form, 'name', lastPair.tool, 'Tool', change)
+  return (m = machine.value, k = tool.value) => {
+    machine.value = m
+    tool.value = k
+    change()
+  }
+}
+export function atlas(body, state, complete, routeCount, select, tone, openTools, tryPair) {
   const tabs = document.createElement('div'),
     grid = document.createElement('div'),
     caption = document.createElement('p')
@@ -61,26 +110,11 @@ export function atlas(body, state, complete, routeCount, select, tone, openTools
   bench.className = 'bench'
   bench.innerHTML = '<summary>Test bench <span>Try any tool on any machine</span></summary>'
   const form = document.createElement('div')
-  function picker(key, selected, label) {
-    const wrap = document.createElement('label')
-    wrap.textContent = label
-    const el = document.createElement('select')
-    for (const [kind, item] of Object.entries(gear).sort((a, b) => a[1][key].localeCompare(b[1][key]))) {
-      const option = document.createElement('option')
-      option.value = kind
-      option.textContent = item[key]
-      option.selected = kind === selected
-      el.append(option)
-    }
-    wrap.append(el)
-    form.append(wrap)
-    return el
-  }
-  const machine = picker('obstacle', state.level.bench ? state.level.stops[0].kind : 'boots', 'Machine')
-  const tool = picker('name', state.level.bench ? state.level.stock[0] : 'foam', 'Tool')
+  const machine = picker(form, 'obstacle', lastPair.machine, 'Machine')
+  const tool = picker(form, 'name', lastPair.tool, 'Tool')
   const run = document.createElement('button')
   run.textContent = 'Try pair'
-  run.onclick = () => select(state.index, testBench(machine.value, tool.value))
+  run.onclick = () => tryPair(machine.value, tool.value)
   form.append(run)
   bench.append(form)
   bench.open = !!state.level.bench

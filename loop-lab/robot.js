@@ -425,6 +425,15 @@ export function buildRobot(parent) {
     )
     const windup = pulse(0, 0.14, 0.22, 0.36, discardTime),
       release = pulse(0.16, 0.38, 0.51, 0.93, discardTime)
+    if (mode === 'bat') {
+      const coil = pulse(0.071, 0.221, 0.262, 0.351, p)
+      const follow = pulse(0.273, 0.404, 0.438, 0.611, p)
+      waist.rotation.y += -0.173 * coil + 0.223 * follow
+      const roll = -0.413 * coil + 0.46 * follow
+      body.rotation.y += roll
+      body.rotation.z += 0.069 * coil - 0.101 * follow
+      head.rotation.y -= roll * 0.85
+    }
     if (mode === 'discard') {
       body.rotation.y += -0.34 * windup + 0.43 * release
       head.rotation.y -= 0.32 * release
