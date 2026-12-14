@@ -56,6 +56,14 @@ export function shutdownFall(seconds) {
   }
 }
 export const durations = {
+  spring: 2.34,
+  prism: 3.34,
+  frost: 3.18,
+  chime: 3.04,
+  fan: 3.16,
+  magnet: 3.54,
+  seed: 3.55,
+  bubble: 3.38,
   jet: 2.95,
   hammer: 3.95,
   board: 2.95,
@@ -64,7 +72,59 @@ export const durations = {
   boots: 2.85,
   striker: 3.14,
 }
+export const gestures = {
+  // Wrist height, reach, pitch, cross-body sweep, final accent
+  prism: [1.13, 0.52, 0.18, 0.15, 0.49],
+  frost: [1.19, 0.44, 1.28, 0.62, 0.51],
+  chime: [1.12, 0.51, 0.23, 0.35, 0.39],
+  fan: [1.27, 0.48, 0.07, 0.22, 0.46],
+  magnet: [1.06, 0.49, 1.29, 0.36, 0.52],
+  seed: [1, 0.51, 0.85, 0.27, 0.32],
+  bubble: [1.28, 0.37, 0.19, 0.42, 0.35],
+  spring: [0.83, 0.43, 0.9, 0.1, 0.21],
+}
+export function castPose(kind, p) {
+  const [height, reach, pitch, sweep, accent] = gestures[kind]
+  const aim = pulse(0, 0.16, accent, accent + 0.16, p)
+  const beat = smooth(0.1, accent, p)
+  const reachUp = kind === 'magnet' ? Math.sin(beat * Math.PI) : 0
+  const wave = kind === 'chime' ? Math.sin(p * 65) * 0.12 : 0
+  return {
+    aim,
+    x: -0.46 + sweep * (0.5 - 0.5 * Math.cos(beat * Math.PI * 2)),
+    y: height + 0.4 * reachUp + 0.12 * Math.sin(beat * Math.PI * 2),
+    z: reach,
+    pitch: pitch - 0.47 * reachUp + wave,
+  }
+}
 const travelKeys = {
+  spring: [
+    [0, 0],
+    [0.19, 0.08],
+    [0.48, 0.48],
+    [0.79, 0.91],
+    [1, 1],
+  ],
+  bubble: [
+    [0, 0],
+    [0.21, 0.035],
+    [0.43, 0.32],
+    [0.76, 0.83],
+    [1, 1],
+  ],
+  ...Object.fromEntries(
+    ['prism', 'chime', 'frost', 'seed', 'fan', 'magnet'].map((k) => [
+      k,
+      [
+        [0, 0],
+        [0.13, 0.058],
+        [0.5, 0.068],
+        [0.63, 0.23],
+        [0.88, 0.78],
+        [1, 1],
+      ],
+    ]),
+  ),
   jet: [
     [0, 0],
     [0.16, 0.07],
@@ -249,7 +309,10 @@ export function actionAt(kind, p) {
   const release = { hammer: [0.6, 0.75], foam: [0.45, 0.64], cell: [0.74, 0.85], striker: [0.49, 0.67] }[
     kind
   ]
-  const w = pulse(0, 0.17, release?.[0] ?? 0.85, release?.[1] ?? 1, p)
+  const cast = gestures[kind] && !['spring', 'bubble'].includes(kind)
+  const w = cast
+    ? pulse(0, 0.12, 0.49, 0.63, p)
+    : pulse(0, 0.17, release?.[0] ?? 0.85, release?.[1] ?? 1, p)
   let lift = 0,
     crouch = 0
   if (kind === 'jet') {
@@ -264,12 +327,26 @@ export function actionAt(kind, p) {
       0.47 * pulse(0.105, 0.217, 0.23, 0.35, p) +
       0.43 * pulse(0.7, 0.8, 0.82, 0.93, p)
     crouch = 0.58 * w
+  } else if (kind === 'spring') {
+    const u = clamp((p - 0.2) / 0.59)
+    lift = 1.55 * 4 * u * (1 - u) + 0.131 * pulse(0.046, 0.134, 0.219, 0.299, p)
+    crouch = 0.94 * pulse(0.035, 0.17, 0.195, 0.29, p) + 0.9 * pulse(0.72, 0.79, 0.81, 0.98, p)
+  } else if (kind === 'bubble') {
+    lift = (1.06 + 0.065 * Math.sin(12 * p)) * pulse(0.14, 0.34, 0.69, 0.92, p)
+    crouch = 0.42 * pulse(0.02, 0.15, 0.17, 0.34, p) + 0.48 * pulse(0.83, 0.92, 0.94, 1, p)
   } else if (kind === 'boots') crouch = 0.49 * w
   else crouch = 0.42 * pulse(0.015, 0.18, 0.43, 0.63, p)
   return { travel: curve(travelKeys[kind], p), lift, crouch, w }
 }
 export const approach = 0.64
-export const pickupSeconds = { hammer: 1.08, board: 0.71, foam: 0.64, cell: 0.58, striker: 0.62 }
+export const pickupSeconds = {
+  ...Object.fromEntries(Object.keys(gestures).map((k) => [k, 0.64])),
+  hammer: 1.08,
+  board: 0.71,
+  foam: 0.64,
+  cell: 0.58,
+  striker: 0.62,
+}
 export const throwTiming = { release: 0.36, landing: 0.9, settled: 1.04 }
 export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime) {
   const rest = 0.2
@@ -309,7 +386,7 @@ export function gripPressure(kind, mode, hand, sourceBag, pickup, p, discardTime
           p,
         )
     )
-  return ['hammer', 'foam', 'striker'].includes(mode) ? 0.98 : rest
+  return gestures[mode] || ['hammer', 'foam', 'striker'].includes(mode) ? 0.98 : rest
 }
 // Place the rubber outsole on the ramp in world space, then solve back into the tilted hip frame.
 export function rampAnkle(ground, lateral, stride, toe, lift) {

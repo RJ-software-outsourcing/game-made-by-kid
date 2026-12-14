@@ -1,5 +1,9 @@
+import { stagecraft } from './stagecraft.js'
+import { gear } from './rules.mjs'
 import { T, PI, V, M, group, box, plate, bake, torus, axle, studioFloorY } from './model-kit.js'
 import {
+  castPose,
+  gestures,
   smooth,
   pulse,
   clamp,
@@ -35,7 +39,7 @@ export function effects(scene, robot) {
     pitchAxis = V(1, 0, 0),
     forwardAxis = V(0, 0, 1)
   const palm = robot.arms[0].elbow
-  for (const kind of ['jet', 'hammer', 'board', 'foam', 'cell', 'boots', 'striker']) {
+  for (const kind of Object.keys(gear)) {
     if (kind === 'boots') continue
     const model = buildGear(kind)
     models[kind] = model
@@ -67,6 +71,7 @@ export function effects(scene, robot) {
     parentRotation = new T.Quaternion(),
     carryGrip = V()
   const gripHeight = {
+    ...Object.fromEntries(Object.keys(gestures).map((k) => [k, k === 'spring' ? 0.385 : 0.194])),
     hammer: hammerGrip.y,
     board: 0.16,
     foam: 0.735,
@@ -287,7 +292,9 @@ export function effects(scene, robot) {
       }
     }
   }
+  const stage = stagecraft(scene, robot, emitters, burst)
   function reset() {
+    stage.clear()
     toss = null
     venting = false
     jetlight.intensity = 0
@@ -320,7 +327,8 @@ export function effects(scene, robot) {
     dropSite,
   }) {
     const phase = state.phase,
-      id = phase === 'cross' ? state.active.kind : null,
+      wrong = phase === 'mishap',
+      id = wrong || phase === 'cross' ? state.active.kind : null,
       stop = track.stations[state.station],
       center = stop?.center ?? 0
     const [x, z, dx, dz] = track.point(distance),
@@ -340,7 +348,7 @@ export function effects(scene, robot) {
         o.scale.setScalar(o.userData.restScale * (pickupSeconds[id] ? 1 : reveal))
       }
     }
-    const fire = id === 'jet' ? pulse(0.035, 0.16, 0.83, 0.94, p) : 0
+    const fire = id === 'jet' ? pulse(0.035, 0.16, wrong ? 0.35 : 0.83, wrong ? 0.48 : 0.94, p) : 0
     thrust(time, fire)
     jetlight.intensity = 5.4 * fire * (1 + 0.055 * Math.sin(36.7 * time))
     if (fire > 0) held.jet.localToWorld(jetlight.position.set(0, -0.23, 0.015))
@@ -386,7 +394,35 @@ export function effects(scene, robot) {
       })
     }
     let wake = null
-    if (id === 'board') {
+    if (gestures[id]) {
+      const tool = held[id],
+        cast = castPose(id, p)
+      robot.root.getWorldQuaternion(rot)
+      const target = rot.multiply(pitchRotation.setFromAxisAngle(pitchAxis, cast.pitch))
+      tool.quaternion.copy(palm.getWorldQuaternion(basis).invert().multiply(target))
+      tool.scale.setScalar(id === 'spring' ? 0.845 : 0.72)
+      tool.position
+        .set(0, -0.49, 0.09)
+        .addScaledVector(end.set(0, gripHeight[id], 0).applyQuaternion(tool.quaternion), -tool.scale.y)
+      if (id === 'spring') {
+        const deploy = pulse(0.013, 0.137, 0.209, 0.46, p)
+        tool.quaternion.slerp(
+          palm.getWorldQuaternion(basis).invert().multiply(robot.root.getWorldQuaternion(rot)),
+          deploy,
+        )
+        robot.root.localToWorld(end.set(0, -0.062, 0.05))
+        tool.position.lerp(palm.worldToLocal(end), deploy)
+        tool.scale.y *= 1 - 0.76 * pulse(0.038, 0.148, 0.181, 0.253, p)
+      }
+    }
+    if (id === 'board' && wrong) {
+      const b = held.board,
+        u = pulse(0.04, 0.31, 0.335, 0.57, p)
+      palm.localToWorld(b.position.set(0, -0.48, 0.06))
+      b.position.addScaledVector(end.set(dx, 0.08, dz), u * 1.29)
+      b.position.y += 0.58 * Math.sin(u * PI)
+      b.rotation.set(-0.69 + u * PI * 2, Math.atan2(dx, dz), 0.53 * (1 - u), 'YXZ')
+    } else if (id === 'board') {
       const b = held.board,
         ride = boardRide(distance, center, stop.half, p),
         carve = -ride.wet * 0.07 * Math.sin(p * 6.28),
@@ -422,6 +458,24 @@ export function effects(scene, robot) {
             0.31 + Math.random() * 0.18,
           )
         })
+    }
+    if (wrong && (id === 'striker' || id === 'cell')) {
+      const prop = held[id]
+      robot.root.getWorldQuaternion(rot)
+      const flick =
+        id === 'striker'
+          ? 1.41 * pulse(0.18, 0.302, 0.334, 0.48, p)
+          : 0.6 * pulse(0.11, 0.21, 0.35, 0.49, p)
+      prop.quaternion.copy(
+        palm
+          .getWorldQuaternion(basis)
+          .invert()
+          .multiply(rot)
+          .multiply(pitchRotation.setFromAxisAngle(pitchAxis, flick)),
+      )
+      prop.position
+        .set(0, -0.49, 0.09)
+        .addScaledVector(end.set(0, gripHeight[id], 0).applyQuaternion(prop.quaternion), -prop.scale.y)
     }
     if (id === 'hammer') {
       hammerHand.align(held.hammer)
@@ -584,7 +638,7 @@ export function effects(scene, robot) {
       hose(false)
       sprayColumn(0)
     }
-    if (id === 'striker') {
+    if (id === 'striker' && !wrong) {
       const tile = Math.min(8, Math.max(0, Math.floor((p - 0.16) / 0.045) + 1))
       while (beat < tile) {
         const [sx, sz, sDx, sDz] = track.point(center - stop.half + 0.25 + beat * 0.335)
@@ -643,6 +697,7 @@ export function effects(scene, robot) {
       beat++
     }
     if (id && id !== 'hammer' && pickup < 1) drawFromPack(id, pickup, bagMount, state.active.bag)
+    stage.play({ state, track, stop, id, p, time, dt, tool: held[id], pickup })
     emitters.draw(dt, pixels)
     return { wake, age }
   }

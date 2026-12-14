@@ -1,3 +1,4 @@
+import { buildInvention } from './inventions.js'
 import {
   T,
   PI,
@@ -20,7 +21,7 @@ import { breakawayWall, liveField, serviceRovers } from './workshop.js'
 import { buildGear } from './gear.js'
 import { makeTrack, deckY } from './track.mjs'
 import { waterBath, flameBank, junctionHalo, burnerBed, chargeDisplay, windPennants } from './optics.js'
-import { cellCycle, gateEnergy, smooth, burnerPorts, quenchTime } from './motion.mjs'
+import { pulse, cellCycle, gateEnergy, smooth, burnerPorts, quenchTime } from './motion.mjs'
 const edge = mat(0xe2dfd3, 0.45, 0.4),
   base = mat(0xd1cdbf, 0.43, 0.42)
 const graphite = mat(0x383c3a, 0.58, 0.41)
@@ -56,6 +57,19 @@ const alternateTread = mat(0x788988, 0.13, 0.77, { map: surface.map })
 const arrowPaint = mat(0xf29432, 0.16, 0.52)
 function buildRoadKit(track, passive = false) {
   const { point, heightAt } = track
+  // Cut each lane to the circular socket. The shoulders end further in than
+  // the tread so the cast rim covers the seam without an exposed square cap.
+  const joints = track.atNode.fork ? [track.atNode.fork, track.atNode.merge] : []
+  function socketDistance(d, w) {
+    for (const joint of joints) {
+      const delta = d - joint
+      if (Math.abs(delta) < 2.4) {
+        const edge = Math.sqrt(1.465 ** 2 - w * w)
+        return d + Math.sign(delta) * (edge - 1.47) * (1 - smooth(1.47, 2.4, Math.abs(delta)))
+      }
+    }
+    return d
+  }
   function strip(p, start, end, left, right, offLeft, offRight, material) {
     const n = Math.max(1, Math.ceil((end - start) / 0.18)),
       pos = [],
@@ -63,12 +77,12 @@ function buildRoadKit(track, passive = false) {
       idx = []
     for (let i = 0; i <= n; i++) {
       const d = start + ((end - start) * i) / n,
-        [x, z, dx, dz] = point(d),
         y = heightAt(d)
       for (const [w, h] of [
         [left, offLeft],
         [right, offRight],
       ]) {
+        const [x, z, dx, dz] = point(socketDistance(d, w))
         pos.push(x - dz * w, y + h, z + dx * w)
         uv.push(d * 1.12, w * 1.12)
       }
@@ -144,6 +158,13 @@ function buildRoadKit(track, passive = false) {
     }
   }
   function road(p, start, end) {
+    for (const at of joints)
+      if (start < at && end > at) {
+        road(p, start, at - 1.47)
+        road(p, at + 1.47, end)
+        return
+      }
+    if (end - start < 0.04) return
     const count = Math.max(1, Math.round((end - start) / 1.6))
     for (let i = 0; i < count; i++) {
       const s = start + ((end - start) * i) / count + 0.01,
@@ -187,12 +208,24 @@ function buildRoadKit(track, passive = false) {
     }
     // The end castings are visible from below on the raised section.
     for (const d of [start + 0.012, end - 0.012]) {
+      if (joints.some((at) => Math.abs(d - at) < 1.55)) continue
       const cap = frame(p, d, true)
       plate(cap, 0, -0.218, 0, 2.17, 0.42, 0.055, 0.024, base, 0.007)
       box(cap, 0, -0.264, 0, 1.64, 0.17, 0.061, graphite)
     }
   }
-  return { frame, road, foot }
+  function exitLights(fixed, moving, at, lamp) {
+    const first = track.stations.find((s) => s.center > at)
+    const end = Math.min(at + 2.58, first.center - first.half - 0.19)
+    for (const side of [-1, 1]) {
+      const x = side * 0.981
+      strip(fixed, at + 1.57, end, x - 0.092, x + 0.092, 0.036, 0.036, M.gun)
+      const lens = strip(moving, at + 1.61, end - 0.041, x - 0.063, x + 0.063, 0.044, 0.044, lamp)
+      lens.userData.ownGeometry = true
+      lens.castShadow = lens.receiveShadow = false
+    }
+  }
+  return { frame, road, foot, exitLights }
 }
 function hazardStripe(g, z) {
   box(g, 0, 0.014, z, 1.98, 0.026, 0.165, M.ink)
@@ -206,7 +239,14 @@ function buildStation(fixed, moving, kit, stop, level) {
     tiles = []
   let wall, field, door, beacon, socket, dockedCell, water, fire, bed, firelight, display, pennants
   for (const side of [-1, 1]) hazardStripe(f, side * (h + 0.075))
+  const machine = buildInvention(kind, f, anim, h)
+  if (machine) return { animate: machine }
   if (kind === 'hammer') {
+    // Rubber dampers and guide tracks catch the wall halves.
+    for (const side of [-1, 1]) {
+      plate(f, side * 0.979, -0.164, 0, 0.251, 0.382, 2 * h, 0.048, M.pearl)
+      box(f, side * 0.98, 0.039, 0, 0.071, 0.021, h * 1.75, M.gun)
+    }
     box(f, 0, -0.13, 0, 2.02, 0.25, 2 * h, surface)
     wall = breakawayWall(f, anim)
     socket = wall.socket
@@ -228,6 +268,9 @@ function buildStation(fixed, moving, kit, stop, level) {
     water = waterBath(anim, h)
     for (const s of [-1, 1]) {
       plate(f, s * 1.051, -0.22, 0, 0.137, 0.554, 2 * h, 0.045, base)
+      // Inlaid scale marks on the sides of the lock.
+      for (let i = -6; i <= 6; i++)
+        box(f, s * 1.054, 0.062, i * 0.174, i % 3 ? 0.064 : 0.119, 0.006, 0.026, i % 3 ? M.gun : M.teal)
       for (const z of [-h + 0.16, h - 0.16]) {
         plate(f, s * 1.061, 0.092, z, 0.16, 0.12, 0.23, 0.04, M.gun)
         box(f, s * 1.061, 0.16, z, 0.104, 0.022, 0.116, M.gold)
@@ -239,6 +282,10 @@ function buildStation(fixed, moving, kit, stop, level) {
     for (let j = 0; j < 13; j++)
       box(f, 0, 0, -h + 0.09 + (j * (2 * h - 0.16)) / 12, 1.96, 0.073, 0.076, M.gun)
     for (const s of [-1, 1]) box(f, s * 1.012, 0.038, 0, 0.093, 0.095, 2 * h, M.brass)
+    for (const s of [-1, 1]) {
+      plate(f, s * 1.033, -0.17, 0, 0.161, 0.351, h * 2, 0.039, M.gun)
+      for (let j = -3; j <= 3; j++) box(f, s * 1.12, -0.169, j * 0.251, 0.018, 0.138, 0.113, M.rubber)
+    }
     const burners = burnerPorts.map(({ x, z }, i) => {
       torus(f, x, 0.045, z, 0.135, 0.024, M.brass, 'y')
       return {
@@ -349,27 +396,36 @@ function buildStation(fixed, moving, kit, stop, level) {
     }
     door = group(anim, 0.96, 0.57, h - 0.1)
     box(door, -0.94, 0, 0, 1.88, 0.14, 0.13, M.gold)
+    for (let i = 0; i < 6; i++)
+      box(door, -0.22 - i * 0.288, 0, -0.072, 0.127, 0.134, 0.018, M.rubber).rotation.z = -0.395
     for (const sign of [-1, 1]) plate(f, sign * 0.98, 0.38, h - 0.1, 0.19, 0.78, 0.27, 0.045, M.gun)
   }
-  function animate(t, p, wake) {
-    if (wall) wall.update(p)
-    if (field) field(t)
+  function animate(t, p, wake, miss) {
+    const kick = pulse(0.25, 0.33, 0.37, 0.61, miss)
+    const shake = Math.sin(59 * miss) * kick
+    if (wall) wall.update(p, shake)
+    if (field) field(t, kick)
     if (kind === 'cell') {
       const energy = gateEnergy(p),
         open = smooth(cellCycle.open, cellCycle.clear, p)
       display(energy, t)
       dockedCell.visible = p >= cellCycle.seat && p < cellCycle.remove
-      door.position.y = 2.67 * open
+      door.position.y =
+        2.67 * open + kick * (0.16 + 0.07 * shake) + 0.037 * pulse(0.809, 0.83, 0.835, 0.87, p)
       door.scale.y = 1 - 0.965 * open
       beacon.material = energy === 1 ? M.cyan : energy > 0 ? M.gold : M.red
     }
-    if (kind === 'striker') door.rotation.z = -smooth(0.535, 0.7, p) * 1.54
+    if (kind === 'striker')
+      door.rotation.z =
+        -smooth(0.535, 0.7, p) * 1.54 - 0.09 * pulse(0.67, 0.701, 0.706, 0.78, p) + 0.152 * shake
     if (pennants) pennants(t)
-    for (const fan of fans) fan.rotation.x = t * 12.4 + 0.45 * Math.sin(t * 2.2)
+    for (const fan of fans) fan.rotation.x = t * 12.4 + 0.45 * Math.sin(t * 2.2) - kick * PI * 1.73
     for (const [i, tile] of tiles.entries())
-      tile.rotation.x = 1.17 * T.MathUtils.smoothstep(p, 0.16 + i * 0.045, 0.27 + i * 0.045)
+      tile.rotation.x =
+        0.34 * kick * Math.sin(35 * miss - i * 0.58) +
+        1.17 * T.MathUtils.smoothstep(p, 0.16 + i * 0.045, 0.27 + i * 0.045)
     if (fire) {
-      fire(t, p < quenchTime(8) + 0.065 ? 1 : 0, p)
+      fire(t, p < quenchTime(8) + 0.065 ? 1 + 0.19 * kick : 0, p)
       bed(t, p)
       // The reflected light recedes toward the ports that are still burning.
       let heat = 0,
@@ -384,9 +440,9 @@ function buildStation(fixed, moving, kit, stop, level) {
       }
       const flicker = 1 + 0.067 * Math.sin(t * 12.4) + 0.032 * Math.sin(t * 26.1 + 2.5)
       if (heat > 0.001) firelight.position.set(x / heat, 0.2, z / heat)
-      firelight.intensity = (heat / burnerPorts.length) * 3.5 * flicker
+      firelight.intensity = (heat / burnerPorts.length) * (3.5 + kick * 4) * flicker
     }
-    if (water) water(t, wake, p)
+    if (water) water(t, kick > 0.1 ? { x: 0.27 * shake, z: -0.65, strength: kick, hit: 0 } : wake, p)
   }
   return { animate, socket }
 }
@@ -417,19 +473,23 @@ export function buildCourse(scene, level, patrolAlert) {
     const alt = tracks[1],
       altKit = roadKits[1]
     const branchStops = alt.stations.filter((s) => level.branches[1].via.includes(s.edge))
-    lay(altKit, alt.atNode.fork + 0.2, alt.atNode.merge - 0.2, branchStops)
+    lay(altKit, alt.atNode.fork + 1.47, alt.atNode.merge - 1.47, branchStops)
   }
   lay(kit, 0, track.length, track.stations)
   if (level.branches) {
     for (const key of ['fork', 'merge']) {
       const [x, z] = level.nodes[key],
         j = group(fixed, x, 0, z)
-      cyl(j, 0, 0.24, 0, 1.44, 1.52, 0.44, M.gun, 64)
+      cyl(j, 0, 0.24, 0, 1.495, 1.52, 0.44, M.gun, 64)
       cyl(j, 0, 0.49, 0, 1.57, 1.5, 0.15, base, 64)
       cyl(j, 0, 0.57, 0, 1.47, 1.51, 0.075, M.pearl, 64)
       cyl(j, 0, 0.619, 0, 1.24, 1.27, 0.045, graphite, 64)
+      torus(j, 0, 0.616, 0, 1.285, 0.024, M.steel, 'y')
+      torus(j, 0, 0.641, 0, 0.73, 0.012, M.gun, 'y')
+      cyl(j, 0, 0.644, 0, 0.49, 0.52, 0.009, M.gun, 48)
+      cyl(j, 0, 0.651, 0, 0.39, 0.41, 0.009, graphite, 48)
       for (let k = 0; k < 12; k++) {
-        const a = (k * PI) / 6
+        const a = (k * PI) / 6 + PI / 12
         cyl(j, Math.cos(a) * 1.37, 0.614, Math.sin(a) * 1.37, 0.042, 0.042, 0.011, M.gun, 8)
       }
       if (key === 'merge') continue
@@ -459,17 +519,12 @@ export function buildCourse(scene, level, patrolAlert) {
         lens.castShadow = lens.receiveShadow = false
         lens.userData.ownFx = true
         // The fork disc can sit behind KIP. Repeat the signal in both kerbs of this exit.
-        const signal = roadKits[i].frame(moving, route.atNode.fork + 2.12, true)
-        const curb = roadKits[i].frame(fixed, route.atNode.fork + 2.12, true)
-        for (const side of [-1, 1]) {
-          plate(curb, side * 0.98, 0.056, 0, 0.205, 0.05, 1.1, 0.078, M.gun)
-          plate(signal, side * 0.98, 0.088, 0, 0.141, 0.026, 0.96, 0.06, lamp).castShadow = false
-        }
+        roadKits[i].exitLights(fixed, moving, route.atNode.fork, lamp)
         return lamp
       })
     }
   }
-  for (const u of [0.24, 0.51, 0.77])
+  for (const u of track.rise[1] - track.rise[0] < 3.7 ? [0.5] : [0.24, 0.51, 0.77])
     kit.foot(fixed, track.rise[0] + (track.rise[1] - track.rise[0]) * u)
   const start = kit.frame(fixed, 0)
   for (let i = 0; i < 8; i++)
@@ -546,11 +601,12 @@ export function buildCourse(scene, level, patrolAlert) {
               : i === state.station
                 ? state.phase === 'cross'
                   ? p
-                  : state.phase === 'discard'
+                  : state.phase === 'discard' && !state.mistake
                     ? 1
                     : 0
                 : 0
-        animate(t, progress, i === state.station ? wake : null)
+        const current = i === state.station
+        animate(t, progress, current ? wake : null, current && state.phase === 'mishap' ? p : 0)
       }
       if (halo) {
         halo(t, state.choice === null)

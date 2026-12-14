@@ -1,3 +1,6 @@
+import { gestures, castPose } from './motion.mjs'
+import { outtake } from './outtakes.mjs'
+import { pratfall } from './stagecraft.js'
 import {
   T,
   PI,
@@ -83,8 +86,8 @@ function packShell(body, side) {
   box(lid, 0, 0.054, -0.195, 0.174, 0.008, 0.123, color)
   bake(lid)
   mount.userData.lid = lid
-  mount.userData.indicators = Array.from({ length: 4 }, (_, i) =>
-    box(mount, (i - 1.5) * 0.062, 0.105, -0.234, 0.043, 0.025, 0.012, M.rubber),
+  mount.userData.indicators = Array.from({ length: 5 }, (_, i) =>
+    box(mount, (i - 2) * 0.054, 0.105, -0.234, 0.043, 0.025, 0.012, M.rubber),
   )
   return mount
 }
@@ -467,6 +470,14 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         [x, z, dx, dz] = road.point(stop.center),
         y = road.heightAt(stop.center)
       const h = {
+        spring: 0.89,
+        prism: 1.88,
+        frost: 0.18,
+        chime: 1.84,
+        fan: 2.2,
+        magnet: 1.31,
+        seed: 0.19,
+        bubble: 0.59,
         hammer: 1.65,
         cell: 2.9,
         boots: 1.68,
@@ -593,12 +604,24 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     const { phase, station } = state,
       stop = track.stations[station],
       planning = phase === 'pack',
-      id = phase === 'cross' ? stop.kind : null,
+      wrong = phase === 'mishap',
+      id = wrong ? state.mistake : phase === 'cross' ? stop.kind : null,
+      gag = wrong ? pratfall(outtake(id, stop.kind).beat, p) : null,
       getting = id && pickup < 1
     const motion = id ? actionAt(id, p) : { lift: 0, w: 0, crouch: 0 },
       [x, z, dx, dz] = track.point(distance),
       base = track.walkHeight(distance)
-    const flight = id === 'jet' ? flightBypass(motion.travel, stop.half) : null
+    if (wrong) {
+      motion.lift =
+        (id === 'jet'
+          ? 0.83 * pulse(0.08, 0.23, 0.37, 0.54, p)
+          : id === 'spring'
+            ? 0.69 * pulse(0.16, 0.3, 0.35, 0.48, p)
+            : 0) + gag.jump
+      motion.w = pulse(0.025, 0.15, 0.55, 0.88, p)
+      motion.crouch = 0.48 * pulse(0.1, 0.17, 0.3, 0.43, p) + 0.5 * gag.hit
+    }
+    const flight = !wrong && id === 'jet' ? flightBypass(motion.travel, stop.half) : null
     const [, , nx, nz] = track.point(distance + 0.39),
       turn = clamp((dx * nz - dz * nx) * 3, -1, 1),
       forward = Math.atan2(dx, dz),
@@ -618,7 +641,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     junctionGaze += (glance - junctionGaze) * ease(dt, 5)
     walk +=
       ((phase === 'run' ? smooth(0.66, 1, departure) : id && !getting ? 1 : 0) - walk) * ease(dt, 10)
-    const carved = id === 'board' ? boardRide(distance, stop.center, stop.half, p) : null
+    const carved = !wrong && id === 'board' ? boardRide(distance, stop.center, stop.half, p) : null
     const side = flight?.side ?? (carved?.wet ?? 0) * 0.07 * Math.sin(p * 6.28)
     fault = phase === 'failed' ? fault + dt : 0
     celebration = phase === 'won' ? celebration + dt : 0
@@ -630,7 +653,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       z + dx * side + dz * skid,
     )
     robot.root.rotation.order = 'YXZ'
-    robot.root.rotation.y = yaw
+    robot.root.rotation.y = yaw + (gag?.spin ?? 0)
     robot.root.rotation.z = fall?.roll ?? flight?.bank ?? carved?.roll ?? 0
     const slope = (track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12
     if (fall) robot.root.rotation.x = fall.angle - Math.atan(slope)
@@ -665,6 +688,16 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       celebration: smooth(0, 0.46, celebration),
     })
     if (fall) seatOnDeck(distance, base, x, z, dx, dz)
+    if (gag) {
+      robot.body.rotation.x += gag.lean
+      robot.body.rotation.z += 0.21 * gag.wobble + gag.shake
+      robot.head.rotation.x -= 0.32 * gag.hit
+      robot.head.rotation.z += 0.19 * gag.wobble
+      for (const [i, arm] of robot.arms.entries()) {
+        arm.shoulder.rotation.z += (i ? 1 : -1) * gag.hit * (1.12 + 0.35 * Math.sin(p * 47 + i))
+        arm.elbow.rotation.x -= 0.41 * gag.hit
+      }
+    }
     const usingHammer = state.active?.kind === 'hammer'
     if (getting && !usingHammer) {
       const bag = state.active.bag,
@@ -683,10 +716,23 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       if (bag === 1) robot.reachArm(0, gripTarget, pulse(0.5, 0.73, 0.8, 1, pickup))
       robot.head.rotation.y += s * 0.38 * pulse(0.02, 0.26, 0.49, 0.78, pickup)
     }
-    const fixture = stop ? course.sockets.get(stop.edge) : null
+    const fixture = !state.mistake && stop ? course.sockets.get(stop.edge) : null
     const socket = usingHammer && state.active.bag === 1 ? fixture?.userData.otherHand : fixture
     const contact = toolContact(id, p)
-    if (usingHammer) {
+    if (wrong && usingHammer) {
+      const pitch =
+        0.9 - 1.98 * pulse(0.04, 0.19, 0.22, 0.31, p) + 0.78 * pulse(0.22, 0.31, 0.35, 0.46, p)
+      hammerHand.pose(
+        state.active.bag,
+        Math.abs(packs[state.active.bag].position.x),
+        'cross',
+        pickup,
+        0,
+        null,
+        null,
+        pitch,
+      )
+    } else if (usingHammer) {
       const bag = state.active.bag
       hammerHand.pose(bag, Math.abs(packs[bag].position.x), phase, pickup, discardTime, socket, contact)
     } else if (socket && contact?.weight) {
@@ -694,6 +740,18 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       robot.reachArm(0, gripTarget, contact.weight)
       robot.head.rotation.x += contact.weight * (id === 'cell' ? 0.14 : 0.22)
       robot.head.rotation.y -= contact.weight * 0.23
+    }
+    if (gestures[id] && !getting) {
+      const cast = castPose(id, p)
+      robot.root.localToWorld(gripTarget.set(cast.x, cast.y, cast.z))
+      robot.reachArm(0, gripTarget, cast.aim)
+      robot.head.rotation.y += cast.x * cast.aim * 0.37
+      robot.head.rotation.x += (1.35 - cast.y) * cast.aim * 0.49
+    }
+    if (wrong && !getting && ['cell', 'striker'].includes(id)) {
+      const push = pulse(0.09, 0.287, 0.345, 0.52, p)
+      robot.root.localToWorld(gripTarget.set(-0.38, 1.23 - 0.22 * push, 0.28 + 0.44 * push))
+      robot.reachArm(0, gripTarget, push)
     }
     if (id === 'foam') {
       const aim = foamAim(p),

@@ -1,3 +1,4 @@
+import { invention } from './inventions.js'
 import { PI, M, group, box, oval, cyl, axle, torus, plate, tube, rod, print, bake } from './model-kit.js'
 export function buildGear(kind, looseHose = false) {
   const g = group()
@@ -113,5 +114,6 @@ export function buildGear(kind, looseHose = false) {
     axle(g, 0, 0.66, 0.25, 0.132, 0.38, M.orange)
     for (const x of [-0.202, 0.202]) axle(g, x, 0.66, 0.25, 0.116, 0.033, M.rubber)
   }
+  invention(g, kind)
   return bake(g)
 }

@@ -1,4 +1,13 @@
-import { clamp, smooth, pulse, legAngles, rampAnkle, gripPressure, hammerEffort } from './motion.mjs'
+import {
+  gestures,
+  clamp,
+  smooth,
+  pulse,
+  legAngles,
+  rampAnkle,
+  gripPressure,
+  hammerEffort,
+} from './motion.mjs'
 import {
   T,
   PI,
@@ -451,6 +460,12 @@ export function buildRobot(parent) {
         actionZ = s * (working ? 0.34 : 0.32 + 0.42 * drive)
         actionElbow = working ? -0.9 : -0.76 - 0.54 * load + 0.34 * drive
       }
+      if (gestures[mode]) {
+        const air = mode === 'bubble' || mode === 'spring'
+        actionX = air ? -0.18 + 0.62 * s * Math.sin(p * PI) : -0.71 + 0.39 * s * Math.sin(p * 8)
+        actionZ = s * (air ? 0.18 + 0.91 * Math.sin(p * PI) : 0.46)
+        actionElbow = air ? -0.61 : -0.94
+      }
       if (mode === 'board') {
         actionZ = s * (0.76 + 0.24 * Math.sin(p * 9 + s))
         actionX = -0.22 + 0.36 * s * Math.sin(6 * p)
@@ -504,6 +519,11 @@ export function buildRobot(parent) {
       if (mode === 'hammer') {
         az = (s === hammerSide ? -0.24 : 0.24) - shift
         al = 0
+      }
+      if (mode === 'spring' || mode === 'bubble') {
+        const float = pulse(0.16, 0.33, 0.67, 0.83, p)
+        al = (s > 0 ? 0.16 : 0.35) * float
+        az = s * (0.097 + 0.184 * float)
       }
       if (mode === 'board') {
         az = s * 0.21

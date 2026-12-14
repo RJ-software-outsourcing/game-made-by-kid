@@ -1,3 +1,4 @@
+import { buildTrials } from './trials.mjs'
 // Every physical copy has its own inventory index. A large tool is still one stack entry.
 export const gear = {
   jet: {
@@ -43,9 +44,53 @@ export const gear = {
     action: 'Starting the chain',
     span: 1.48,
   },
+  spring: {
+    name: 'Pogo pad',
+    size: 2,
+    obstacle: 'Turnstile',
+    action: 'Vaulting the sweep arm',
+    span: 1.36,
+  },
+  prism: { name: 'Prism', size: 1, obstacle: 'Light lock', action: 'Splitting the beam', span: 1.15 },
+  frost: {
+    name: 'Frost coil',
+    size: 2,
+    obstacle: 'Lava bath',
+    action: 'Laying a trail of ice',
+    span: 1.55,
+  },
+  chime: {
+    name: 'Tuning fork',
+    size: 1,
+    obstacle: 'Crystal choir',
+    action: 'Finding the resonant note',
+    span: 1.25,
+  },
+  fan: { name: 'Turbo fan', size: 1, obstacle: 'Windmill', action: 'Spinning up the sails', span: 1.21 },
+  magnet: {
+    name: 'Flux magnet',
+    size: 2,
+    obstacle: 'Scrap pile',
+    action: 'Sorting the scrap',
+    span: 1.32,
+  },
+  seed: {
+    name: 'Seed pod',
+    size: 1,
+    obstacle: 'Dry garden',
+    action: 'Growing a leaf bridge',
+    span: 1.52,
+  },
+  bubble: {
+    name: 'Bubble wand',
+    size: 2,
+    obstacle: 'Pin rollers',
+    action: 'Floating above the pins',
+    span: 1.42,
+  },
 }
 const S = (edge, kind, t = 0.5) => ({ edge, kind, t })
-export const levels = [
+const originals = [
   {
     name: 'First Flight',
     lesson: 'Pack for the live gap, then the breakaway wall.',
@@ -147,7 +192,20 @@ export const levels = [
     rise: 'mid',
   },
 ]
+export const levels = buildTrials(originals, gear, S)
+export const itinerary = levels
+  .map((_, i) => i)
+  .sort((a, b) => levels[a].difficulty - levels[b].difficulty || levels[a].trial - levels[b].trial)
 export const clues = {
+  spring: 'The bar sweeps across the floor. Store energy in a short crouch and vault over it.',
+  prism: 'One white ray, three dark receivers. Separate the light into colours to unlock the shutters.',
+  frost: 'The molten rock needs a quick chill. Make solid stepping stones before crossing.',
+  chime: 'These crystals hum at the same pitch. Match that note and they will crumble together.',
+  fan: 'The sails are still. A strong gust will turn the axle and wind the barrier up.',
+  magnet:
+    'The rusty cubes are all iron. Pull them up without touching them and sort them into the bins.',
+  seed: 'The planter has soil and water. Grow something wide enough to carry KIP across.',
+  bubble: 'The pins spin too quickly for a hop. Float gently over the entire row inside a film of air.',
   jet: 'Blue current crackles across the bottom of the trench. Keep clear of the live rails and reach the far bank.',
   hammer:
     'The ceramic panels meet at a weak seam. Strike the marked face until the panels break and the lane opens.',
@@ -165,9 +223,27 @@ export function routeFor(level, choice = 0) {
   }
 }
 export const bagName = (i) => (i === 0 ? 'A' : 'B')
-export function prepare(index = 0, packs) {
-  const level = levels[index],
-    stacks = packs ? packs.map((s) => s.slice()) : level.capacities.map(() => [])
+export function testBench(machine, tool) {
+  return {
+    bench: true,
+    name: gear[machine].obstacle,
+    lesson: 'One tool. One machine. See what happens.',
+    nodes: {
+      home: [-2.91, 2.13],
+      east: [4.1, 2.13],
+      rear: [4.1, -2.13],
+      west: [-5.17, -2.13],
+      bend: [-5.17, 2.13],
+    },
+    path: ['home', 'east', 'rear', 'west', 'bend'],
+    rise: 'rear',
+    stops: [S('home', machine, 0.55)],
+    stock: [tool],
+    capacities: [gear[tool].size],
+  }
+}
+export function prepare(index = 0, packs, level = levels[index]) {
+  const stacks = packs ? packs.map((s) => s.slice()) : level.capacities.map(() => [])
   return {
     index,
     level,
@@ -242,8 +318,15 @@ export function encounter(state) {
   const stop = state.stops[state.station],
     matches = available(state.stacks, state.level.stock, stop.kind)
   if (!matches.length) {
-    state.phase = 'failed'
     state.failed = stop
+    const bag = state.stacks.findIndex((stack) => stack.length)
+    if (bag < 0) state.phase = 'failed'
+    else {
+      const id = state.stacks[bag].at(-1)
+      state.active = { kind: state.level.stock[id], bag, id, released: false }
+      state.mistake = state.active.kind
+      state.phase = 'mishap'
+    }
     return
   }
   let bag = matches[0]
@@ -269,7 +352,7 @@ export function encounter(state) {
   return stop.kind
 }
 export function startDiscard(state) {
-  if (state.phase === 'cross') state.phase = 'discard'
+  if (state.phase === 'cross' || state.phase === 'mishap') state.phase = 'discard'
 }
 export function releaseTool(state) {
   if (state.phase !== 'discard' || state.active.released) return false
@@ -280,7 +363,13 @@ export function releaseTool(state) {
   state.active.released = true
   return true
 }
+export function finishMishap(state) {
+  if (state.phase !== 'discard' || !state.mistake || !state.active.released) return
+  state.active = null
+  state.phase = 'failed'
+}
 export function clearStation(state) {
+  if (state.mistake) return finishMishap(state)
   if (state.phase === 'discard' && state.active.released) {
     state.active = null
     state.station++

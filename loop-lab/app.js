@@ -1,6 +1,10 @@
+import { soundscape } from './audio.js'
+import { atlas } from './atlas.js'
+import { outtake, mishapSeconds } from './outtakes.mjs'
 import { inventory } from './inventory.js'
 import {
   levels,
+  itinerary,
   gear,
   bagName,
   prepare,
@@ -84,8 +88,6 @@ let state = prepare(),
   pickup = 1,
   last = 0,
   discardTime = 0,
-  mute = true,
-  context,
   graphicsPaused = false,
   ready = false
 let frameTotal = 0,
@@ -98,42 +100,22 @@ function persist() {
     )
   } catch {}
 }
+const audio = soundscape(),
+  { tone, voice } = audio
 function soundButton() {
+  const mute = audio.muted
   const el = $('sound')
   el.innerHTML = icon(mute ? 'mute' : 'volume')
   el.setAttribute('aria-pressed', String(!mute))
   el.title = mute ? 'Enable sound' : 'Mute sound'
   el.setAttribute('aria-label', el.title)
 }
-function tone(freq, duration = 0.12, delay = 0, to = freq * 0.84, type = 'sine') {
-  if (mute || !context) return
-  const t = context.currentTime + delay,
-    o = context.createOscillator(),
-    gain = context.createGain()
-  o.type = type
-  o.frequency.setValueAtTime(freq, t)
-  o.frequency.exponentialRampToValueAtTime(to, t + duration)
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.exponentialRampToValueAtTime(0.044, t + 0.012)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration)
-  o.connect(gain).connect(context.destination)
-  o.start(t)
-  o.stop(t + duration + 0.02)
-}
-$('sound').onclick = async () => {
-  mute = !mute
-  if (!mute) {
-    try {
-      context ??= new (window.AudioContext || window.webkitAudioContext)()
-      await context.resume()
-    } catch {
-      mute = true
-    }
-  }
+$('sound').onclick = () => {
+  audio.toggle()
   soundButton()
-  tone(640)
 }
 soundButton()
+const nextCourse = () => (state.level.bench ? undefined : itinerary[itinerary.indexOf(state.index) + 1])
 function note(title, text) {
   $('headline').textContent = title
   $('hint').textContent = text
@@ -157,10 +139,12 @@ const bags = inventory($('compartments'), $('inventory'), $('loose-tools'), {
 function sync() {
   const { phase, level, station } = state,
     planning = phase === 'pack',
-    active = ['run', 'cross', 'discard', 'junction'].includes(phase),
+    active = ['run', 'cross', 'mishap', 'discard', 'junction'].includes(phase),
     stop = state.stops[station]
   $('game').className = active ? 'running ' + phase : phase
-  $('number').textContent = String(state.index + 1).padStart(2, '0') + ' / 05'
+  $('number').textContent = level.bench
+    ? 'TEST BENCH'
+    : 'LEVEL ' + level.difficulty + ' · ' + String(level.trial).padStart(2, '0') + ' / 06'
   $('title').textContent = level.name
   $('choose').disabled = active || graphicsPaused
   $('run').disabled = !ready || graphicsPaused || (planning && !state.stacks.some((s) => s.length))
@@ -175,13 +159,17 @@ function sync() {
   $('run-icon').innerHTML = icon(
     phase === 'won' || phase === 'failed' ? 'reset' : active ? 'stop' : 'play',
   )
-  $('next').hidden = phase !== 'won'
-  $('next').textContent = state.index === levels.length - 1 ? 'Courses' : 'Next course'
+  $('next').hidden = phase !== 'won' && !(phase === 'failed' && level.bench)
+  $('next').textContent = level.bench
+    ? 'Try another pair'
+    : nextCourse() === undefined
+      ? 'Courses'
+      : 'Next course'
   if (phase === 'junction') note('Track switch', 'Watch for the green exit.')
   if (planning)
     note(
       'Load KIP',
-      state.index === 0
+      !level.bench && state.index === 0
         ? 'Drop tools into the open bag. The last one in comes out first.'
         : level.lesson,
     )
@@ -207,7 +195,14 @@ function sync() {
       'Discarding ' + gear[state.active.kind].name.toLowerCase(),
       'Stack ' + bagName(state.active.bag),
     )
-  if (phase === 'failed') note('KIP offline', 'No matching tool on top. Tap the station for a clue.')
+  if (phase === 'mishap')
+    note(
+      'Trying ' + gear[state.mistake].name.toLowerCase(),
+      gear[stop.kind].obstacle + ' · Stack ' + bagName(state.active.bag),
+    )
+  if (state.mistake && (phase !== 'mishap' || p >= 0.51))
+    note(phase === 'failed' ? 'KIP offline' : 'Oops!', outtake(state.mistake, stop.kind).caption)
+  else if (phase === 'failed') note('KIP offline', 'The bag is empty. Tap the station for a clue.')
   if (phase === 'won')
     note(
       'Home safe!',
@@ -218,15 +213,17 @@ function sync() {
             ' of ' +
             level.branches.length +
             ' routes cleared.'
-        : level.name + ' complete · ' + state.stops.length + ' stations cleared.',
+        : level.bench
+          ? 'Test passed. Try another pair in Courses.'
+          : level.name + ' complete · ' + state.stops.length + ' stations cleared.',
     )
   bags.render(state)
   view?.setState(state)
 }
-function restart(index, packs) {
+function restart(index, packs, level = levels[index]) {
   bags.cancel()
   frameCount = frameTotal = 0
-  state = prepare(index, packs)
+  state = prepare(index, packs, level)
   track = makeTrack(state.level)
   distance = elapsed = p = velocity = discardTime = departure = 0
   pickup = 1
@@ -266,6 +263,7 @@ function switchTrack() {
   tone(730)
 }
 function stationHint(kind) {
+  $('sheet').classList.remove('atlas')
   $('sheet-kicker').textContent = 'STATION CLUE'
   $('sheet-title').textContent = gear[kind].obstacle
   const para = document.createElement('p')
@@ -280,31 +278,28 @@ function openSheet(type) {
   $('sheet-title').textContent = chooser ? 'Choose a course' : 'How to play'
   const body = $('sheet-body')
   body.replaceChildren()
+  $('sheet').classList.toggle('atlas', chooser)
   if (chooser)
-    for (const [i, l] of levels.entries()) {
-      const b = document.createElement('button')
-      b.className = 'level-option' + (i === state.index ? ' active' : '')
-      b.innerHTML =
-        '<b>' +
-        String(i + 1).padStart(2, '0') +
-        '</b><strong>' +
-        l.name +
-        '</strong><small>' +
-        (routeCount(i)
-          ? routeCount(i) + ' / ' + l.branches.length + ' routes ✓'
-          : complete.has(i)
-            ? 'Cleared ✓'
-            : l.capacities.length + ' stack' + (l.capacities.length > 1 ? 's' : '')) +
-        '</small>'
-      b.onclick = () => {
+    atlas(
+      body,
+      state,
+      complete,
+      routeCount,
+      (i, bench) => {
         $('sheet').close()
+        if (bench) {
+          restart(i, [[0]], bench)
+          $('run').click()
+          return
+        }
         restart(i)
-      }
-      body.append(b)
-    }
+        tone(675, 0.105, 0, 860)
+      },
+      tone,
+    )
   else {
     body.innerHTML =
-      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Release a tool at the bag opening above its stack, or tap the tool and then that opening. Each tool fills one or two slots.</li><li>Each compartment is a stack. Drag its top card onto the field or to the opening above another stack. Tap the top card to return it to the tray. KIP can use either top tool.</li><li>Pack for both exits. When KIP reaches the amber switch, it randomly opens one track. Follow the green light.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
+      '<ul><li>Tap a station to inspect it. Follow the numbered stations home.</li><li>Release a tool at the bag opening above its stack, or tap the tool and then that opening. Each tool fills one or two slots.</li><li>Each compartment is a stack. Drag its top card onto the field or to the opening above another stack. Tap the top card to return it to the tray. KIP checks both tops. If neither matches, KIP tries the first available tool, starting with stack A. Repack restores your loadout.</li><li>Pack for both exits. When KIP reaches the amber switch, it randomly opens one track. Follow the green light.</li><li>Drag the field to orbit. Pinch or scroll to zoom in. Move two fingers together or Shift-drag to pan. Fit course restores the wide view.</li></ul>'
   }
   $('sheet').showModal()
 }
@@ -319,13 +314,13 @@ $('sheet').onclick = (e) => {
 $('choose').onclick = () => openSheet('levels')
 $('help').onclick = () => openSheet('guide')
 $('next').onclick = () => {
-  if (state.index === levels.length - 1) openSheet('levels')
-  else restart(state.index + 1)
+  if (nextCourse() === undefined) openSheet('levels')
+  else restart(nextCourse())
 }
 $('run').onclick = () => {
   bags.cancel()
   if (state.phase === 'won') {
-    restart(state.index, state.loadout)
+    restart(state.index, state.loadout, state.level)
     note(
       'Ready for another run',
       state.level.branches
@@ -335,14 +330,19 @@ $('run').onclick = () => {
     return
   }
   if (state.phase !== 'pack') {
-    restart(state.index, state.loadout)
+    restart(state.index, state.loadout, state.level)
     return
   }
   if (launch(state)) {
-    tone(410)
-    tone(620, 0.16, 0.12)
+    voice('hello')
     sync()
   }
+}
+function discard(kind) {
+  startDiscard(state)
+  discardTime = 0
+  view.beginDiscard(kind)
+  sync()
 }
 function tick(dt) {
   time += dt
@@ -357,21 +357,26 @@ function tick(dt) {
       remaining = end - distance
     const desired = (stop ? 1.1 : 0.65) + (cruise - (stop ? 1.1 : 0.65)) * smooth(0, 1.75, remaining)
     velocity += (desired - velocity) * (1 - Math.exp(-dt * 8))
+    const foot = Math.floor(distance / 0.74)
     distance = Math.min(end, distance + velocity * dt)
+    if (foot !== Math.floor(distance / 0.74)) audio.step(foot)
     if (distance < end) return
     if (atFork) {
       switchTime = 0
       awaitJunction(state)
+      voice('curious')
       velocity = 0
       sync()
       return
     }
     if (stop) {
-      const id = encounter(state)
+      encounter(state)
+      const id = state.active?.kind
       p = 0
       elapsed = -(pickupSeconds[id] ?? 0)
       pickup = elapsed < 0 ? 0 : 1
-      if (!id) tone(185, 0.27)
+      if (!id) voice('sleepy')
+      else if (state.mistake) voice('curious')
       else if (id === 'jet') {
         tone(160, 0.34, 0.12, 650, 'triangle')
       } else if (id === 'board') {
@@ -379,9 +384,10 @@ function tick(dt) {
       } else tone(480, 0.12, 0.2)
     } else {
       arrive(state)
-      complete.add(state.index)
+      if (!state.level.bench) complete.add(state.index)
       if (state.choice !== null) clearedRoutes.add(state.index + '/' + state.choice)
       persist()
+      voice('proud')
       tone(570)
       tone(760, 0.14, 0.12)
       tone(960, 0.23, 0.27)
@@ -390,15 +396,30 @@ function tick(dt) {
   } else if (state.phase === 'junction') {
     switchTime += dt
     if (switchTime >= 1.05) switchTrack()
-  } else if (state.phase === 'cross') {
-    const prev = p
+  } else if (state.phase === 'cross' || state.phase === 'mishap') {
+    const prev = p,
+      kind = state.active.kind,
+      wrong = state.phase === 'mishap'
     elapsed += dt
     if (pickup < 1) {
-      pickup = Math.min(1, 1 + elapsed / pickupSeconds[stop.kind])
+      pickup = Math.min(1, 1 + elapsed / pickupSeconds[kind])
       if (pickup < 1) return
       sync()
     }
-    p = Math.min(1, elapsed / durations[stop.kind])
+    p = Math.min(1, Math.max(0, elapsed / (wrong ? mishapSeconds : durations[kind])))
+    audio.use(kind, prev, p)
+    if (wrong) {
+      if (prev < 0.31 && p >= 0.31) {
+        tone(275, 0.118, 0, 108, 'triangle')
+        voice('surprise')
+      }
+      if (prev < 0.51 && p >= 0.51) {
+        voice('panic')
+        sync()
+      }
+      if (p === 1) discard(kind)
+      return
+    }
     const half = stop.half + approach
     distance = stop.center - half + 2 * half * actionAt(stop.kind, p).travel
     if (stop.kind === 'hammer')
@@ -417,12 +438,7 @@ function tick(dt) {
         const at = 0.16 + j * 0.045
         if (prev < at && p >= at) tone(245 + j * 45, 0.045, 0, 200 + j * 40, 'triangle')
       }
-    if (p === 1) {
-      startDiscard(state)
-      discardTime = 0
-      view.beginDiscard(stop.kind)
-      sync()
-    }
+    if (p === 1) discard(kind)
   } else if (state.phase === 'discard') {
     discardTime += dt
     if (discardTime >= throwTiming.release && releaseTool(state)) {
@@ -432,7 +448,8 @@ function tick(dt) {
     if (discardTime >= throwTiming.settled) {
       clearStation(state)
       velocity = 1.18
-      tone(790, 0.07)
+      if (state.mistake) voice('sleepy')
+      else tone(790, 0.07)
       sync()
     }
   }

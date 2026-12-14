@@ -14,7 +14,7 @@ export function hammerRig(robot) {
     get side() {
       return hand === 1 ? 1 : -1
     },
-    pose(index, mouthX, phase, pickup, discardTime, socket, contact) {
+    pose(index, mouthX, phase, pickup, discardTime, socket, contact, missPitch) {
       hand = index
       const side = this.side,
         drawing = phase === 'cross' && pickup < 1
@@ -27,6 +27,12 @@ export function hammerRig(robot) {
         robot.head.rotation.y += side * 0.16 * aim
       }
       pitch = carry.pitch + ((contact?.pitch ?? carry.pitch) - carry.pitch) * aim
+      if (!drawing && missPitch != null) {
+        pitch = missPitch
+        robot.root.localToWorld(
+          wrist.set(side * 0.723, 1.08 + 0.37 * Math.cos(pitch), 0.31 + 0.14 * Math.sin(pitch)),
+        )
+      }
       size = drawing ? smooth(0.12, 0.38, pickup) : 1
       const weight = drawing
         ? smooth(0, 0.16, pickup)

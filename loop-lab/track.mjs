@@ -57,12 +57,13 @@ export function makeTrack(level, choice = 0) {
       l = dist(a, b) || 1
     return [...p, (b[0] - a[0]) / l, (b[1] - a[1]) / l]
   }
-  const rise = edges[level.rise]
+  const rise = [...edges[level.rise]]
+  if (level.branches && Math.abs(rise[1] - atNode.fork) < 0.01) rise[1] -= 1.7
   function heightAt(d) {
     const t = (d - rise[0]) / (rise[1] - rise[0])
     if (t <= 0 || t >= 1) return deckY
     const ramp = Math.min(1, t / 0.36, (1 - t) / 0.36)
-    return deckY + 0.92 * ramp * ramp * (3 - 2 * ramp)
+    return deckY + Math.min(0.92, (rise[1] - rise[0]) * 0.138) * ramp * ramp * (3 - 2 * ramp)
   }
   const hubs = level.branches
     ? ['fork', 'merge'].map((key) => ({ at: atNode[key], center: level.nodes[key] }))

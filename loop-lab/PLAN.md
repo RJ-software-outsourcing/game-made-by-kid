@@ -1,16 +1,24 @@
-# Loop Lab · Five field trials
+# Loop Lab · Thirty field trials
 
 KIP leaves the checkered gate, clears the machines and comes home. The player packs before launch for both possible tracks. The switch randomly opens an exit only when KIP reaches the junction.
+
+## Course selection
+
+The course title opens five difficulty tabs. Each has six unrestricted trials, an actual track preview and progress marks. The first trial in each tab retains the original save key. The next button advances in tab order. Test bench runs any of the 225 machine and tool pairs on a short circuit outside medal tracking.
+
+Each new tool has a dedicated mechanical action. A compressed pogo pad clears a rotating arm. A prism divides a beam between three receivers. A frost coil solidifies molten stepping stones. A tuning fork shakes a crystal choir. A hand fan drives a windmill gate. A magnet sorts scrap into side bins. Seeds grow a leaf bridge. A bubble wand carries KIP over pin rollers.
+
+All 210 off-diagonal pairs specify a physical response and a punch line in `outtakes.mjs`. The attempted tool drives KIP’s pose and the outgoing effect. The machine supplies the impact point, material, recoil and counterattack. KIP reacts and lets go before shutting down. The sound engine synthesizes original pitched robot calls, footfalls and machine sounds following the first user interaction. The sound switch remembers its state.
 
 ## Packing and running
 
 The open backpack sits in the lower-left corner of the field. Later courses add a second stack inside the same bag. Drop a tool through the mouth above either compartment to watch it settle into one or two slots. Only the top card can be dragged out. Park it anywhere on the screen, move it between stacks, or tap to send it back to the tray. Release over the left or right half of the opening to load its stack. A drop against the bag body returns the card to its original place. Tapping a tool and then its opening also works. Both columns stay visible during the run.
 
-KIP can draw a suitable tool from either exposed top. A tool stays highlighted while in use. Its slots become empty when KIP releases it during the throw. The spent tool lands beside the track for the rest of that run. If neither top matches, KIP shorts out, buckles at the knees and falls back onto the deck. Both stacks remain intact. **Repack** restores the launch arrangement. After a successful return, **Replay course** restores the original packing for the same puzzle. Run again for another random draw or rearrange its tools. The course picker records which fraction of a fork’s routes you have cleared.
+KIP can draw a suitable tool from either exposed top. A tool stays highlighted while in use. Its slots become empty when KIP releases it during the throw. The spent tool lands beside the track for the rest of that run. If neither top matches, KIP tries the first available top card, starting with A. The machine reacts, the tool is spent and KIP falls back onto the deck. An empty bag leads straight to shutdown. **Repack** restores the launch arrangement. After a successful return, **Replay course** restores the original packing for the same puzzle. Run again for another random draw or rearrange its tools. The course picker records which fraction of a fork’s routes you have cleared.
 
 Tap a station marker or the machine to read a physical clue. A fork has two lettered paths. Amber light circles the switch until KIP stops on the ring. Both routes have an equal chance. Only the arc and arrow at the selected exit turn green. The switch makes its choice independently of the loadout.
 
-| Trial | Slots | Puzzle |
+| First trial of each level | Slots | Puzzle |
 | --- | --- | --- |
 | First Flight | 3 | A live gap followed by a breakaway wall teaches reverse packing with two different-sized tools. |
 | Tidal Locks | 4 | Cross water, open a shutter and cool the grate. Four tools compete for space and one stays behind. |

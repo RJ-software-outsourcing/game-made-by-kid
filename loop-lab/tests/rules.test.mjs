@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   levels,
+  routeFor,
+  finishMishap,
+  itinerary,
   gear,
   clues,
   prepare,
@@ -55,9 +58,48 @@ const packs = [
     [4, 2, 1],
   ],
 ]
+function solve(l) {
+  const routes = (l.branches ?? [null]).map((_, i) => routeFor(l, i).stops.map((s) => s.kind))
+  const ids = l.stock.map((_, i) => i).filter((i) => routes.flat().includes(l.stock[i]))
+  // Deal every required card into a stack in its running order. Both possible
+  // routes must be subsequences of the exposed tops of that exact deal.
+  const bags = l.capacities.map(() => [])
+  function search(left) {
+    if (!left.length) {
+      return routes.every((route) => {
+        const top = bags.map((b) => [...b])
+        return route.every((id) => {
+          const b = top.find((b) => l.stock[b.at(-1)] === id)
+          return b && l.stock[b.pop()] === id
+        })
+      })
+    }
+    for (const id of left)
+      for (const [i, b] of bags.entries()) {
+        if (b.reduce((n, j) => n + gear[l.stock[j]].size, gear[l.stock[id]].size) > l.capacities[i])
+          continue
+        b.push(id)
+        if (search(left.filter((j) => j !== id))) return true
+        b.pop()
+      }
+  }
+  assert.ok(search(ids), l.name)
+  return bags
+}
+test('five levels of six distinct trials, preserving the original five save keys', () => {
+  assert.equal(itinerary.length, 30)
+  assert.equal(new Set(levels.map((l) => l.name)).size, 30)
+  itinerary.forEach((index, i) => {
+    assert.equal(levels[index].difficulty, Math.floor(i / 6) + 1)
+    assert.equal(levels[index].trial, (i % 6) + 1)
+    if (i % 6 === 0) assert.equal(index, i / 6)
+  })
+})
 function loaded(i) {
   const s = prepare(i)
-  packs[i].forEach((ids, b) => ids.forEach((id) => assert.equal(pack(s, id, b), 'packed')))
+  ;(packs[i] ?? solve(levels[i])).forEach((ids, b) =>
+    ids.forEach((id) => assert.equal(pack(s, id, b), 'packed')),
+  )
   assert.ok(launch(s))
   return s
 }
@@ -121,15 +163,24 @@ for (const [i, l] of levels.entries())
       },
     )
   }
-test('a mismatch freezes KIP and leaves both top tools untouched', () => {
+test('a mismatch tries one exposed tool before shutdown, without advancing', () => {
   const s = prepare(2)
   pack(s, 0, 0)
   pack(s, 1, 1)
   launch(s)
   assert.equal(encounter(s), undefined)
-  assert.equal(s.phase, 'failed')
+  assert.equal(s.phase, 'mishap')
   assert.deepEqual(s.stacks, [[0], [1]])
   assert.deepEqual(s.used, [])
+  finishMishap(s)
+  assert.equal(s.phase, 'mishap')
+  startDiscard(s)
+  assert.ok(releaseTool(s))
+  finishMishap(s)
+  assert.equal(s.phase, 'failed')
+  assert.deepEqual(s.stacks, [[], [1]])
+  assert.deepEqual(s.loadout, [[0], [1]])
+  assert.equal(s.station, 0)
 })
 test('matching tool can be drawn from either side and takes two visible slots until released', () => {
   const s = prepare(2)
@@ -184,7 +235,7 @@ test('the switch draws once on arrival, even if the chosen path strands KIP', ()
   assert.equal(drawRoute(s, canal), false)
   assert.equal(draws, 1)
   assert.equal(encounter(s), undefined)
-  assert.equal(s.phase, 'failed')
+  assert.equal(s.phase, 'mishap')
   assert.equal(prepare(3, s.loadout).choice, null)
 })
 test('only the top item can be returned and partial runs can be retried', () => {
@@ -195,7 +246,7 @@ test('only the top item can be returned and partial runs can be retried', () => 
   assert.equal(unpack(s, 0), 0)
   launch(s)
   encounter(s)
-  assert.equal(s.phase, 'failed')
+  assert.equal(s.phase, 'mishap')
   assert.deepEqual(prepare(0, s.loadout).stacks, [[1]])
 })
 test('obstacle clues give a physical action without naming the matching tool', () => {

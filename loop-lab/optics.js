@@ -189,7 +189,7 @@ export function junctionHalo(parent) {
         float along=mod(clock*2.45-angle,3.14159265);
         float head=exp(-along*along*28.);
         float tail=exp(-along*1.7);
-        float d=abs(radius-1.62);
+        float d=abs(radius-1.415);
         float tight=1.-smoothstep(.025,.048,d);
         float soft=exp(-d*d*88.);
         float a=(.16*soft+tail*(.75*tight+.48*soft));

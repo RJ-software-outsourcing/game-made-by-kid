@@ -87,9 +87,9 @@ export function breakawayWall(fixed, moving) {
   socket.userData.otherHand = group(moving, 0.72, 1.26, -0.142)
   return {
     socket,
-    update(p) {
+    update(p, shake = 0) {
       const ring = Math.max(0, p - hammerHits[0])
-      const tremor = Math.sin(ring * 90) * Math.exp(-ring * 24) * 0.047
+      const tremor = 0.127 * shake + Math.sin(ring * 90) * Math.exp(-ring * 24) * 0.047
       for (const { pivot, x, y, row, side } of pieces) {
         const t = clamp((p - hammerHits[1] - row * 0.006) / (0.19 + row * 0.025))
         const drift = 1 - (1 - t) ** 2
@@ -125,14 +125,14 @@ export function liveField(fixed, moving) {
     }
   }
   const mat = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 } },
+    uniforms: { clock: { value: 0 }, surging: { value: 0 } },
     transparent: true,
     depthWrite: false,
     side: T.FrontSide,
     toneMapped: false,
     vertexShader:
       'varying vec2 pos; void main(){pos=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 pos;uniform float clock;
+    fragmentShader: `varying vec2 pos;uniform float clock;uniform float surging;
       float hash(float n){return fract(sin(n*17.13+2.1)*4375.51);}
       float jag(float x,float tick,float lane){
         float k=x*12.;float i=floor(k);
@@ -152,7 +152,7 @@ export function liveField(fixed, moving) {
           float twig=wire+envelope*(.035+.05*sin(15.*x+lane+tick));
           fil=max(fil,(1.-smoothstep(.001,.004+aa,abs(pos.y-twig)))*smoothstep(.1,.32,x)*(1.-smoothstep(.58,.87,x)));
         }
-        float a=min(1.,core+.94*glow+.50*fil); if(a<.012)discard;
+        float a=min(1.,core+(.94+surging*4.)*glow+.50*fil); if(a<.012)discard;
         vec3 c=mix(vec3(.018,.12,.70),vec3(.60,.90,1.),core);
         gl_FragColor=vec4(c,a);
         #include <colorspace_fragment>
@@ -163,7 +163,8 @@ export function liveField(fixed, moving) {
   field.rotation.x = -PI / 2
   field.userData.ownFx = true
   field.castShadow = field.receiveShadow = false
-  return (time) => {
+  return (time, surge) => {
+    mat.uniforms.surging.value = surge
     mat.uniforms.clock.value = time
   }
 }
