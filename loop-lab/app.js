@@ -440,6 +440,12 @@ $('run').onclick = () => {
 }
 function discard(kind) {
   startDiscard(state)
+  // The rabbit has already eaten the carrot. Do not throw a second one.
+  if (kind === 'carrot' && !state.mistake) {
+    releaseTool(state)
+    finishStation()
+    return
+  }
   discardTime = 0
   view.beginDiscard(kind)
   sync()
@@ -545,18 +551,19 @@ function tick(dt) {
       tone(340, 0.08)
       sync()
     }
-    if (discardTime >= throwTiming.settled) {
-      clearStation(state)
-      if (state.level.demo) {
-        arrive(state)
-        voice('proud')
-      }
-      velocity = 1.18
-      if (state.mistake) voice('sleepy')
-      else tone(790, 0.07)
-      sync()
-    }
+    if (discardTime >= throwTiming.settled) finishStation()
   }
+}
+function finishStation() {
+  clearStation(state)
+  if (state.level.demo) {
+    arrive(state)
+    voice('proud')
+  }
+  velocity = 1.18
+  if (state.mistake) voice('sleepy')
+  else tone(790, 0.07)
+  sync()
 }
 function animate(now) {
   requestAnimationFrame(animate)

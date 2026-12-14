@@ -190,21 +190,21 @@ export function buildTrials(originals, gear, stop) {
     if (difficulty === 1) courses.at(-1).lesson = 'Two stops. Pack the last one first.'
     if (difficulty === 2) courses.at(-1).lesson = 'Three stops. One tool stays behind.'
   }
-  loop('Glass Garden', 'seed prism', [0, 3], 1, 'seed prism')
-  loop('High Notes', 'chime spring', [1, 4], 0, 'spring chime')
-  loop('Ice Cream Run', 'frost fan', [0, 3], 4, 'frost fan')
-  loop('Soap Factory', 'foam bubble', [0, 3], 1, 'bubble foam')
+  loop('Bunny Express', 'carrot signal', [0, 3], 1, 'carrot signal')
+  loop('Grand Opening', 'snips pump', [1, 4], 0, 'pump snips')
+  loop('Hot Deck', 'frost fan', [0, 3], 4, 'frost fan')
+  loop('Rainy Day', 'foam umbrella', [0, 3], 1, 'umbrella foam')
   loop('Tin Tide', 'magnet board', [1, 2], 3, 'magnet board')
-  loop('Hot Springs', 'spring foam seed', [0, 1, 4], 2, 'seed chime spring foam')
-  loop('Rainbow Bay', 'prism board chime', [0, 3, 5], 1, 'prism chime fan board')
+  loop('Roadside Rescue', 'pump foam carrot', [0, 1, 4], 2, 'carrot snips pump foam')
+  loop('Ribbon Bay', 'signal board snips', [0, 3, 5], 1, 'signal snips fan board')
   loop('Deep Freeze', 'fan frost cell', [0, 4, 5], 3, 'magnet cell fan frost')
-  loop('Cloud Nine', 'bubble hammer striker', [0, 1, 2], 3, 'hammer bubble jet striker')
-  loop('Junkyard Jive', 'striker magnet prism', [0, 1, 2], 5, 'frost prism magnet striker')
-  loop('Snow Patrol', 'boots seed frost chime', [0, 1, 3, 7], 5, 'frost boots chime seed')
-  loop('Jump Start', 'cell spring fan hammer', [0, 2, 4, 5], 3, 'spring hammer cell fan')
-  loop('Balloon Mail', 'bubble striker jet seed', [0, 1, 3, 5], 4, 'jet bubble seed striker')
-  loop('Glow Forge', 'prism magnet foam boots', [0, 1, 5, 7], 3, 'foam boots magnet prism')
-  loop('River Music', 'chime board fan spring', [0, 1, 2, 4], 3, 'board spring fan chime')
+  loop('Cloud Nine', 'umbrella hammer striker', [0, 1, 2], 3, 'hammer umbrella jet striker')
+  loop('Junkyard Jive', 'striker magnet signal', [0, 1, 2], 5, 'frost signal magnet striker')
+  loop('Snow Patrol', 'boots carrot frost snips', [0, 1, 3, 7], 5, 'frost boots snips carrot')
+  loop('Pit Stop', 'cell pump fan hammer', [0, 2, 4, 5], 3, 'pump hammer cell fan')
+  loop('Air Mail', 'umbrella striker jet carrot', [0, 1, 3, 5], 4, 'jet umbrella carrot striker')
+  loop('Glow Forge', 'signal magnet foam boots', [0, 1, 5, 7], 3, 'foam boots magnet signal')
+  loop('Riverside Fair', 'snips board fan pump', [0, 1, 2, 4], 3, 'board pump fan snips')
 
   // Two exits have different requirements. One tool is a spare for the unopened exit.
   // The ports remain square even when a branch fans out, drops into a
@@ -274,11 +274,11 @@ export function buildTrials(originals, gear, stop) {
       stock,
     )
   }
-  split('Orchard Express', 'fan', 'seed', 'frost', 'seed frost boots fan')
-  split('Mirror Maze', 'prism', 'magnet', 'bubble', 'cell bubble prism magnet')
-  split('Fork in the Fog', 'chime', 'spring', 'board', 'board foam chime spring')
+  split('Orchard Express', 'fan', 'carrot', 'frost', 'carrot frost boots fan')
+  split('Signal Junction', 'signal', 'magnet', 'umbrella', 'cell umbrella signal magnet')
+  split('Fork in the Fog', 'snips', 'pump', 'board', 'board foam snips pump')
   split('Fire & Ice', 'striker', 'foam', 'frost', 'frost fan striker foam cell', 'cell')
-  split('Parcel Post', 'hammer', 'jet', 'prism', 'prism seed hammer boots jet', 'seed')
+  split('Parcel Post', 'hammer', 'jet', 'signal', 'signal carrot hammer boots jet', 'carrot')
 
   // Both branches require the same pair, in opposite order. Both must be exposed at the switch.
   function relay(name, sequence, stock, widths, beltZ, riseX, offset) {
@@ -353,8 +353,8 @@ export function buildTrials(originals, gear, stop) {
   }
   relay(
     'Aurora Circuit',
-    'frost fan chime bubble prism hammer',
-    'bubble hammer jet frost chime prism fan',
+    'frost fan snips umbrella signal hammer',
+    'umbrella hammer jet frost snips signal fan',
     [4, 4],
     -4,
     -3,
@@ -362,8 +362,8 @@ export function buildTrials(originals, gear, stop) {
   )
   relay(
     'Salvage Run',
-    'magnet striker seed boots foam cell',
-    'cell boots striker seed spring magnet foam',
+    'magnet striker carrot boots foam cell',
+    'cell boots striker carrot pump magnet foam',
     [4, 4],
     -3.8,
     -4,
@@ -371,8 +371,8 @@ export function buildTrials(originals, gear, stop) {
   )
   relay(
     'Cloud Atlas',
-    'board chime jet fan striker prism',
-    'prism jet magnet board fan chime striker',
+    'board snips jet fan striker signal',
+    'signal jet magnet board fan snips striker',
     [4, 4],
     -4.5,
     -2.6,
@@ -380,8 +380,8 @@ export function buildTrials(originals, gear, stop) {
   )
   relay(
     'Mint Condition',
-    'spring hammer frost seed cell fan',
-    'fan frost cell spring boots hammer seed',
+    'pump hammer frost carrot cell fan',
+    'fan frost cell pump boots hammer carrot',
     [4, 4],
     -3.5,
     -4.6,
@@ -389,8 +389,8 @@ export function buildTrials(originals, gear, stop) {
   )
   relay(
     'Grand Finale',
-    'bubble prism magnet chime jet striker',
-    'jet striker magnet bubble chime board prism',
+    'umbrella signal magnet snips jet striker',
+    'jet striker magnet umbrella snips board signal',
     [4, 5],
     -4.2,
     -3.9,

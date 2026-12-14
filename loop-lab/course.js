@@ -615,6 +615,7 @@ export function buildCourse(scene, level, patrolAlert) {
       const batches = new Set()
       root.traverse((o) => {
         if (o.userData.rigidBatch || o.userData.ownGeometry || o.userData.ownFx) batches.add(o.geometry)
+        if (o.isInstancedMesh) o.dispose()
         if (o.userData.ownFx) o.material.dispose()
       })
       for (const g of batches) g.dispose()

@@ -10,21 +10,28 @@ export const lessons = {
   cell: 'Plug into the empty socket. The shutter lifts when the meter fills up.',
   boots: 'Clamp one foot to the steel track while the other steps into the crosswind.',
   striker: 'Tap the first domino. The last one sends the ball rolling into the pins.',
-  spring: 'Compress the spring, then bounce over the spinning bar.',
-  prism: 'Split a beam into three colours. The train pulls aside and the crossing light turns green.',
-  frost: 'Cool the boiler to drop the steam pressure. The spring pulls the press back up.',
-  chime: 'Match the crystals’ pitch. The vibrations break them down one by one.',
-  fan: 'Blow on the wind wheel. It winds in the cable and pulls KIP’s trolley across.',
+  pump: 'Pump air into the flat tyre. The van levels out and drives away.',
+  signal: 'Raise the red STOP sign. Cross on green, then walk over the train’s return track.',
+  frost: 'Cool the red-hot boiler. As the gears stop turning, the springs lift the press.',
+  snips: 'Snip the ribbon between the posts. Both loose ends curl away from the lane.',
+  fan: 'Aim the fan at the bottom row. The cards lose their support and flutter away.',
   magnet: 'Lift the iron blocks without touching them and sort them into the side bins.',
-  seed: 'Grow a carrot in the planter. The hungry robot bunny hops off the track for a snack.',
-  bubble: 'Blow a bubble around KIP. Bees slide around the outside as KIP floats past.',
+  carrot: 'Toss the carrot onto the grass. The rabbit hops over to nibble it.',
+  umbrella: 'Open the umbrella overhead. Rain rolls off the rim while KIP walks underneath.',
 }
 export function demonstration(kind) {
   const level = testBench(kind, kind)
   level.demo = true
   level.startOffset = 0.64
   // Only the straight between home and the start of the bend is built.
-  level.nodes = { home: [-3.6, 0], east: [4.92, 0], rear: [4.92, -6], west: [-7, -6], bend: [-7, 0] }
+  const half = kind === 'signal' ? 3.91 : 3.6
+  level.nodes = {
+    home: [-half, 0],
+    east: [half + 1.32, 0],
+    rear: [half + 1.32, -6],
+    west: [-7, -6],
+    bend: [-7, 0],
+  }
   level.stops[0].t = 0.5
   return level
 }

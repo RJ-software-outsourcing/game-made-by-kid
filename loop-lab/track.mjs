@@ -1,3 +1,4 @@
+import { bridgeHeight } from './railway.mjs'
 import { gear, routeFor } from './rules.mjs'
 const mix = (a, b, t) => a + (b - a) * t
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -70,6 +71,9 @@ export function makeTrack(level, choice = 0) {
     : []
   function walkHeight(d) {
     let height = heightAt(d)
+    for (const crossing of overpasses) {
+      if (Math.abs(d - crossing.center) < crossing.half) height += bridgeHeight(d - crossing.center)
+    }
     for (const hub of hubs) {
       if (Math.abs(d - hub.at) > 2.1) continue
       const radius = dist(position(d), hub.center)
@@ -82,5 +86,6 @@ export function makeTrack(level, choice = 0) {
     const edge = edges[s.edge]
     return { ...s, center: mix(...edge, s.t), half: gear[s.kind].span }
   })
+  const overpasses = stations.filter((s) => s.kind === 'signal')
   return { point, heightAt, walkHeight, length, stations, edges, atNode, samples, rise }
 }

@@ -8,7 +8,21 @@ The course title opens five difficulty tabs. Each has six unrestricted trials, a
 
 The Tool guide lists every tool with a rendered machine thumbnail, slot cost and explanation. Each entry plays the real station on a single straight with a closer camera. The course and backpack stay intact during playback. Replay, Next demo, Tool guide and Done control the demonstration. Station clues still avoid naming the solution.
 
-The first domino launches a bowling sequence. The prism lights a three-colour train signal. Cooling the boiler releases the steam press. A wind wheel reels in a cable trolley, a carrot draws a robot rabbit aside and a bubble deflects flying bees. The other stations teach flight, buoyancy, leverage, cooling a burner, charging, grip, spring energy, resonance and magnetic sorting.
+## How to design a station
+
+1. Show a recognisable problem from the course camera. With the text and effects hidden, a player should be able to point to the part that needs attention and predict the tool from its everyday use.
+2. Make the working parts explain the solution. Show the cause before KIP arrives, the tool acting on that exact part, and an unmistakable change that makes crossing safe. Keep that change visible while KIP passes.
+3. Check for repeated solutions. Give the player a different physical action to reason about with each new pair. Verify the full track view, guide close-up, thumbnail, sounds and wrong-tool reactions together.
+
+| Problem | KIP’s action | Visible result |
+| --- | --- | --- |
+| A train circles a level crossing | Raise the stop paddle | The engine brakes clear of the walking lane. The lights turn green. KIP walks over the return line. |
+| A van leans on a flat tyre | Connect the pump and press three times | The tyre fills, the cab levels and the van rolls into a bay. |
+| A boiler drives a press | Cool the heat source with the frost coil | The fire dies, the gauge falls, the gears coast to a stop and springs retract the press. |
+| A ribbon stretches between poles | Close scissors on the ribbon | The cut ends droop away. |
+| A tower balances on pairs of cards | Blow at its base with the hand fan | The bottom row slips, then the upper cards flutter down. |
+| A rabbit blocks the path | Toss a carrot onto the grass | The rabbit hops aside and takes four bites. |
+| A cloud rains over the track | Open an umbrella | Drops run off the canopy and KIP walks underneath. |
 
 All 210 off-diagonal pairs specify a physical response and a punch line in `outtakes.mjs`. The attempted tool drives KIP’s pose and the outgoing effect. The machine supplies the impact point, material, recoil and counterattack. KIP reacts and lets go before shutting down. The sound engine synthesizes original pitched robot calls, footfalls and machine sounds following the first user interaction. The sound switch remembers its state.
 
@@ -16,7 +30,7 @@ All 210 off-diagonal pairs specify a physical response and a punch line in `outt
 
 The open backpack sits in the lower-left corner of the field. Later courses add a second stack inside the same bag. Drop a tool through the mouth above either compartment to watch it settle into one or two slots. Only the top card can be dragged out. Park it anywhere on the screen, move it between stacks, or tap to send it back to the tray. Release over the left or right half of the opening to load its stack. A drop against the bag body returns the card to its original place. Tapping a tool and then its opening also works. Both columns stay visible during the run.
 
-KIP can draw a suitable tool from either exposed top. A tool stays highlighted while in use. Its slots become empty when KIP releases it during the throw. The spent tool lands beside the track for the rest of that run. If neither top matches, KIP tries the first available top card, starting with A. The machine reacts, the tool is spent and KIP falls back onto the deck. An empty bag leads straight to shutdown. **Repack** restores the launch arrangement. After a successful return, **Replay course** restores the original packing for the same puzzle. Run again for another random draw or rearrange its tools. The course picker records which fraction of a fork’s routes you have cleared.
+KIP can draw a suitable tool from either exposed top. A tool stays highlighted while in use. Its slots become empty when KIP releases it during the throw. The spent tool lands beside the track for the rest of that run. The rabbit eats its carrot instead. If neither top matches, KIP tries the first available top card, starting with A. The machine reacts, the tool is spent and KIP falls back onto the deck. An empty bag leads straight to shutdown. **Repack** restores the launch arrangement. After a successful return, **Replay course** restores the original packing for the same puzzle. Run again for another random draw or rearrange its tools. The course picker records which fraction of a fork’s routes you have cleared.
 
 Tap a station marker or the machine to read a physical clue. A fork has two lettered paths. Amber light circles the switch until KIP stops on the ring. Both routes have an equal chance. Only the arc and arrow at the selected exit turn green. The switch makes its choice independently of the loadout.
 

@@ -1,3 +1,4 @@
+import { driveTrain, railPoint, bridgeHeight, circuit, trainSpeed } from '../railway.mjs'
 import { tools, lessons, demonstration } from '../guide.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,7 +15,7 @@ import {
   testBench,
 } from '../rules.mjs'
 import { cast, outtake } from '../outtakes.mjs'
-import { gestures, castPose, durations, actionAt, approach } from '../motion.mjs'
+import { gestures, pumpStroke, castPose, durations, actionAt, approach } from '../motion.mjs'
 import { makeTrack } from '../track.mjs'
 
 test('all 225 bench pairings use the exposed card exactly once, with a distinct caption for each miss', () => {
@@ -92,24 +93,55 @@ test('the deck, approaches and exit signals clear the switch bezels on both rout
       }
     }
 })
-test('KIP clears the rotating sweeper and floats through the swarm', () => {
-  for (let i = 0; i <= 500; i++) {
-    for (const k of ['spring', 'bubble']) {
+test('the seven hands-on solutions keep KIP grounded and the pump delivers three full strokes', () => {
+  for (const k of ['signal', 'pump', 'fan', 'snips', 'carrot', 'umbrella', 'frost']) {
+    let last = 0
+    for (let i = 0; i <= 500; i++) {
       const pose = actionAt(k, i / 500)
-      const x = (pose.travel * 2 - 1) * (gear[k].span + approach)
-      if (k === 'spring' && Math.abs(x) < 0.67) assert.ok(pose.lift > 0.96)
-      if (k === 'bubble' && Math.abs(x) < 0.86) assert.ok(pose.lift > 0.32 && pose.lift < 0.54)
+      assert.equal(pose.lift, 0)
+      assert.ok(pose.travel >= last - 1e-12)
+      last = pose.travel
     }
+    assert.equal(last, 1)
+  }
+  for (let i = 0; i < 3; i++) {
+    const p = 0.137 + i * 0.113
+    assert.ok(pumpStroke(p) < 1e-6)
+    assert.ok(Math.abs(pumpStroke(p + 0.0565) - 1) < 1e-6)
   }
 })
-test('the winch carries KIP without sliding on the trolley deck', () => {
-  const run = gear.fan.span + approach
-  for (let i = 290; i <= 731; i++) {
-    const pose = actionAt('fan', i / 1000)
-    assert.ok(Math.abs((pose.travel * 2 - 1) * run - pose.cart) < 0.00001)
-    assert.equal(pose.lift, 0.091)
-    assert.ok(Math.abs(pose.cart) + 0.558 < gear.fan.span)
+test('the train runs one way, clears the crossing before KIP steps on it, then resumes', () => {
+  for (const dt of [1 / 60, 1 / 30, 0.11])
+    for (let i = 0; i < 120; i++) {
+      const train = { d: (i * circuit) / 120, v: trainSpeed, stop: null }
+      let stopped = false
+      for (let t = 0; t < durations.signal; t += dt) {
+        const p = t / durations.signal,
+          prev = train.d
+        const green = driveTrain(train, dt, p)
+        assert.ok(train.d >= prev && train.d - prev <= trainSpeed * dt + 1e-6)
+        const z = (actionAt('signal', p).travel * 2 - 1) * (gear.signal.span + approach)
+        const pt = railPoint(train.d)
+        if (green) {
+          stopped = true
+          assert.ok(Math.abs(pt.x) > 1.39)
+        }
+        if (Math.abs(z + 1.28) < 0.76)
+          assert.ok(green, 'train still moving at ' + p + ' / ' + i + ' / ' + dt)
+      }
+      assert.ok(stopped)
+      assert.equal(train.v, trainSpeed)
+    }
+})
+test('rails close smoothly and the return track clears the bridge', () => {
+  let prev = railPoint(0)
+  for (let i = 1; i <= 1200; i++) {
+    const pt = railPoint((circuit * i) / 1200)
+    assert.ok(Math.hypot(pt.x - prev.x, pt.y - prev.y, pt.z - prev.z) < 0.011)
+    if (Math.abs(pt.x) < 1.09 && pt.z > 0) assert.ok(bridgeHeight(pt.z) - 0.128 > pt.y + 0.77)
+    prev = pt
   }
+  assert.deepEqual(prev, railPoint(0))
 })
 test('each guide row plays one real match, centred on its own straight with room for takeoff and landing', () => {
   assert.deepEqual(Object.keys(lessons), tools)

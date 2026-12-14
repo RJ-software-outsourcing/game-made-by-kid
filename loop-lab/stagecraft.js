@@ -1,5 +1,5 @@
-import { T, M, V, PI, group, mesh, oval, cyl, box, torus, bake } from './model-kit.js'
-import { pulse, smooth, gestures } from './motion.mjs'
+import { T, M, V, PI, group, oval, cyl, box, torus, bake } from './model-kit.js'
+import { pulse, smooth } from './motion.mjs'
 import { outtake } from './outtakes.mjs'
 
 // Each device supplies its own point of contact, material and debris. Rebounds
@@ -12,14 +12,14 @@ const impact = {
   cell: [-0.55, 1, -0.2, 0x7cff87, 'arc'],
   boots: [-0.8, 0.96, 0, 0x9fc5cc, 'gust'],
   striker: [-0.55, 0.54, -1.12, 0xffc339, 'spark'],
-  spring: [0, 0.49, 0, 0xff7022, 'paper'],
-  prism: [-1.057, 0.991, -0.689, 0xf784cb, 'arc'],
+  pump: [-0.45, 0.199, -0.526, 0xff7022, 'paper'],
+  signal: [-1.021, 0.938, -1.786, 0x64fc8c, 'arc'],
   frost: [-1.11, 0.675, -0.543, 0x7cd7ff, 'steam'],
-  chime: [0, 1, 0, 0x9876f8, 'paper'],
-  fan: [-1.497, 1.526, 0.94, 0x56c5ae, 'gust'],
+  snips: [-0.314, 1.05, -0.331, 0xee2732, 'paper'],
+  fan: [0, 0.731, 0, 0x56c5ae, 'gust'],
   magnet: [0, 0.83, -0.1, 0xcb8143, 'spark'],
-  seed: [-1.143, 0.46, -0.689, 0x69bc34, 'paper'],
-  bubble: [0, 0.38, -0.65, 0xff79b6, 'foam'],
+  carrot: [-1.21, 0.184, -0.595, 0x69bc34, 'paper'],
+  umbrella: [0, 3.624, 0, 0x58bbff, 'spray'],
 }
 const splats = {
   zap: ['arc', 0x40dbff],
@@ -45,25 +45,8 @@ export function pratfall(beat, p) {
     spin: beat === 'twirl' ? 2 * PI * smooth(0.5, 0.91, p) : 0,
   }
 }
-function soapFilm() {
-  return new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `varying vec3 n;void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 n;void main(){
-      vec3 u=normalize(n);float rim=pow(1.-abs(u.z),1.5);
-      vec3 tint=.54+.44*cos(vec3(.5,2.9,4.8)+12.*rim+u.y*4.);
-      float shine=pow(max(0.,dot(u,normalize(vec3(-.5,.7,.56)))),62.);
-      gl_FragColor=vec4(tint+shine,.085+rim*.8+shine*.74);
-      #include <colorspace_fragment>
-    }`,
-  })
-}
 export function stagecraft(scene, robot, pool, burst) {
-  const fx = group(scene),
-    film = soapFilm()
-  const shell = mesh(fx, new T.SphereGeometry(1, 36, 24), film)
-  shell.castShadow = shell.receiveShadow = false
+  const fx = group(scene)
   const halo = group(fx),
     jelly = group(fx),
     frost = group(fx),
@@ -82,11 +65,6 @@ export function stagecraft(scene, robot, pool, burst) {
   cyl(bouquet, 0, -0.14, 0, 0.039, 0.041, 0.51, M.teal, 8)
   oval(bouquet, 0, 0.19, 0, 0.126, 0.114, 0.126, M.gold)
   for (const g of [halo, jelly, frost, bouquet]) bake(g)
-  const rays = [0xff6088, 0x3cf795, 0x4786ff].map((color) => {
-    const beam = cyl(fx, 0, 0, 0, 0.019, 0.019, 1, new T.MeshBasicMaterial({ color }), 8)
-    beam.castShadow = beam.receiveShadow = false
-    return beam
-  })
   // A pair of short, branching arcs crawls over the chassis after a surge.
   const bolts = group(fx)
   for (const side of [-1, 1])
@@ -115,7 +93,6 @@ export function stagecraft(scene, robot, pool, burst) {
     top = V(),
     dir = V(),
     tip = V(),
-    up = V(0, 1, 0),
     forward = V(0, 0, 1)
   let last = 0
   function clear() {
@@ -140,37 +117,9 @@ export function stagecraft(scene, robot, pool, burst) {
         source.set(0, id === 'hammer' ? 0.88 : id === 'board' ? 0.18 : id === 'cell' ? 0.69 : 0.76, 0),
       )
     else robot.root.localToWorld(source.set(0, 0.25, 0.16))
-    if (id === 'spring') robot.root.localToWorld(source.set(0, 0.05, 0.12))
-    if (id === 'bubble') {
-      const k = pulse(0.065, 0.251, wrong ? 0.39 : 0.786, wrong ? 0.54 : 0.927, p)
-      shell.visible = k > 0.01
-      robot.root.localToWorld(shell.position.set(0, 1.17, 0))
-      shell.position.lerp(source, 1 - k)
-      shell.scale
-        .set(1.32 + 0.04 * Math.sin(time * 11), 1.36 - 0.038 * Math.sin(time * 11), 1.32)
-        .multiplyScalar(k)
-      const pop = wrong ? 0.49 : 0.89
-      if (last < pop && p >= pop) burst('spray', shell.position, 27, 1.92, 0x7ecddd)
-    }
-    if (id === 'prism') {
-      rays.forEach((beam, i) => {
-        beam.visible = p > 0.138 + i * 0.072 && p < 0.505
-        if (!beam.visible) return
-        tip.copy(target)
-        tip.y += (i - 1) * 0.332
-        dir.subVectors(tip, source)
-        beam.scale.y = dir.length()
-        beam.position.lerpVectors(source, tip, 0.5)
-        beam.quaternion.setFromUnitVectors(up, dir.normalize())
-      })
-    }
-    const outgoing = gestures[id] || wrong
-    if (
-      outgoing &&
-      !['bubble', 'spring'].includes(id) &&
-      (id === 'fan' && !wrong ? p > 0.21 && p < 0.634 : p > 0.104 && p < (id === 'seed' ? 0.265 : 0.485))
-    ) {
-      if (['chime', 'fan', 'magnet'].includes(id)) {
+    const outgoing = ['magnet', 'fan', 'frost'].includes(id)
+    if (outgoing && p > 0.107 && p < 0.48) {
+      if (['fan', 'magnet'].includes(id)) {
         waves.forEach((ring, i) => {
           const u = ((p - 0.104) * 5 + i * 0.25) % 1
           const s = id === 'magnet' ? 1 - u : u
@@ -182,25 +131,24 @@ export function stagecraft(scene, robot, pool, burst) {
           ring.quaternion.setFromUnitVectors(forward, dir.subVectors(target, source).normalize())
         })
       }
-      if (!['foam', 'jet', 'board', 'hammer'].includes(id)) {
-        pool.stream('cast', id === 'frost' ? 101 : 38, dt, () => {
-          const life = id === 'seed' ? 0.29 : 0.23
-          dir.subVectors(target, source).divideScalar(life)
-          const scatter = () => Math.random() * 0.84 - 0.42
-          pool.emit(
-            material,
-            source.x,
-            source.y,
-            source.z,
-            dir.x + scatter(),
-            dir.y + scatter() + (id === 'seed' ? 0.81 : 0),
-            dir.z + scatter(),
-            0.18,
-            life,
-            tint,
-          )
-        })
-      }
+
+      pool.stream('cast', id === 'frost' ? 101 : 38, dt, () => {
+        const life = 0.23
+        dir.subVectors(target, source).divideScalar(life)
+        const scatter = () => Math.random() * 0.84 - 0.42
+        pool.emit(
+          material,
+          source.x,
+          source.y,
+          source.z,
+          dir.x + scatter(),
+          dir.y + scatter(),
+          dir.z + scatter(),
+          0.18,
+          life,
+          tint,
+        )
+      })
     }
     if (!wrong) {
       const accent = {
@@ -211,18 +159,17 @@ export function stagecraft(scene, robot, pool, burst) {
         cell: 0.65,
         boots: 0.26,
         striker: 0.635,
-        spring: 0.79,
-        prism: 0.47,
+        pump: 0.446,
+        signal: 0.47,
         frost: 0.48,
-        chime: 0.37,
+        snips: 0.317,
         fan: 0.46,
         magnet: 0.49,
-        seed: 0.45,
-        bubble: 0.86,
+        carrot: 0.45,
+        umbrella: 0.86,
       }[id]
-      if (last < accent && p >= accent) {
-        if (['spring', 'bubble', 'jet', 'board', 'boots'].includes(id))
-          robot.root.localToWorld(target.set(0, 0.124, 0))
+      if (!['signal', 'carrot', 'umbrella', 'pump'].includes(id) && last < accent && p >= accent) {
+        if (['jet', 'board', 'boots'].includes(id)) robot.root.localToWorld(target.set(0, 0.124, 0))
         if (id === 'striker')
           target.set(
             x + 0.42 * dz + (stop.half - 0.226) * dx,
@@ -231,13 +178,13 @@ export function stagecraft(scene, robot, pool, burst) {
           )
         burst(debris, target, 16, 1.36, colour)
       }
-      if (['seed', 'chime', 'frost', 'magnet'].includes(id) && p > 0.2 && p < 0.54)
+      if (['frost', 'magnet'].includes(id) && p > 0.2 && p < 0.54)
         pool.stream('bloom', 44, dt, () => {
           tip
             .copy(target)
             .addScaledVector(
               side.set(dz, 0, -dx),
-              (Math.random() - 0.5) * (['seed', 'frost'].includes(id) ? 0.36 : 1.38),
+              (Math.random() - 0.5) * (id === 'frost' ? 0.36 : 1.38),
             )
           burst(debris, tip, 1, 1.3, colour)
         })

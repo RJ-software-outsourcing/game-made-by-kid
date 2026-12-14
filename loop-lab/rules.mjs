@@ -44,19 +44,13 @@ export const gear = {
     action: 'Bowling with dominoes',
     span: 1.48,
   },
-  spring: {
-    name: 'Pogo pad',
-    size: 2,
-    obstacle: 'Turnstile',
-    action: 'Vaulting the sweep arm',
-    span: 1.36,
-  },
-  prism: {
-    name: 'Prism',
+  pump: { name: 'Air pump', size: 2, obstacle: 'Flat tyre', action: 'Pumping up the tyre', span: 1.36 },
+  signal: {
+    name: 'Rail stop sign',
     size: 1,
     obstacle: 'Rail crossing',
-    action: 'Lighting the train signal',
-    span: 1.15,
+    action: 'Stopping the train',
+    span: 1.9,
   },
   frost: {
     name: 'Frost coil',
@@ -65,18 +59,18 @@ export const gear = {
     action: 'Cooling the boiler',
     span: 1.55,
   },
-  chime: {
-    name: 'Tuning fork',
+  snips: {
+    name: 'Scissors',
     size: 1,
-    obstacle: 'Crystal choir',
-    action: 'Finding the resonant note',
+    obstacle: 'Opening ribbon',
+    action: 'Cutting the ribbon',
     span: 1.25,
   },
   fan: {
-    name: 'Turbo fan',
+    name: 'Hand fan',
     size: 1,
-    obstacle: 'Wind trolley',
-    action: 'Winching the trolley across',
+    obstacle: 'House of cards',
+    action: 'Blowing down the cards',
     span: 1.49,
   },
   magnet: {
@@ -86,19 +80,19 @@ export const gear = {
     action: 'Sorting the scrap',
     span: 1.32,
   },
-  seed: {
-    name: 'Seed pod',
+  carrot: {
+    name: 'Carrot',
     size: 1,
     obstacle: 'Hungry bunny',
-    action: 'Growing a carrot snack',
+    action: 'Feeding the rabbit',
     span: 1.52,
   },
-  bubble: {
-    name: 'Bubble wand',
+  umbrella: {
+    name: 'Umbrella',
     size: 2,
-    obstacle: 'Bee swarm',
-    action: 'Shielding KIP from the swarm',
-    span: 1.42,
+    obstacle: 'Rain cloud',
+    action: 'Sheltering from the rain',
+    span: 1.5,
   },
 }
 const S = (edge, kind, t = 0.5) => ({ edge, kind, t })
@@ -209,15 +203,15 @@ export const itinerary = levels
   .map((_, i) => i)
   .sort((a, b) => levels[a].difficulty - levels[b].difficulty || levels[a].trial - levels[b].trial)
 export const clues = {
-  spring: 'The bar sweeps across the floor. Store energy in a short crouch and vault over it.',
-  prism: 'The tram stops for a three-colour signal. Split white light to fill all three lenses.',
-  frost: 'The hot boiler drives the stamp. Cool the steam into water so the springs can pull it up.',
-  chime: 'These crystals hum at the same pitch. Match that note and they will crumble together.',
-  fan: 'A cable connects the trolley to the wind wheel. Make a steady breeze to reel it in.',
+  pump: 'The van leans to one side. Look for the squashed tyre and its little air valve.',
+  signal: 'The train circles the bridge. Signal the driver to stop before stepping on the rails.',
+  frost: 'The glowing boiler drives the gears. Take away the heat to stop the press.',
+  snips: 'One strip of satin stretches across the track. A single cut will free both ends.',
+  fan: 'Each card rests on another. A puff of air will send the whole house tumbling.',
   magnet:
     'The rusty cubes are all iron. Pull them up without touching them and sort them into the bins.',
-  seed: 'The rabbit is hungry. Grow a carrot in the little planter beside the lane.',
-  bubble: 'The bees can fly around a flat shield. Wrap KIP on every side in a thin film of air.',
+  carrot: 'A hungry rabbit is sniffing the path. Offer a crunchy snack at the side.',
+  umbrella: 'Keep water out of KIP’s circuits. Unfold a roof that moves with KIP.',
   jet: 'Blue current crackles across the bottom of the trench. Keep clear of the live rails and reach the far bank.',
   hammer:
     'The ceramic panels meet at a weak seam. Strike the marked face until the panels break and the lane opens.',
@@ -242,8 +236,8 @@ export function testBench(machine, tool) {
     lesson: 'One tool. One machine. See what happens.',
     nodes: {
       home: [-2.91, 2.13],
-      east: [4.1, 2.13],
-      rear: [4.1, -2.13],
+      east: [4.72, 2.13],
+      rear: [4.72, -2.13],
       west: [-5.17, -2.13],
       bend: [-5.17, 2.13],
     },

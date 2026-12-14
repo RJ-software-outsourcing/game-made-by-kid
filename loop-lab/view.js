@@ -470,14 +470,14 @@ export function createView({ wrap, pins, leaders, callbacks }) {
         [x, z, dx, dz] = road.point(stop.center),
         y = road.heightAt(stop.center)
       const h = {
-        spring: 0.89,
-        prism: 2.05,
+        pump: 1.31,
+        signal: 2.05,
         frost: 3.47,
-        chime: 1.84,
-        fan: 2.32,
+        snips: 1.84,
+        fan: 2.21,
         magnet: 1.31,
-        seed: 1.84,
-        bubble: 2.1,
+        carrot: 1.84,
+        umbrella: 4.52,
         hammer: 1.65,
         cell: 2.9,
         boots: 1.68,
@@ -557,17 +557,22 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       const kind = state.level.stock[0]
       angle =
         {
-          prism: -0.914,
+          signal: -0.726,
+          pump: -0.897,
+          snips: -0.517,
           cell: -0.524,
-          fan: -0.628,
-          frost: -0.495,
+          fan: -0.593,
+          frost: -0.846,
           hammer: -0.33,
           boots: 0.801,
           striker: -0.57,
-          bubble: 0.534,
-          seed: -0.463,
+          umbrella: 0.531,
+          carrot: -0.463,
         }[kind] ?? 0.41
-      elevation = { fan: 0.55, prism: 0.626, striker: 0.587, frost: 0.324, seed: 0.391 }[kind] ?? 0.385
+      elevation =
+        { fan: 0.55, signal: 0.571, umbrella: 0.277, striker: 0.587, frost: 0.29, carrot: 0.391 }[
+          kind
+        ] ?? 0.385
     }
     zoom = 1
     offsetX = offsetY = 0
@@ -628,12 +633,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       [x, z, dx, dz] = track.point(distance),
       base = track.walkHeight(distance)
     if (wrong) {
-      motion.lift =
-        (id === 'jet'
-          ? 0.83 * pulse(0.08, 0.23, 0.37, 0.54, p)
-          : id === 'spring'
-            ? 0.69 * pulse(0.16, 0.3, 0.35, 0.48, p)
-            : 0) + gag.jump
+      motion.lift = (id === 'jet' ? 0.83 * pulse(0.08, 0.23, 0.37, 0.54, p) : 0) + gag.jump
       motion.w = pulse(0.025, 0.15, 0.55, 0.88, p)
       motion.crouch = 0.48 * pulse(0.1, 0.17, 0.3, 0.43, p) + 0.5 * gag.hit
     }
@@ -674,7 +674,9 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     const slope = (track.walkHeight(distance + 0.06) - track.walkHeight(distance - 0.06)) / 0.12
     if (fall) robot.root.rotation.x = fall.angle - Math.atan(slope)
     else robot.root.rotation.x += (-Math.atan(slope) - robot.root.rotation.x) * ease(dt, 10)
-    const onRamp = phase === 'run' && distance > track.rise[0] - 0.7 && distance < track.rise[1] + 0.7
+    const onRamp =
+      (id === 'signal' && !wrong) ||
+      (phase === 'run' && distance > track.rise[0] - 0.7 && distance < track.rise[1] + 0.7)
     robot.pose(time, {
       mode: getting ? 'draw' : (id ?? (planning ? 'idle' : phase)),
       tool: state.active?.kind,
@@ -693,7 +695,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       faultTime: fault,
       ground: onRamp
         ? {
-            heightAt: track.heightAt,
+            heightAt: id === 'signal' ? track.walkHeight : track.heightAt,
             distance,
             base,
             tilt: robot.root.rotation.x,
@@ -761,6 +763,10 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       const cast = castPose(id, p)
       robot.root.localToWorld(gripTarget.set(cast.x, cast.y, cast.z))
       robot.reachArm(0, gripTarget, cast.aim)
+      if (id === 'pump') {
+        robot.root.localToWorld(gripTarget.set(-0.138, cast.y, 0.43))
+        robot.reachArm(1, gripTarget, cast.aim)
+      }
       robot.head.rotation.y += cast.x * cast.aim * 0.37
       robot.head.rotation.x += (1.35 - cast.y) * cast.aim * 0.49
     }
@@ -777,7 +783,7 @@ export function createView({ wrap, pins, leaders, callbacks }) {
       robot.head.rotation.y += weight * aim.x * 0.35
       robot.head.rotation.x += weight * 0.16
     }
-    footprint.visible = !['board', 'foam', 'jet', 'fan'].includes(id)
+    footprint.visible = !['board', 'foam', 'jet'].includes(id)
     footprint.position.set(x, base + 0.012, z)
     if (fall) {
       const back = 0.58 * Math.sin(-fall.angle)
@@ -877,11 +883,12 @@ export function createView({ wrap, pins, leaders, callbacks }) {
     if (state.level.demo) {
       const jet = state.level.stock[0] === 'jet'
       worldX = 0
-      worldY = (jet ? 1.53 : 1.685) * up.y
+      const rain = state.level.stock[0] === 'umbrella'
+      worldY = (rain ? 2.526 : jet ? 1.53 : 1.685) * up.y
       // Keep the closer presentation centred even after rotating a long diorama.
       const projectedDepth = 3.6 * Math.abs(Math.sin(angle)) + 1.14 * Math.abs(Math.cos(angle))
       span = Math.max(
-        jet ? 6.32 : 5.78,
+        rain ? 7.411 : jet ? 6.32 : 5.78,
         8.74 / aspect,
         2.14 * (projectedDepth * Math.sin(elevation) + 1.51 * Math.cos(elevation)),
       )

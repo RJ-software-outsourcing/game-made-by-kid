@@ -1,3 +1,4 @@
+import { animateProp } from './props.js'
 import { stagecraft } from './stagecraft.js'
 import { gear } from './rules.mjs'
 import { T, PI, V, M, group, box, plate, bake, torus, axle, studioFloorY } from './model-kit.js'
@@ -72,7 +73,9 @@ export function effects(scene, robot) {
     parentRotation = new T.Quaternion(),
     carryGrip = V()
   const gripHeight = {
-    ...Object.fromEntries(Object.keys(gestures).map((k) => [k, k === 'spring' ? 0.385 : 0.194])),
+    ...Object.fromEntries(
+      Object.keys(gestures).map((k) => [k, { pump: 1.096, umbrella: 0.245, carrot: 0.473 }[k] ?? 0.194]),
+    ),
     hammer: hammerGrip.y,
     board: 0.16,
     foam: 0.735,
@@ -190,7 +193,11 @@ export function effects(scene, robot) {
   }
   function beginDiscard(kind) {
     const isPair = kind === 'boots'
-    const copy = isPair ? group() : models[kind].clone()
+    const copy = isPair
+      ? group()
+      : held[kind] && gestures[kind]
+        ? held[kind].clone()
+        : models[kind].clone()
     copy.name = 'Spent ' + kind
     spent.add(copy)
     const clips = []
@@ -400,28 +407,35 @@ export function effects(scene, robot) {
         cast = castPose(id, p)
       robot.root.getWorldQuaternion(rot)
       const yaw = {
-        seed: -0.57,
+        carrot: -0.423,
         frost: -0.51,
-        fan: -0.47 - 0.95 * smooth(0.29, 0.661, p),
-        prism: -0.62,
+        fan: 0.178 + 0.227 * Math.cos(18 * p),
+        signal: -2.176,
       }[id]
       if (yaw) rot.multiply(pitchRotation.setFromAxisAngle(yawAxis, cast.aim * yaw))
       const target = rot.multiply(pitchRotation.setFromAxisAngle(pitchAxis, cast.pitch))
+      if (id === 'snips') target.multiply(pitchRotation.setFromAxisAngle(yawAxis, PI / 2))
       tool.quaternion.copy(palm.getWorldQuaternion(basis).invert().multiply(target))
-      tool.scale.setScalar(id === 'spring' ? 0.845 : 0.72)
+      animateProp(tool, id, p, wrong)
+      const size =
+        {
+          signal: 0.942,
+          fan: 0.94,
+          carrot: 0.88,
+          pump: 0.66 + 0.34 * cast.aim,
+          umbrella: 1,
+          snips: 0.922,
+        }[id] ?? 0.72
+      tool.scale.setScalar(size)
+      const offset = gripHeight[id] + (id === 'pump' ? tool.getObjectByName('plunger').position.y : 0)
       tool.position
         .set(0, -0.49, 0.09)
-        .addScaledVector(end.set(0, gripHeight[id], 0).applyQuaternion(tool.quaternion), -tool.scale.y)
-      if (id === 'spring') {
-        const deploy = pulse(0.013, 0.137, 0.209, 0.46, p)
-        tool.quaternion.slerp(
-          palm.getWorldQuaternion(basis).invert().multiply(robot.root.getWorldQuaternion(rot)),
-          deploy,
-        )
-        robot.root.localToWorld(end.set(0, -0.062, 0.05))
-        tool.position.lerp(palm.worldToLocal(end), deploy)
-        tool.scale.y *= 1 - 0.76 * pulse(0.038, 0.148, 0.181, 0.253, p)
+        .addScaledVector(end.set(0, offset, 0).applyQuaternion(tool.quaternion), -size)
+      if (id === 'pump') {
+        robot.root.localToWorld(end.set(-0.391, 0.003, 0.434))
+        tool.position.lerp(palm.worldToLocal(end), pulse(0.054, 0.136, 0.489, 0.595, p))
       }
+      if (id === 'carrot' && !wrong && p >= 0.195) tool.visible = false
     }
     if (id === 'board' && wrong) {
       const b = held.board,

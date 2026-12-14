@@ -461,10 +461,9 @@ export function buildRobot(parent) {
         actionElbow = working ? -0.9 : -0.76 - 0.54 * load + 0.34 * drive
       }
       if (gestures[mode]) {
-        const air = mode === 'bubble' || mode === 'spring' || mode === 'fan'
-        actionX = air ? -0.18 + 0.62 * s * Math.sin(p * PI) : -0.71 + 0.39 * s * Math.sin(p * 8)
-        actionZ = s * (air ? 0.18 + 0.91 * Math.sin(p * PI) : 0.46)
-        actionElbow = air ? -0.61 : -0.94
+        actionX = -0.32 + 0.36 * s * Math.sin(p * 9)
+        actionZ = s * (0.364 + 0.123 * Math.sin(p * PI))
+        actionElbow = -0.71
       }
       if (mode === 'board') {
         actionZ = s * (0.76 + 0.24 * Math.sin(p * 9 + s))
@@ -520,15 +519,9 @@ export function buildRobot(parent) {
         az = (s === hammerSide ? -0.24 : 0.24) - shift
         al = 0
       }
-      if (mode === 'fan') {
-        const roll = pulse(0.14, 0.29, 0.73, 0.86, p)
-        az = s * (0.133 + 0.104 * roll)
-        al = 0.16 * (s < 0 ? pulse(0.055, 0.125, 0.17, 0.26, p) : pulse(0.73, 0.81, 0.85, 0.963, p))
-      }
-      if (mode === 'spring' || mode === 'bubble') {
-        const float = pulse(0.16, 0.33, 0.67, 0.83, p)
-        al = (s > 0 ? 0.16 : 0.35) * float
-        az = s * (0.097 + 0.184 * float)
+      if (gestures[mode] && mode !== 'umbrella') {
+        az = s * 0.153
+        al = 0
       }
       if (mode === 'board') {
         az = s * 0.21

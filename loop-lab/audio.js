@@ -38,14 +38,14 @@ const cues = {
   cell: [248, 803, 0.87, 0, 0.27],
   boots: [212, 82, 0.13, 456, 0.19],
   striker: [822, 468, 0.12, 2112, 0.16],
-  spring: [173, 895, 0.289, 0, 0.19],
-  prism: [724, 1326, 0.4, 0, 0.19],
+  pump: [173, 895, 0.289, 0, 0.19],
+  signal: [724, 1326, 0.4, 0, 0.19],
   frost: [1683, 933, 0.379, 5200, 0.17],
-  chime: [1046, 1044, 0.76, 0, 0.178],
+  snips: [1046, 1044, 0.76, 0, 0.178],
   fan: [95, 540, 0.66, 829, 0.148],
   magnet: [176, 366, 0.45, 720, 0.19],
-  seed: [281, 545, 0.103, 942, 0.17],
-  bubble: [480, 993, 0.164, 0, 0.175],
+  carrot: [281, 545, 0.103, 942, 0.17],
+  umbrella: [480, 993, 0.164, 0, 0.175],
 }
 export function soundscape() {
   let context,
@@ -138,7 +138,24 @@ export function soundscape() {
           play(0, 0.106, 0.009, 0, '', 0.167, 0, 1765)
         }
     }
-    if (kind === 'prism' && crossed(0.565)) {
+    if (kind === 'pump') {
+      for (let i = 0; i < 3; i++)
+        if (crossed(0.139 + 0.113 * i)) {
+          play(0, 0.241, 0, 0, '', 0.153, 0, 1340 + i * 410)
+          tone(207 + i * 30, 0.148, 0.064, 382 + i * 52, 'sine', 0.047)
+        }
+      if (crossed(0.53)) for (const delay of [0, 0.127]) tone(487, 0.099, delay, 501, 'triangle', 0.083)
+    }
+    if (kind === 'snips' && crossed(0.311)) {
+      play(0, 0.09, 0, 0, '', 0.22, 0, 5800)
+      tone(3102, 0.073, 0.036, 1033, 'triangle', 0.085)
+      play(0, 0.205, 0.117, 0, '', 0.077, 0, 1611)
+    }
+    if (kind === 'signal' && crossed(0.779)) {
+      for (const f of [671, 845]) play(f, 0.413, 0, f - 0.112 * f, 'sine', 0.061, f * 1.092)
+      play(0, 0.582, 0.028, 0, '', 0.136, 0, 1558)
+    }
+    if (kind === 'signal' && crossed(0.139)) {
       for (const d of [0, 0.167]) {
         tone(924, 0.35, d, 916, 'sine', 0.068)
         tone(1879, 0.26, d, 1860, 'sine', 0.026)
@@ -149,38 +166,45 @@ export function soundscape() {
       if (crossed(0.482)) tone(198, 0.19, 0, 92, 'triangle', 0.13)
     }
     if (kind === 'fan') {
-      for (let i = 0; i < 9; i++)
-        if (crossed(0.319 + i * 0.043)) {
-          tone(212 + (4 - Math.abs(i - 4)) * 38, 0.086, 0, 121, 'triangle', 0.048)
-          play(0, 0.073, 0, 0, '', 0.076, 0, 1765)
+      if (crossed(0.112)) play(0, 1.441, 0, 0, '', 0.129, 0, 1463)
+      for (let i = 0; i < 13; i++)
+        if (crossed(0.218 + i * 0.031)) {
+          play(0, 0.089, 0, 0, '', 0.087, 0, 2410 + 840 * Math.sin(i))
+          if (i > 7) tone(347, 0.041, 0.031, 125, 'triangle', 0.038)
         }
-      if (crossed(0.731)) tone(178, 0.17, 0, 63, 'triangle', 0.106)
     }
-    if (kind === 'seed') {
+    if (kind === 'carrot') {
       for (const hop of [0.321, 0.46]) if (crossed(hop)) play(473, 0.236, 0, 669, 'sine', 0.062, 1130)
-      for (const bite of [0.683, 0.766, 0.849])
+      for (const bite of [0.689, 0.761, 0.833, 0.905])
         if (crossed(bite)) play(0, 0.135, 0, 0, '', 0.14, 0, 3182)
     }
-    if (kind === 'bubble') {
-      for (let i = 0; i < 4; i++)
-        if (crossed(0.25 + i * 0.132)) play(177 + 15 * i, 0.47, 0, 146, 'sawtooth', 0.012, 292 + i * 11)
-      if (crossed(0.889)) tone(1080, 0.083, 0, 181, 'sine', 0.123)
+    if (kind === 'umbrella') {
+      if (crossed(0.17)) {
+        play(0, 0.18, 0, 0, '', 0.232, 0, 987)
+        tone(416, 0.126, 0.036, 181, 'triangle', 0.123)
+      }
+      for (let i = 0; i < 18; i++)
+        if (crossed(0.213 + i * 0.032)) {
+          play(0, 0.384, 0, 0, '', 0.057, 0, 3843 + 367 * Math.sin(i * 2.1))
+          tone(707 + 134 * Math.cos(i), 0.058, 0.018, 420, 'sine', 0.027)
+        }
+      if (crossed(0.914)) play(0, 0.16, 0, 0, '', 0.105, 0, 1904)
     }
   }
   function use(kind, prev, p, correct = true) {
     if (correct) machineSound(kind, prev, p)
     const [a, b, d, filter, at] = cues[kind]
-    if (prev < at && p >= at) {
+    if ((!correct || !['snips', 'signal', 'pump', 'umbrella'].includes(kind)) && prev < at && p >= at) {
       tone(a, d, 0, b, filter ? 'triangle' : 'sine', 0.087)
       if (filter) play(0, d + 0.08, 0, 0, '', 0.159, 0, filter)
     }
-    if (['seed', 'prism', 'frost', 'chime', 'bubble', 'magnet', 'cell', 'boots'].includes(kind))
+    if (['frost', 'magnet', 'cell', 'boots'].includes(kind))
       for (let i = 1; i <= 4; i++) {
         const beat = at + i * (kind === 'boots' ? 0.158 : 0.072)
         if (prev < beat && p >= beat)
-          tone(a * (1 + i * 0.125), kind === 'chime' ? 0.4 : 0.12, 0, b * (1 + i * 0.15), 'sine', 0.05)
+          tone(a * (1 + i * 0.125), 0.12, 0, b * (1 + i * 0.15), 'sine', 0.05)
       }
-    if (prev < 0.791 && p >= 0.791 && ['jet', 'spring', 'bubble', 'board'].includes(kind))
+    if (prev < 0.791 && p >= 0.791 && ['jet', 'board'].includes(kind))
       play(0, 0.248, 0, 0, '', 0.24, 0, kind === 'board' ? 2100 : 350)
   }
   function step(n) {
