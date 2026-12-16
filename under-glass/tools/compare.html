@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Under Glass · 四面對照</title>
+<style>
+:root{color-scheme:dark;--base:#0b1514;--ink:#eef4eb;--low:#a5bcb2;--lit:#c5f492;--edge:#ffffff1f;--well:#172725;--face:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;font:14px/1.45 var(--face);color:var(--ink);background:var(--base)}
+*{box-sizing:border-box}
+body{display:flex;flex-flow:column;gap:12px;margin:0;padding:18px 26px;height:100vh;height:100dvh;min-height:428px}
+header,footer,nav,section,.group,#scale{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--edge)}
+h1{display:flex;align-items:center;gap:11px;font-size:17px;font-weight:580;margin:0;letter-spacing:.02em}
+h1 svg{stroke:var(--lit);stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;width:32px;height:32px}
+h1 span{color:var(--low);font-size:14px;font-weight:400;margin-left:2px;border-left:1px solid var(--edge);padding-left:14px}
+.group,nav{border-radius:11px;padding:4px;gap:2px;background:var(--well)}
+button,input,select{font:inherit;accent-color:var(--lit)}
+button{white-space:nowrap;min-height:32px;color:var(--low);padding:5px 12px;background:none;border:0;border-radius:8px;cursor:pointer;font-weight:500;touch-action:manipulation}
+button:hover{color:var(--ink);background:#fff1}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--lit);outline-offset:2px}
+button[aria-pressed=true]{color:#102215;background:var(--lit)}
+nav b{font:11px ui-monospace,monospace;opacity:.71;margin-right:8px}
+nav button{padding-inline:18px}
+#note,#help,#size{color:var(--low);font-size:12px}
+#note{min-width:220px;text-align:right}
+main{display:flex;align-items:center;justify-content:center;flex:1;min-height:160px;position:relative}
+canvas{position:absolute;display:block;width:100%;height:100%;touch-action:none}
+section{justify-content:center;gap:18px}
+#scale{gap:0}
+#scale button{font-size:21px;line-height:1.2;padding-inline:10px}
+#scale #actual{font-size:12px;line-height:1.4;padding-inline:8px;border:1px solid var(--edge)}
+#scale #fit{font-size:13px;font-variant-numeric:tabular-nums;padding:5px;width:62px;border-radius:7px}
+#range{width:clamp(90px,13vw,240px);cursor:ew-resize;touch-action:none}
+#marks{display:flex;align-items:center;gap:8px}
+select{color:var(--ink);border:1px solid var(--edge);background:var(--well);border-radius:9px;padding:7px 11px;min-width:133px;cursor:pointer}
+footer{justify-content:space-between;border-top:1px solid var(--edge);padding-top:10px;gap:12px}
+#legend{display:flex;align-items:center;gap:17px;color:var(--low);white-space:nowrap;font-size:13px}
+#legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:8px;background:#fff;border:1px solid #fff;margin-right:7px}
+#legend span+span:before{background:var(--lit);border-color:var(--lit)}
+#size{font-variant-numeric:tabular-nums}
+#notice{color:var(--low);font-size:13px}
+@media(max-width:990px){#note{min-width:0;max-width:193px}body{padding:14px;gap:10px}section{gap:8px}nav button{padding-inline:10px}h1 span,#size{display:none}#help{font-size:11px}#range{width:108px}.group button{padding:5px 9px}}
+@media(max-width:925px){body{padding:10px;gap:8px}header{display:grid;grid-template-columns:auto auto;row-gap:6px;padding-bottom:7px}h1{font-size:16px;gap:6px}h1 svg{width:26px;height:26px}nav{grid-row:2;grid-column:1/3;justify-content:space-between}nav button{flex:1;padding:5px 8px}nav b{margin-right:5px}#note{font-size:11px;max-width:none}section{flex-wrap:wrap;gap:5px 10px}#range{flex:1;min-width:68px}#marks{margin-right:8px}footer{flex-flow:column;gap:4px;padding-top:7px;text-align:center}.group button{font-size:13px;padding:5px 7px}#legend{font-size:12px}}
+@media(max-width:420px){#note{max-width:175px}.group{padding:3px}nav b{margin-right:4px}#scale button{padding-inline:8px}select{font-size:13px}#range{max-width:80px}}
+@media(max-height:530px) and (orientation:landscape){body{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;gap:5px;min-height:308px;padding:6px 10px}main{grid-area:2/1/3/2}nav{grid-area:auto;flex:1;max-width:355px}header{display:flex;grid-column:1/3;padding:0;border:0;gap:12px}footer{grid-column:1/3;flex-direction:row;padding:0;border:0}section{grid-area:2/2/3/3;flex-direction:column;justify-content:center}.group{display:grid;grid-template-columns:1fr 1fr}#range{max-width:125px;flex:0 1 23px}select{min-width:107px;padding-inline:5px}#marks{margin:0}#note{display:none}}
+</style>
+</head>
+<body>
+<header>
+<h1><svg viewBox="0 0 32 32"><path d="M3 7h26v19H3zM3 13c4-3 8 3 13 0s10 2 13 0m-16 6q3-3 6 0m-11 0h1m14 0h1"/></svg>Under Glass<span>四面對照</span></h1>
+<nav aria-label="缸面"></nav>
+<div id="note"></div>
+</header>
+<main><div id="notice">正在讀取影像…</div><canvas aria-label="原圖與瀏覽器畫面對照，可拖曳分界、縮放和平移"></canvas></main>
+<section aria-label="比對工具">
+<div class="group" id="modes"><button>拉簾</button><button>並排</button><button>原圖</button><button>實拍</button><button>差異</button><button>疊圖</button></div>
+<input aria-label="分界位置" id="range" type="range" value="50" min="0" max="100" step=".1">
+<div id="scale"><button id="less" aria-label="縮小">−</button><button id="fit" title="按一下顯示全圖，倍率以原圖像素計算">100%</button><button id="more" aria-label="放大">+</button><button id="actual" title="一個原圖像素對應一個螢幕像素" aria-label="原始像素顯示">1∶1</button></div>
+<div id="marks"><select id="pin" aria-label="檢視定位點"></select></div>
+</section>
+<footer>
+<div id="legend"><span>原圖</span><span>瀏覽器實拍</span></div>
+<div id="help" aria-live="polite"></div>
+<div id="size"></div>
+</footer>
+<script>
+const {pages,note}=/* CAPTURES */null
+const $=s=>document.querySelector(s)
+const canvas=$('canvas'),ctx=canvas.getContext('2d',{alpha:false})
+const pin=$('#pin'),range=$('#range')
+$('#note').textContent=note
+const buttons=[...$('#modes').children]
+let which=0,mode=0,zoom=1,pixel=false,frac=.5,center={x:.5,y:.5},selected=-1
+let ready=false,base=null,shot=null,panels=[],handle=null,hold=null,layout=0,request=0
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+function press(buttons,index){Array.from(buttons,(b,i)=>b.setAttribute('aria-pressed',i===index))}
+function panel(x,y,w,h){
+ const q=pages[which],fit=Math.min(w/q.w,h/q.h),pw=fit*q.w,ph=fit*q.h
+ const ratio=Math.min(devicePixelRatio||1,3)
+ if(pixel)zoom=1/(ratio*fit)
+ const s=fit*zoom
+ const cw=Math.min(w,q.w*s),ch=Math.min(h,q.h*s)
+ const u=x+(w-cw)*.5,v=y+(h-ch)*.5
+ const xx=.5*cw/(q.w*s),yy=.5*ch/(q.h*s)
+ center.x=clamp(center.x,xx,1-xx);center.y=clamp(center.y,yy,1-yy)
+ const snap=f=>pixel?Math.round(f*ratio)/ratio:f
+ return {u,v,w:cw,h:ch,s,dx:snap(u+cw*.5-q.w*s*center.x),dy:snap(v+ch*.5-q.h*s*center.y)}
+}
+function clip(x,y,w,h){ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()}
+function drawPanel(g,type){
+ const {u,v,w,h,dx,dy,s}=g
+ ctx.save();clip(u,v,w,h)
+ function picture(img,mark){
+   ctx.drawImage(img,dx,dy,pages[which].w*s,pages[which].h*s)
+   if(selected<0||type===4)return
+   const [px,py]=pages[which].points[selected][mark]
+   ctx.save();ctx.translate(dx+px*s,dy+py*s)
+   ctx.beginPath();ctx.arc(0,0,12,0,2*Math.PI)
+   for(const [x,y] of [[0,1],[0,-1],[1,0],[-1,0]]){
+     ctx.moveTo(18*x,18*y);ctx.lineTo(6*x,6*y)
+   }
+   ctx.lineWidth=4;ctx.strokeStyle='#082521be';ctx.stroke()
+   ctx.lineWidth=1.7;ctx.strokeStyle=mark==='target'?'white':'#c5f492';ctx.stroke()
+   ctx.restore()
+ }
+ if(type===2||type===4)picture(base,'target')
+ if(type===4){ctx.globalCompositeOperation='difference';picture(shot,'output')}
+ if(type===3)picture(shot,'output')
+ if(type===5){picture(base,'target');ctx.globalAlpha=frac;picture(shot,'output')}
+ if(type===0){
+  const x=u+w*frac
+  ctx.save();clip(u,v,x-u,h);picture(base,'target');ctx.restore()
+  ctx.save();clip(x,v,u+w-x,h);picture(shot,'output');ctx.restore()
+  handle={x,y:v+h*.5}
+  ctx.shadowColor='#061715aa';ctx.shadowBlur=6;ctx.fillStyle='white';ctx.fillRect(x-1,v,2,h)
+  ctx.beginPath();ctx.arc(x,v+h*.5,17,0,2*Math.PI);ctx.fill();ctx.shadowBlur=0
+  for(const d of [-1,1]){
+   ctx.beginPath();ctx.moveTo(x+d*5,v+h*.5-4.5);ctx.lineTo(x+d*9,v+h*.5);ctx.lineTo(x+d*5,v+h*.5+4.5)
+   ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#172725';ctx.stroke()
+  }
+ }
+ ctx.restore()
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(devicePixelRatio||1,3)
+ if(!w||!h||!ready)return
+ if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
+   canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+ }
+ ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#0b1514';ctx.fillRect(0,0,w,h)
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
+ const q=pages[which]
+ const grid=w/h>q.w/q.h?[[0,0,w*.5-4,h],[w*.5+4,0,w*.5-4,h]]:[[0,0,w,h*.5-4],[0,h*.5+4,w,h*.5-4]]
+ handle=null
+ panels=(mode===1?grid:[[0,0,w,h]]).map(box=>panel(...box))
+ panels.forEach((g,i)=>drawPanel(g,mode===1?i+2:mode))
+ $('#fit').textContent=Math.round(panels[0].s*ratio*100)+'%'
+ $('#actual').setAttribute('aria-pressed',pixel)
+ $('#size').textContent=q.w+' × '+q.h+' px'
+ canvas.style.cursor=mode===0&&zoom===1?'ew-resize':zoom>1?'grab':'zoom-in'
+}
+function schedule(){
+ if(!layout)layout=requestAnimationFrame(()=>{layout=0;draw()})
+}
+function bound(){
+ const r=.5/Math.max(zoom,1)
+ center.x=clamp(center.x,r,1-r);center.y=clamp(center.y,r,1-r)
+ schedule()
+}
+function zoomAt(value,point=null){
+ pixel=false
+ const target=clamp(value,1,16)
+ if(point){
+  const {g,x,y}=point
+  center.x+=(1-zoom/target)*(x-g.u-g.w*.5)/(g.s*pages[which].w)
+  center.y+=(1-zoom/target)*(y-g.v-g.h*.5)/(g.s*pages[which].h)
+ }
+ zoom=target;bound()
+}
+function reset(){selected=-1;pin.value='-1';zoomAt(1);inform()}
+function inform(){
+ let text=mode===5?'移動滑桿調整實拍畫面透明度。最左顯示原圖，最右顯示實拍。':mode===4?'顏色越亮，兩張圖在該處的 RGB 差異越大。':mode===1?'兩張圖同步縮放，可拖曳移動。':'按 1–4 換面，滾輪縮放，按住空白鍵查看原圖。'
+ if(selected>=0){
+  const p=pages[which].points[selected]
+  text='原圖座標 ('+p.target.join(', ')+')　模型投影 ('+p.output.map(v=>v.toFixed(2)).join(', ')+')　定位點只校對構圖，無法代表畫質。'
+ }else if(innerWidth<730&&mode!==4&&mode!==5)text='雙點放大，再拖曳查看細節。'
+ $('#help').textContent=text
+ const strings=mode===1&&canvas.clientWidth/canvas.clientHeight<=pages[which].w/pages[which].h?['上方原圖','下方實拍']:mode===0||mode===1?['左側原圖','右側實拍']:['原圖','瀏覽器實拍']
+ const legends=$('#legend').children
+ for(let i=0;i<2;i++){
+   legends[i].hidden=(mode===2&&i===1)||(mode===3&&i===0)||mode===4
+   legends[i].textContent=strings[i]
+ }
+}
+function changeMode(m){
+ mode=m;press(buttons,m);range.hidden=m!==0&&m!==5
+ range.setAttribute('aria-label',m===5?'實拍透明度':'分界位置')
+ inform();schedule()
+}
+buttons.forEach((b,i)=>b.onclick=()=>changeMode(i))
+function slider(k){frac=clamp(k,0,1);range.value=String(100*frac);schedule()}
+range.oninput=()=>slider(+range.value*.01)
+pin.onchange=()=>{
+ selected=+pin.value
+ if(selected<0){reset();return}
+ const p=pages[which].points[selected],q=pages[which]
+ center={x:p.target[0]/q.w,y:p.target[1]/q.h}
+ if(mode===4)changeMode(0)
+ if(mode===0)slider(.32)
+ zoomAt(Math.max(2.25,zoom));inform()
+}
+async function select(i){
+ const token=++request;which=i
+ const q=pages[i];ready=false;hold=null
+ press($('nav').children,i)
+ pin.replaceChildren(new Option('構圖定位點','-1'),...q.points.map(({label},j)=>new Option(label,j)))
+ reset();slider(.5)
+ const a=new Image(),b=new Image()
+ a.src=q.source;b.src=q.shot
+ $('#notice').hidden=false;canvas.style.opacity=0
+ await Promise.all([a.decode(),b.decode()])
+ if(token!==request)return
+ base=a;shot=b;ready=true
+ $('#notice').hidden=true;canvas.style.opacity=1
+ draw();inform()
+}
+pages.forEach(({name},i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<b>0'+(i+1)+'</b>'+name
+ b.onclick=()=>select(i);$('nav').append(b)
+})
+$('#less').onclick=()=>zoomAt(zoom/1.42)
+$('#more').onclick=()=>zoomAt(zoom*1.42)
+$('#fit').onclick=reset
+$('#actual').onclick=()=>{if(pixel)reset();else{pixel=true;schedule()}}
+const point=e=>{
+ const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top
+ const g=panels.find(k=>x<=k.u+k.w&&y<=k.v+k.h&&x>=k.u&&y>=k.v)||panels[0]
+ return {g,x,y}
+}
+let drag=null,lastTap=null
+canvas.onpointerdown=e=>{
+ if(!ready||drag)return
+ const {g,x,y}=point(e)
+ canvas.setPointerCapture(e.pointerId)
+ drag={g,x,y,i:e.pointerId,ox:center.x,oy:center.y,slide:handle&&(zoom===1||Math.abs(x-handle.x)<22)}
+ if(drag.slide)slider((x-g.u)/g.w)
+}
+canvas.onpointermove=e=>{
+ if(!ready)return
+ const {g,x,y}=point(e)
+ if(!drag){
+  canvas.style.cursor=handle&&(zoom===1||Math.abs(x-handle.x)<22)?'ew-resize':zoom>1?'grab':'zoom-in'
+  return
+ }
+ if(drag.i!==e.pointerId)return
+ if(drag.slide)slider((x-drag.g.u)/drag.g.w)
+ else{
+   canvas.style.cursor='grabbing'
+   center.x=drag.ox+(drag.x-x)/(pages[which].w*drag.g.s)
+   center.y=drag.oy+(drag.y-y)/(pages[which].h*drag.g.s)
+   bound()
+ }
+}
+canvas.onlostpointercapture=()=>{drag=null}
+canvas.onpointercancel=()=>{drag=null}
+canvas.onpointerup=e=>{
+ if(!ready||drag?.i!==e.pointerId)return
+ const p=point(e)
+ if(Math.hypot(drag.x-p.x,drag.y-p.y)<5){
+  const now=performance.now()
+  if(lastTap&&now-lastTap.time<355&&Math.hypot(lastTap.x-p.x,lastTap.y-p.y)<24){
+   zoomAt(zoom>1?1:2.5,p);lastTap=null
+  }else if(!drag.slide&&e.pointerType==='mouse'&&zoom===1)zoomAt(2.5,p)
+  else lastTap={time:now,x:p.x,y:p.y}
+ }
+ drag=null
+}
+canvas.onwheel=e=>{
+ if(!ready)return
+ e.preventDefault()
+ zoomAt(zoom*Math.exp(-.0026*e.deltaY),point(e))
+}
+onkeydown=e=>{
+ if(e.target.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return
+ if(e.key>='1'&&e.key<='4'&&e.key.length===1)select(+e.key-1)
+ if(e.key==='Escape')reset()
+ if(e.key==='0')$('#actual').click()
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&hold===null){e.preventDefault();hold=mode;changeMode(2)}
+ if(e.key==='='||e.key==='+')zoomAt(zoom*1.42)
+ if(e.key==='-')zoomAt(zoom/1.42)
+}
+onblur=()=>{if(hold!==null){changeMode(hold);hold=null}}
+onkeyup=e=>{if(e.code==='Space')onblur()}
+new ResizeObserver(()=>{schedule();inform()}).observe(canvas)
+select(0);changeMode(0)
+</script>
+</body>
+</html>

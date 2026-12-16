@@ -1,6 +1,15 @@
 {
   "games": [
     {
+      "id": "under-glass",
+      "title": "Under Glass",
+      "description": "Suit up for a miniature dive. Climb the moss arch, fly through the plants and meet 51 shrimp.",
+      "path": "under-glass/",
+      "iconImage": "under-glass/icon.svg",
+      "colors": ["#215b50", "#0b2629"],
+      "controls": "W / S move · A / D turn · ↑ / ↓ look · E climb · Space fly · Shift descend"
+    },
+    {
       "id": "loop-lab",
       "title": "Loop Lab",
       "description": "Pack KIP for 30 obstacle courses across five levels. Try 15 tools, plan for surprise turns and see what happens when the wrong tool comes out.",
