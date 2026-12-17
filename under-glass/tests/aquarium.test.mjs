@@ -29,16 +29,33 @@ function advance(world,d,seconds,keys,hz=60){
 }
 const almost=(a,b,epsilon=1e-6)=>assert.ok(Math.abs(a-b)<epsilon,a+' should be within '+epsilon+' of '+b)
 
-test('the jets stay available through repeated climbs, long holds and hovering',()=>{
+test('one tap lifts, glides and lands, and repeated taps renew lift before landing',()=>{
+  for(const scale of [suitScale,1])for(const hz of [30,60,120]){
+    const {world,player}=makeDive(scale)
+    const start=player.p.y
+    const tap=t=>({boost:t===0})
+    advance(world,player,.5,tap,hz)
+    assert.ok(player.p.y>start+.32&&player.vel.y<0&&player.vel.y> -1.2)
+    assert.ok(player.thrust<.01)
+    advance(world,player,1,{},hz)
+    assert.ok(player.grounded&&!player.flying)
+    for(let i=0;i<5;i++){
+      const y=player.p.y
+      advance(world,player,.5,tap,hz)
+      assert.ok(player.flying&&player.p.y>y+.32)
+    }
+  }
+})
+
+test('the jets stay available through long holds, glides and immediate restarts',()=>{
   for(const scale of [suitScale,1])for(const hz of [30,60,120]){
     const {world,player}=makeDive(scale)
     assert.equal(player.flying,false)
     advance(world,player,69,{boost:true},hz)
     assert.equal(player.flying,true)
+    const surface=player.p.y
     advance(world,player,1,{},hz)
-    const held=player.p.clone()
-    advance(world,player,66,{},hz)
-    assert.ok(held.distanceTo(player.p)<.011)
+    assert.ok(player.p.y<surface-.65&&player.p.y>surface-1.2)
     assert.equal(player.flying,true)
     const top=player.p.y
     advance(world,player,1,{down:true},hz)
@@ -88,7 +105,7 @@ test('first frame, idle breathing, walk and jet transforms remain finite',()=>{
   advance(world,player,1,{})
   h=player.p.y
   advance(world,player,1,{})
-  almost(player.p.y,h,.14)
+  almost(player.p.y,h-1.05,.05)
   advance(world,player,3,{down:true})
   assert.ok(player.grounded)
   assert.equal(player.flying,false)
@@ -98,11 +115,11 @@ test('first frame, idle breathing, walk and jet transforms remain finite',()=>{
   assert.equal(player.flying,false)
 })
 
-test('water surface stops ascent, landing stops hover, lift-off is immediate',()=>{
+test('water surface stops ascent, landing ends the glide, lift-off is immediate',()=>{
   const {world,player}=makeDive()
   advance(world,player,7,{boost:true})
   almost(player.p.y,TOP-.958,.03)
-  advance(world,player,23,{})
+  advance(world,player,1,{})
   assert.ok(player.flying)
   const events=advance(world,player,7,{down:true})
   assert.ok(player.grounded)

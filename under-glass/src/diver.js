@@ -4,9 +4,7 @@ export const BOOTS=.955
 export const STRIDE_RATE=5.16
 const reach=[.93,.67,.47,.04,-.42,-.84]
 const supportHeights=[...reach,-.52,-.63,-.73]
-// The jets latch into hover after the first upward stroke. There is no
-// energy store or clock. Descent to a surface, climbing or releasing the
-// harness stops the jets, and the very next stroke can lift off again.
+const liftSpeed=3.89,glideSpeed=1.05
 export class Diver {
   constructor(world,scale=1){
     this.scale=scale
@@ -38,7 +36,7 @@ export class Diver {
   reset(){
     this.place(-2.167,-1.366,2.482)
     this.steering=false
-    this.flying=false
+    this.flying=this.boosting=false
     this.pitch=-.22
     this.yaw=.294
     this.foliage=this.stride=this.kick=this.gait=this.thrust=this.fallTime=this.mantle=0
@@ -142,6 +140,13 @@ export class Diver {
     const strafe=input.x||0,forward=input.z||0
     const moving=hypot(strafe,forward)
     const ascend=!!input.boost
+    // Apply one velocity kick per press, even for a single-frame tap.
+    // Repeated taps renew the stroke without stacking unbounded speed.
+    if(ascend&&!this.boosting){
+      vel.y=liftSpeed
+      this.thrust=1
+    }
+    this.boosting=ascend
     if(ascend)this.flying=true
     const spin=(input.pan||0)*dt*(input.slow?.804:1.892)
     this.yaw+=spin
@@ -212,16 +217,18 @@ export class Diver {
         if(this.mantle<=0)this.climbing=false
       }
     }else if(this.flying){
-      // The stabiliser counters the current on idle axes. Keep a
-      // little lateral deflection on a moving stroke, then brake
-      // smoothly so a stationary observer can follow a feeding shrimp.
-      const hold=!ascend&&!input.down&&moving<.01
+      // Glide under drag when released. Keep lateral steering independent
+      // of the gentle downward terminal speed.
+      const glide=!ascend&&!input.down
       target.copy(aim).multiplyScalar((input.slow?1.09:4.84)*drag)
-      target.y=ascend?3.89:input.down?-3.64:0
+      target.y=ascend?liftSpeed:input.down?-3.64:-glideSpeed
       target.clampLength(0,5.18)
       if(moving>.01)target.addScaledVector(wind,.137)
-      vel.lerp(target,1-exp(-(hold?10.47:5.58)*dt))
-      thrust=input.down?.11:ascend?1:moving?.67:.33
+      const lateral=glide&&moving<.01?10.47:5.58
+      vel.x=damp(vel.x,target.x,lateral,dt)
+      vel.z=damp(vel.z,target.z,lateral,dt)
+      vel.y=damp(vel.y,glide?-glideSpeed:target.y,glide?4.9:5.58,dt)
+      thrust=ascend?1:0
     }else{
       target.copy(aim).multiplyScalar(speed*drag*(wasGrounded?1:.58)).addScaledVector(wind,wasGrounded?.0:1)
       vel.x=damp(vel.x,target.x,wasGrounded?11.4:3.41,dt)
@@ -349,7 +356,7 @@ export class Diver {
       }
     }
     if(this.grounded){
-      if(this.flying&&input.down&&!ascend)this.flying=false
+      if(!ascend)this.flying=false
       if(!wasGrounded&&this.fallTime>.094&&incoming<-.72){
         this.land=-incoming
         this.kick=sat(this.land/4.1)

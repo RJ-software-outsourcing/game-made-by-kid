@@ -20,7 +20,6 @@
     <symbol id="jet" viewBox="0 0 24 24"><path d="M4 16V6a3 3 0 1 1 6 0v10zM14 16V6a3 3 0 1 1 6 0v10zM10 7h4m-4 6h4M4 12h6m4 0h6M7 19v2m10-2v2"/></symbol>
     <symbol id="grip" viewBox="0 0 24 24"><path d="M8 13V5a1.6 1.6 0 1 1 3.2 0v6-7.5a1.6 1.6 0 0 1 3.2 0V11 5a1.6 1.6 0 1 1 3.2 0v7-4.5a1.5 1.5 0 0 1 3 0V15c0 7-9 9-12.6 4.5l-4.8-6.1a1.8 1.8 0 0 1 2.6-2.3z"/></symbol>
     <symbol id="lamp" viewBox="0 0 24 24"><path d="M4 11V7a8 8 0 0 1 16 0v4H4zm4 4-2 5m6-5v6m4-6 2 5"/></symbol>
-    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17M5 14l7 7 7-7"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5"/></symbol>
     <symbol id="collapse" viewBox="0 0 24 24"><path d="M9 4v5H3m18 0h-6V4M9 20v-5H3m18 0h-6v5"/></symbol>
     <symbol id="prev" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
@@ -34,7 +33,7 @@
     <symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h10m5 0h3M3 17h3m5 0h10"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></symbol>
     <symbol id="prawn" viewBox="0 0 24 24"><path d="M19.3 17.7c1.6-1.5 2.4-3.3 2.4-5.2C21.7 8 17.9 5 13 5H9C5 5 3.2 2.6 2 2m0 6.5 4-1.1M5 6l2 4c.8 1.4 2.6 2 5.3 2s3.5 1.6 3.9 3.5l.7 2.1-4.4.5L11 22l6.9-2.5 4.1 2.3-1.1-3.1M12.7 5l-.8 7m6.5-5.2-3.7 5.5M21.4 11l-5.2 2.5M8.2 12 6 15.4m5.7-3.4L10 15.7"/><circle cx="8.6" cy="8.2" r=".43"/></symbol>
   </svg>
-  <canvas id="ocean" tabindex="0" aria-label="微觀潛水。W、S 前後移動，左右鍵轉向，上下鍵調整視角。按住 E 攀爬，按住空白鍵上升，放開懸停。" data-label="Aquarium dive. Move with W and S, turn with left and right, look up and down with the arrow keys. Hold E to climb. Hold Space to rise, then release to hover."></canvas>
+  <canvas id="ocean" tabindex="0" aria-label="微觀潛水。W、S 前後移動，左右鍵轉向，上下鍵調整視角。按住 E 攀爬。按空白鍵噴射，連按或按住可持續上升，放開緩降。" data-label="Aquarium dive. Move with W and S, turn with left and right, look up and down with the arrow keys. Hold E to climb. Tap Space to boost, tap repeatedly or hold to rise, then release to glide down."></canvas>
   <main id="hud" data-view="tank">
     <header>
       <div id="brand">
@@ -56,7 +55,6 @@
     <section id="power" aria-label="噴射背包" data-label="Jetpack" class="instrument">
       <svg><use href="#jet"/></svg>
       <div class="readout"><strong id="energy"></strong><span aria-label="不限時" data-label="Unlimited flight">∞</span></div>
-      <button id="coast" data-key="X" data-en="Cut thrust" aria-label="關閉推進，自然下沉" data-label="Cut thrust and drift down">關閉推進</button>
     </section>
     <div id="instructions" class="instrument">
       <span><kbd>W</kbd><kbd>S</kbd> <em id="verb"></em></span>
@@ -64,7 +62,6 @@
       <span><kbd>↑</kbd><kbd>↓</kbd> <em data-en="Look">抬頭低頭</em></span>
       <span><kbd>E</kbd> <em data-en="Climb">攀爬</em></span>
       <span><kbd>Space</kbd> <em data-en="Boost">升空</em></span>
-      <span id="drop" hidden><kbd>Shift</kbd> <em data-en="Descend">下潛</em></span>
     </div>
     <section id="viewbar" aria-label="選擇視角" data-label="View selection">
       <div id="faces" class="instrument">
@@ -89,7 +86,6 @@
     <div id="touch">
       <div id="stick" aria-label="上下移動，左右轉向" data-label="Move forward or back, turn left or right" role="group"><b></b></div>
       <div id="actions">
-        <button data-hold="down" aria-label="下潛" data-label="Descend"><svg><use href="#down"/></svg></button>
         <button data-hold="climb" aria-label="攀爬" data-label="Climb"><svg><use href="#grip"/></svg><small data-en="Climb">攀爬</small></button>
         <button data-hold="boost" aria-label="升空" data-label="Boost"><svg><use href="#jet"/></svg><small data-en="Boost">升空</small></button>
       </div>
@@ -114,8 +110,8 @@
         <dt data-en="Sidestep">側移</dt><dd data-en="Comma / period">逗號 / 句號</dd>
         <dt data-en="Zoom">縮放</dt><dd data-en="− / +, wheel or pinch">− / +、滾輪或雙指縮放</dd>
         <dt data-en="Climb">攀爬</dt><dd data-en="Face a surface and hold E or Climb">面對物體，按住 E 或「攀爬」</dd>
-        <dt data-en="Fly up">升空</dt><dd data-en="Hold Space or Boost">按住空白鍵或「升空」</dd>
-        <dt data-en="Descend">下潛</dt><dd data-en="Hold Shift, Q or ↓ button">按住 Shift、Q 或 ↓ 按鈕</dd>
+        <dt data-en="Boost">升空</dt><dd data-en="Tap Space or Boost">按空白鍵或點「升空」</dd>
+        <dt data-en="Glide down">緩降</dt><dd data-en="Release to glide · Shift or Q to dive faster">放開即緩降，Shift 或 Q 可加速下潛</dd>
         <dt data-en="Step softly">慢走</dt><dd data-en="Hold Z">按住 Z</dd>
         <dt data-en="Helmet / headlamp">頭盔視角 / 頭燈</dt><dd>C / L</dd>
         <dt data-en="Tank views">全缸視角</dt><dd data-en="T or 1–4 · Drag to orbit">T 或 1–4，拖曳環視</dd>
@@ -123,7 +119,7 @@
         <dt data-en="Photo / sound">拍照 / 環境音</dt><dd>U / M</dd>
         <dt data-en="Hide controls">顯示或隱藏介面</dt><dd data-en="H or double tap">H 或輕點兩下</dd>
       </dl>
-      <p data-en="Fly for as long as you like. Release Space or Boost to hover. Press X or tap Cut thrust to drift down. Descend to a surface to walk again.">飛行不限時。放開空白鍵或「升空」就能懸停。按 X 或點「關閉推進」即可自然下沉。下潛到地面便能繼續走路。</p>
+      <p data-en="Tap once for a short burst. Tap repeatedly or hold to keep rising. Release to glide down and land. You can boost again at any time.">輕按一下就能噴射。連按或按住可持續上升，放開會緩緩下降，落地就能走路。途中隨時可以再噴射。</p>
     </section>
     <section id="display" hidden>
       <div class="field">

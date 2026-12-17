@@ -66,13 +66,6 @@ export function controls(view,diver,sound,fx){
     light=!light
     pressed('light',light)
   }
-  function drift(){
-    keys.delete('Space')
-    tap.delete('Space')
-    document.querySelector('[data-hold="boost"]').classList.remove('pressed')
-    diver.flying=false
-  }
-  $('coast').onclick=drift
   function panorama(){if(view.mode==='tank')view.dive();else view.pane(view.index)}
   function lens(){
     if(view.mode!=='lens')view.lens(view.lastLens)
@@ -93,7 +86,7 @@ export function controls(view,diver,sound,fx){
   const actions={
     KeyH:toggle,KeyU:shoot,KeyN:toggleNight,KeyG:bounce,KeyV:lens,KeyT:panorama,KeyM:audio,KeyL:headlight,KeyF:full,
     KeyC:()=>view.switchHelmet(),KeyR:reset,Slash:help,KeyP:help,
-    KeyX:drift,Home:()=>{if(view.mode==='lens')view.lens(view.lensId);else diver.pitch=0},
+    Home:()=>{if(view.mode==='lens')view.lens(view.lensId);else diver.pitch=0},
     Minus:()=>view.scale(1.12),Equal:()=>view.scale(1/1.12),
     NumpadSubtract:()=>view.scale(1.12),NumpadAdd:()=>view.scale(1/1.12),
     Escape:()=>{if(view.observing)view.dive();else if(document.body.classList.contains('clean'))toggle();else help()},
@@ -124,7 +117,7 @@ export function controls(view,diver,sound,fx){
   document.addEventListener('click',e=>{
     if(!panel.paused&&e.detail>0&&e.target.closest('button'))canvas.focus({preventScroll:true})
   })
-  const actionsMap={boost:'Space',climb:'KeyE',down:'KeyQ'}
+  const actionsMap={boost:'Space',climb:'KeyE'}
   for(const b of document.querySelectorAll('[data-hold]')){
     const key=actionsMap[b.dataset.hold]
     b.onpointerdown=e=>{
@@ -256,12 +249,9 @@ export function controls(view,diver,sound,fx){
       label('activity',say(...activities[a.mode]))
     }
     const phase=diver.flying?'flight':'ready'
-    if($('power').dataset.phase!==phase){
-      if(diver.flying)tell(say('放開升空鍵即可懸停','Release thrust to hover'),1.7)
-      $('power').dataset.phase=phase
-    }
-    label('energy',diver.flying?(state.boost?say('上升','Rising'):state.down?say('下潛','Diving'):
-      state.z||state.x?say('飛行','Flying'):say('懸停','Hovering')):say('噴射背包','Jetpack'))
+    if($('power').dataset.phase!==phase)$('power').dataset.phase=phase
+    label('energy',!diver.flying?say('噴射背包','Jetpack'):
+      state.boost||diver.vel.y>0?say('上升','Rising'):state.down?say('下潛','Diving'):say('緩降','Gliding down'))
     if(state.climb&&!diver.climbing&&!diver.near){
       if(!waiting)tell(say('靠近並面向可攀爬的表面','Move closer and face a climbable surface'))
       waiting=true
@@ -275,7 +265,6 @@ export function controls(view,diver,sound,fx){
     }
     if(!diver.near)announced=false
     label('verb',diver.flying?say('前後飛行','Fly'):say('前進後退','Walk'))
-    $('drop').hidden=!diver.flying
   }
   return {read,refresh,clear,panel,get paused(){return panel.paused},get lamp(){return light}}
 }

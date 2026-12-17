@@ -55,10 +55,10 @@ test('the narrow sand channel is traversable on foot and on jets, in both direct
     for(const x of [-14.64,-14.576,-14.51,-14.437,-14.355,-14.256,-14.182]){
       const d=new Diver(world,suitScale)
       d.place(x,dir>0?.427:4.174,dir>0?Math.PI:0,fly?3.671:undefined)
-      d.flying=fly
       const input={z:1}
       const across=()=>dir===1?d.p.z>4.14:d.p.z<.49
       for(let j=0;j<rate*2&&!across();j++){
+        input.boost=fly&&(j===0||d.p.y<3.58)
         d.integrate(1/rate,j/rate,input)
         for(const b of d.body){
           const gap=world.distance(b.pos,b.y<-.6*d.scale?'boot':true)-b.radius

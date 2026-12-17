@@ -7,7 +7,7 @@
       "path": "under-glass/",
       "iconImage": "under-glass/icon.svg",
       "colors": ["#215b50", "#0b2629"],
-      "controls": "W / S move · A / D turn · ↑ / ↓ look · E climb · Space fly · Shift descend"
+      "controls": "W / S move · A / D turn · ↑ / ↓ look · E climb · Tap or hold Space to rise · Release to glide down"
     },
     {
       "id": "loop-lab",
