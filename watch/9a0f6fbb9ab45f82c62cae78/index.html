@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#191915">
+<title>無印簡裝 2 · 室內導覽</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#191915;color:#fcf8f1;font:16px system-ui,-apple-system,"PingFang TC",sans-serif}
+main{width:min(100%,1920px);--edge:clamp(14px,4vw,36px)}
+header,footer,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 var(--edge)}
+header,footer{justify-content:space-between}
+header{margin:22px 0 17px}
+h1{margin:0;font-size:clamp(19px,3.8vw,23px);font-weight:520;letter-spacing:.045em}
+header span,footer{font-variant-numeric:tabular-nums;color:#c9c5bc;font-size:14px}
+video{display:block;width:100%;height:auto;max-height:calc(100svh - 194px);aspect-ratio:16/9;background:#090a09;object-fit:contain}
+nav{margin-top:17px;gap:8px}
+button{border:1px solid #575347;border-radius:24px;background:#2e2c25;color:#f9edd6;font:inherit;font-size:15px;min-height:44px;cursor:pointer;padding:0 14px}
+button small{margin-left:9px;font:13px system-ui;color:#d9c19c;font-variant-numeric:tabular-nums}
+button:hover{background:#413f34}
+footer{margin:1px 0 15px}
+a{color:#ead2a7;text-underline-offset:4px;padding:13px 0}
+@media(max-width:350px){button{padding:0 9px;font-size:14px}button small{margin-left:5px}}
+@media(orientation:landscape) and (max-height:590px){header,footer,nav{display:none}video{max-height:100vh;max-height:100svh}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>無印簡裝 2</h1><span>室內導覽　1 分 58 秒</span></header>
+<video controls playsinline preload="metadata" aria-label="無印簡裝 2 室內導覽影片" src="tour.mp4#t=0.1"><a href="tour.mp4">直接開啟影片</a></video>
+<nav aria-label="跳至影片段落">
+<button type="button" data-start="45">臥室收納<small>0:45</small></button>
+<button type="button" data-start="90">拉上布簾<small>1:30</small></button>
+</nav>
+<footer><span>1080p · MP4 · 36 MB</span><a href="tour.mp4" download="tour-1080p.mp4">下載影片</a></footer>
+</main>
+<script>
+const video = document.querySelector('video')
+for (const button of document.querySelectorAll('button[data-start]')) {
+  button.addEventListener('click', () => {
+    video.currentTime = Number(button.dataset.start)
+    video.play().catch(() => video.focus())
+  })
+}
+</script>
+</body>
+</html>
